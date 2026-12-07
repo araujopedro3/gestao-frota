@@ -2,7 +2,7 @@
 
 Sistema para controlar viagens, motoristas, caminhões, despesas, recebimentos e resultados financeiros de uma frota. Funciona como **PWA offline-first**: o aplicativo continua utilizável sem internet e sincroniza quando a conexão volta.
 
-> **Situação atual:** esqueleto técnico + Fase 1 (viabilidade) em andamento. **Nenhuma funcionalidade de negócio está implementada ainda.** Veja [docs/ROADMAP.md](docs/ROADMAP.md).
+> **Situação atual:** esqueleto técnico no ar no Render; Fase 1 (viabilidade) concluída. **Nenhuma funcionalidade de negócio está implementada ainda.** Veja [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Stack
 
@@ -12,7 +12,7 @@ Sistema para controlar viagens, motoristas, caminhões, despesas, recebimentos e
 | Front-end | React 19, TypeScript, Vite, PWA (Service Worker + IndexedDB, a partir da Fase 5) |
 | Banco | PostgreSQL 17 (Neon no plano gratuito) |
 | Testes | JUnit 5, Mockito, Testcontainers (PostgreSQL real), Vitest |
-| Hospedagem | Render (Docker, plano gratuito) — a confirmar no fim da Fase 1 |
+| Hospedagem | Render (Docker, plano gratuito, Virginia) + Neon (us-east-1) — confirmado na Fase 1 |
 
 ## Estrutura
 

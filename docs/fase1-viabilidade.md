@@ -1,6 +1,6 @@
 # Fase 1 — Relatório de viabilidade e análise do projeto anterior
 
-**Situação: CONCLUÍDA, aguardando aprovação** (07/12/2026). Testes locais, no Neon e no Render executados (§2.5 a §2.8). Pendências de limpeza em §6.
+**Situação: CONCLUÍDA e aprovada** (07/12/2026). Testes locais, no Neon e no Render executados (§2.5 a §2.8). Pendências de limpeza em §6.
 
 ---
 
@@ -196,5 +196,5 @@ Conclusão: o código lido é real e os testes passam. As alegações do `docs/S
 - [x] Neon acordando: cerca de 2,5 s (§2.5); visto do Render, 2,2 s (§2.7).
 - [x] Medições no Render: subida, Render acordando, Neon acordando, banco indisponível, memória após carga, reconexão (§2.7).
 - [x] Reinício com o banco fora do ar: testado localmente com a imagem de produção (§2.8). **Não** testado no Render real.
-- [ ] Limpeza após a aprovação da fase: apagar o serviço `gestao-frota-poc` no Render e a branch `poc` no Neon.
+- [x] Branch `poc` do Neon apagada (07/12/2026). O serviço `gestao-frota-poc` no Render fica a cargo do usuário.
 - [ ] **Antes da Fase 3:** limpar o banco de produção (branch `production` do Neon). A POC aplicou lá a migração `V1__poc_registro.sql` (tabela `poc_registro` e registro em `flyway_schema_history`). Quando o backend ganhar o seu próprio `V1__...`, o Flyway vai acusar checksum diferente e a aplicação não vai subir. Ainda não há dados reais, então basta apagar a tabela e o histórico.

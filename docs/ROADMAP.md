@@ -4,7 +4,7 @@ Cada fase depende da aprovação da anterior. Legenda: ✅ concluída · 🟡 pa
 
 | Fase | Nome | Situação | Observações |
 |---|---|---|---|
-| 1 | Teste de viabilidade e análise do projeto anterior | 🟡 | Medições locais e análise concluídas; faltam as medições reais no Neon e no Render (dependem de contas). [Relatório](fase1-viabilidade.md) |
+| 1 | Teste de viabilidade e análise do projeto anterior | ✅ | Aprovada em 07/12/2026. Render (Virginia) + Neon (us-east-1) viáveis. [Relatório](fase1-viabilidade.md) |
 | 2 | Arquitetura e especificação | ⏳ | Decisões pendentes listadas em [DECISOES.md](DECISOES.md) |
 | 3 | Fundação técnica e autenticação | ⏳ | **Esqueleto estrutural já criado** a pedido do usuário (07/12/2026): monorepo, Spring Boot, React, Docker, Flyway, CI. Sem usuários nem autenticação |
 | 4 | Gestão da frota e financeiro | ⏳ | |
@@ -23,6 +23,6 @@ Cada fase depende da aprovação da anterior. Legenda: ✅ concluída · 🟡 pa
 | `GET /api/saude` público; resto da API negado | Implementado | Teste `FrotaApplicationTest` |
 | Esqueleto React + TS com status do servidor | Implementado | `npm test`: 4 testes; `npm run build` sem erros |
 | Formatação pt-BR (R$, dd/mm/aaaa, São Paulo) | Implementado | `formato.test.ts` |
-| Dockerfile de produção com CDS | Implementado | ver relatório da Fase 1 |
-| CI no GitHub Actions | Criado, **não executado** (repositório remoto ainda não existe) | — |
+| Dockerfile de produção com CDS | Implementado e no ar | Render: `gestao-frota-j3n1.onrender.com` (relatório da Fase 1, §2.7) |
+| CI no GitHub Actions | Implementado | Execução verde no commit `ab1e40c` (back-end, front-end e imagem) |
 | Manifest do PWA | Parcial (sem Service Worker, sem ícones PNG) | — |
