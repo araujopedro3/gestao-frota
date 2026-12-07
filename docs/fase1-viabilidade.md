@@ -1,6 +1,6 @@
 # Fase 1 — Relatório de viabilidade e análise do projeto anterior
 
-**Situação: PARCIALMENTE CONCLUÍDA** (07/12/2026). Os testes locais foram executados. Os testes no Neon e no Render dependem de contas que ainda não existem (ver §6).
+**Situação: CONCLUÍDA, aguardando aprovação** (07/12/2026). Testes locais, no Neon e no Render executados (§2.5 a §2.8). Pendências de limpeza em §6.
 
 ---
 
@@ -104,6 +104,34 @@ Medido em 07/12/2026. Evidências em `poc/fase1-viabilidade/resultados/neon-loca
 - Correção: o treino roda com `ddl-auto=none` e sem acesso a metadados JDBC.
 - 2º build: OK. Teste com 0,1 CPU e 512 MB: **subiu em 42,2 s** e usou **136,5 MiB**. `/api/saude`, `/`, `/manifest.webmanifest` e `/icone.svg` responderam 200; `/api/viagens` respondeu 403, como esperado.
 
+### 2.7 Render real (Virginia, plano free) + Neon (us-east-1)
+
+Medido em 07/12/2026. Dois serviços no Render: o **backend de produção** (`gestao-frota`, Dockerfile da raiz) e a **POC temporária** (`gestao-frota-poc`), esta ligada a uma **branch `poc` do Neon** para não sujar o banco de produção. Evidências: `render-subida.txt`, `render-acordando.txt` e `render-poc.txt` em `poc/fase1-viabilidade/resultados/`.
+
+| Medição | Resultado |
+|---|---|
+| Subida do backend no Render (log do painel) | **22,3 s** (`Started FrotaApplication in 22.277 seconds`; processo em 24,3 s). Local com 0,1 CPU: ~42 s. Hipótese: o Render permite pico de CPU na subida (não confirmado; a margem segura continua sendo o valor local) |
+| **Render acordando** após 17 min sem tráfego | **33,6 s** na 1ª requisição (container + Spring + Flyway conectando no Neon, que provavelmente também dormia); seguintes ~0,22 s |
+| Consulta Render → Neon (mesma região) | **2 a 4 ms** por consulta; conexão nova 2 a 5 ms. Do Brasil eram ~140 ms (§2.5): **cerca de 70× menos** |
+| **Neon acordando visto do Render** (~9 min sem consultas, Render mantido acordado só com `/health`) | conexão em **2.243 ms** + consulta 19 ms; a seguinte 1 ms. Igual ao medido do Brasil: o tempo é do Neon, não da rede |
+| Carga de 100 requisições (metade gravação JPA), disparada do Brasil | 100 ok / 0 falhas; média **232 ms**, máx. 492 ms (do Brasil direto ao Neon: média 498, máx. 6.010). Os ~220 ms são a rede Brasil → Virgínia, uma vez por requisição |
+| Memória (RSS) | 178 MB ociosa → 194–196 MB após carga e reconexão (limite 512 MB) |
+| **Banco indisponível** (endpoint da branch `poc` desabilitado pela API do Neon) | `/health/db` → **503 em 15,2 s**; `/health` continua 200 em ~0,2 s |
+| **Reconexão** (endpoint reabilitado) | 1ª chamada 200 em 4,0 s (Neon acordando); seguintes ~0,2 s. O pool reconectou sozinho, sem reiniciar |
+
+Também confirmado no log do Render: fuso `-03:00` (`TZ=America/Sao_Paulo`) e porta vinda de `$PORT` (10000).
+
+### 2.8 Reinício com o banco fora do ar (imagem de produção, local, 0,1 CPU)
+
+O Render não oferece um jeito seguro de derrubar o banco de produção, então este cenário foi testado localmente com a **mesma imagem** (`gestao-frota:local`) e um PostgreSQL em container. Evidência: `local-reinicio-banco-parado.txt`.
+
+| Cenário | Resultado |
+|---|---|
+| Aplicação sobe com o banco parado; banco aparece ~40 s depois | **Sobe normalmente** em 55,2 s: o Flyway esperou (`connect-retries=6`) e seguiu assim que o banco respondeu |
+| Banco nunca aparece | 6 tentativas (espera de 1, 2, 4, 8, 10, 10 s, cada uma com timeout de 15 s do pool) e **desiste em 176 s com exit 1** |
+
+Isso resolve o ponto crítico da §2.4: o despertar normal do Neon (~2,5 s) fica muito dentro da janela de ~3 min. Se o Neon estiver fora por cota esgotada, o Render reinicia o container a cada ~3 min, um ciclo com prazo definido, até o banco voltar.
+
 ---
 
 ## 3. Análise do Sistema-Gestao-Loja (código real, commit `b3d7c21`, versão 0.4.6)
@@ -144,8 +172,8 @@ Conclusão: o código lido é real e os testes passam. As alegações do `docs/S
 
 ## 4. Riscos identificados
 
-1. **0,1 CPU no Render:** mesmo com CDS, a subida fica em cerca de 46 s, mais a 1ª requisição lenta (6 s). Combinado ao Neon acordando, a 1ª sincronização do dia pode levar mais de 1 minuto. O PWA offline-first absorve isso para o usuário, **desde que a interface nunca bloqueie esperando o servidor**.
-2. **Flyway na subida + banco indisponível** = aplicação não sobe (§2.4).
+1. **0,1 CPU no Render:** com CDS, a subida local fica em cerca de 46 s; no Render real, o serviço acordou em 33,6 s (§2.7). A 1ª sincronização após um período parado leva de 30 s a 1 min. O PWA offline-first absorve isso para o usuário, **desde que a interface nunca bloqueie esperando o servidor**.
+2. **Flyway na subida + banco indisponível:** mitigado com `connect-retries` (§2.8). A aplicação espera ~3 min e, se o banco não voltar, sai com exit 1 e o Render reinicia o container.
 3. **Spring Boot 3.x sem suporte gratuito** (§1): o prompt exige 3.x; a recomendação técnica é 4.x. Decidir na Fase 2.
 4. **Sessão em memória** (modelo do projeto anterior) é incompatível com as suspensões do Render.
 5. **Neon com CU-horas esgotadas bloqueia também o `pg_dump`**: o backup falha junto com o sistema.
@@ -153,15 +181,20 @@ Conclusão: o código lido é real e os testes passam. As alegações do `docs/S
 
 ---
 
-## 5. Recomendação preliminar (antes das medições reais)
+## 5. Recomendação
 
-**Continuar com Render + Neon, com ajustes**: CDS na imagem, pool pequeno com `minimum-idle=0`, Flyway com novas tentativas, autenticação sem estado em memória. As medições locais indicam que a **memória não é problema** (~200 MB de RSS contra 512 MB). O gargalo é a **CPU na inicialização**. A recomendação final depende de §6.
+**Continuar com Render + Neon, com ajustes**: CDS na imagem, pool pequeno com `minimum-idle=0`, Flyway com novas tentativas, autenticação sem estado em memória. As medições locais indicam que a **memória não é problema** (~200 MB de RSS contra 512 MB). O gargalo é a **CPU na inicialização**.
+
+**Confirmado com as medições reais (§2.7, §2.8): Render (Virginia) + Neon (us-east-1) são viáveis.** Consulta em 2 a 4 ms na mesma região, memória abaixo de 200 MB, reconexão automática e subida resiliente ao banco dormindo. O custo é a espera de ~35 s quando o Render acorda, que o PWA offline-first precisa esconder do usuário.
 
 ---
 
 ## 6. Pendências desta fase (dependem do usuário)
 
 - [x] Conta e projeto Neon (us-east-1), ligados ao repositório com `neon init` (07/12/2026).
-- [ ] Conta Render conectada ao GitHub + repositório **privado** com a POC.
-- [x] Neon acordando: cerca de 2,5 s (§2.5).
-- [ ] Medições reais no Render: subida, Render acordando (≥ 15 min parado), Neon acordando visto do Render, banco indisponível no Render, reinício do Render, memória após carga, reconexão.
+- [x] Conta Render conectada ao GitHub (app do GitHub limitado ao repositório privado `gestao-frota`).
+- [x] Neon acordando: cerca de 2,5 s (§2.5); visto do Render, 2,2 s (§2.7).
+- [x] Medições no Render: subida, Render acordando, Neon acordando, banco indisponível, memória após carga, reconexão (§2.7).
+- [x] Reinício com o banco fora do ar: testado localmente com a imagem de produção (§2.8). **Não** testado no Render real.
+- [ ] Limpeza após a aprovação da fase: apagar o serviço `gestao-frota-poc` no Render e a branch `poc` no Neon.
+- [ ] **Antes da Fase 3:** limpar o banco de produção (branch `production` do Neon). A POC aplicou lá a migração `V1__poc_registro.sql` (tabela `poc_registro` e registro em `flyway_schema_history`). Quando o backend ganhar o seu próprio `V1__...`, o Flyway vai acusar checksum diferente e a aplicação não vai subir. Ainda não há dados reais, então basta apagar a tabela e o histórico.

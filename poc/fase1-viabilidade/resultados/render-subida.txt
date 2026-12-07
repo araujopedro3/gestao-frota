@@ -1,0 +1,6 @@
+== Subida do backend de produção no Render (Virginia, free), deploy de 07/12/2026 (log do painel, transcrito)
+20:19:25 (build) #27 Starting FrotaApplication ... started by root   <- treino do CDS durante o build, não é a subida
+20:19:58 [m766v] Starting FrotaApplication v0.1.0-SNAPSHOT using Java 21.0.13.1 with PID 1 ... started by app
+20:20:18 [m766v] Tomcat started on port 10000 (http)
+20:20:18 [m766v] Started FrotaApplication in 22.277 seconds (process running for 24.284)
+Fuso do log: -03:00 (TZ=America/Sao_Paulo aplicado). Porta 10000 vinda de $PORT do Render.

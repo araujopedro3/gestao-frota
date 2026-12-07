@@ -1,0 +1,33 @@
+== POC no Render (Virginia, free) + Neon branch poc (us-east-1)
+[2026-12-07T23:27:38Z] memoria -> 200 0.576273 {"heapUsadoMb":28,"heapReservadoMb":42,"heapMaximoMb":272,"foraDoHeapUsadoMb":25,"foraDoHeapReservadoMb":27,"threads":15,"rssMb":178,"limiteContainerMb":512,"processadores":1}
+[2026-12-07T23:27:39Z] /health/db -> 200 0.223450 {"status":"UP","conexaoMs":2,"consultaMs":2,"totalMs":5,"versao":"…"}
+[2026-12-07T23:27:40Z] /health/db -> 200 0.215748 {"status":"UP","conexaoMs":0,"consultaMs":2,"totalMs":2,"versao":"…"}
+[2026-12-07T23:27:40Z] /health/db -> 200 0.462826 {"status":"UP","conexaoMs":2,"consultaMs":2,"totalMs":4,"versao":"…"}
+[2026-12-07T23:27:41Z] /health/db -> 200 1.256967 {"status":"UP","conexaoMs":5,"consultaMs":4,"totalMs":9,"versao":"…"}
+[2026-12-07T23:27:42Z] /health/db -> 200 0.235482 {"status":"UP","conexaoMs":0,"consultaMs":2,"totalMs":2,"versao":"…"}
+[2026-12-07T23:27:43Z] memoria -> 200 0.242992 {"heapUsadoMb":29,"heapReservadoMb":42,"heapMaximoMb":272,"foraDoHeapUsadoMb":25,"foraDoHeapReservadoMb":27,"threads":15,"rssMb":178,"limiteContainerMb":512,"processadores":1}
+== Carga 100 requisições (metade gravação JPA), POC no Render + Neon poc
+[2026-12-07T23:30:49Z] antes  -> 200 0.227069 {"heapUsadoMb":26,"heapReservadoMb":55,"heapMaximoMb":272,"foraDoHeapUsadoMb":32,"foraDoHeapReservadoMb":34,"threads":15,"rssMb":191,"limiteContainerMb":512,"processadores":1}
+[2026-12-07T23:31:37Z] carga N=100 ok=100 falha=0 media_ms=232 max_ms=492
+[2026-12-07T23:31:37Z] depois -> 200 0.221661 {"heapUsadoMb":32,"heapReservadoMb":55,"heapMaximoMb":272,"foraDoHeapUsadoMb":34,"foraDoHeapReservadoMb":35,"threads":15,"rssMb":194,"limiteContainerMb":512,"processadores":1}
+== Neon acordando visto do Render: última consulta ao banco 23:31:37Z; só /health a cada 3 min
+[2026-12-07T23:34:41Z] /health (mantém Render acordado) -> 200 0.512670
+[2026-12-07T23:37:36Z] /health (mantém Render acordado) -> 200 0.479529
+[2026-12-07T23:40:32Z] /health (mantém Render acordado) -> 200 0.562078
+[2026-12-07T23:41:03Z] /health/db -> 200 2.493385 {"status":"UP","conexaoMs":2243,"consultaMs":19,"totalMs":2263,"versao":"…"}
+[2026-12-07T23:41:05Z] /health/db -> 200 0.218954 {"status":"UP","conexaoMs":0,"consultaMs":1,"totalMs":1,"versao":"…"}
+== Banco indisponível: endpoint Neon da branch poc desabilitado via API (disabled=true), depois reabilitado
+[2026-12-07T23:41:31Z] /health/db -> 200 0.242431 
+[2026-12-07T23:41:31Z] PATCH disabled=true -> True active
+[2026-12-07T23:41:49Z] /health    -> 200 0.226174
+[2026-12-07T23:41:49Z] /health/db -> 503 15.215640 
+[2026-12-07T23:42:05Z] /health/db -> 503 15.218224 
+[2026-12-07T23:42:20Z] /health    -> 200 0.223280
+[2026-12-07T23:42:20Z] PATCH disabled=false -> False idle
+[2026-12-07T23:42:23Z] /health/db -> 200 4.014953 
+[2026-12-07T23:42:32Z] /health/db -> 200 0.222723 
+[2026-12-07T23:42:32Z] /health/db -> 200 0.261142 
+[2026-12-07T23:42:33Z] memoria -> 200 0.215365 
+(obs.: no bloco acima o corpo das respostas não foi gravado por causa de MSYS_NO_PATHCONV no Git Bash; status e tempos valem)
+[2026-12-07T23:42:40Z] /health/db -> 200 0.228375 {"status":"UP","conexaoMs":2,"consultaMs":2,"totalMs":4,"versao":"…"}
+[2026-12-07T23:42:41Z] memoria -> 200 0.213572 {"heapUsadoMb":37,"heapReservadoMb":55,"heapMaximoMb":272,"foraDoHeapUsadoMb":35,"foraDoHeapReservadoMb":37,"threads":15,"rssMb":196,"limiteContainerMb":512,"processadores":1}

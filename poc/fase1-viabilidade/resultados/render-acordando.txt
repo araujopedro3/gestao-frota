@@ -1,0 +1,4 @@
+== Render (Virginia, free) acordando após ~17 min sem tráfego; última requisição 2026-12-07T23:21:20Z
+[2026-12-07T23:38:20Z] /api/saude -> 200 33.599385s
+[2026-12-07T23:38:54Z] /api/saude -> 200 0.234093s
+[2026-12-07T23:38:54Z] /api/saude -> 200 0.217653s
