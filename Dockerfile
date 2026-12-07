@@ -28,8 +28,13 @@ COPY --from=backend /app/extraido /app
 WORKDIR /app
 # CDS: "treino" que sobe o contexto sem banco e grava as classes carregadas. Na Fase 1, reduziu a subida
 # com 0,1 CPU de ~120 s para ~46 s. O arquivo só vale para esta mesma imagem (mesmo JDK e mesmo jar).
+# No treino não há banco: desliga o Flyway e a validação do esquema pelo Hibernate (só nesta execução).
 RUN DB_URL=jdbc:postgresql://localhost:1/treino DB_USERNAME=x DB_PASSWORD=x FLYWAY_ENABLED=false \
-    java -XX:ArchiveClassesAtExit=/app/app.jsa -Dspring.context.exit=onRefresh -jar /app/gestao-frota.jar \
+    java -XX:ArchiveClassesAtExit=/app/app.jsa -Dspring.context.exit=onRefresh \
+      -Dspring.jpa.hibernate.ddl-auto=none \
+      -Dspring.jpa.properties.hibernate.boot.allow_jdbc_metadata_access=false \
+      -Dspring.jpa.database-platform=org.hibernate.dialect.PostgreSQLDialect \
+      -jar /app/gestao-frota.jar \
  && chown -R app /app
 USER app
 ENV TZ=America/Sao_Paulo

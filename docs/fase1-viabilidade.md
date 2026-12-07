@@ -85,6 +85,25 @@ O último resultado é crítico. Se o Render reiniciar enquanto o Neon estiver s
 
 Recomendo **(a)** para o despertar normal do Neon, com limite de tentativas, somada à documentação do caso "cota esgotada".
 
+### 2.5 Neon real (us-east-1), acessado do Brasil pela POC local (0,1 CPU)
+
+Medido em 07/12/2026. Evidências em `poc/fase1-viabilidade/resultados/neon-local.txt`.
+
+| Medição | Resultado |
+|---|---|
+| Subida da POC com a migração Flyway aplicada no Neon | 64,2 s (contra 45,8 s com o Postgres local: cada ida e volta Brasil→Virgínia custa cerca de 140 ms) |
+| Consulta com o Neon acordado | **cerca de 140 ms por consulta** (latência de rede Brasil → us-east-1) |
+| **Neon acordando** (após cerca de 11 min sem uso) | conexão em **2.565 ms** + consulta 145 ms = **2,7 s** na 1ª chamada; 144 ms na seguinte |
+| Carga de 100 requisições (metade gravação JPA) | 100 ok / 0 falhas; média de 498 ms (várias consultas × 140 ms); RSS 180 → 194 MB |
+
+**Conclusão:** o Neon acorda em cerca de 2,5 s, bem abaixo dos 15 s de `connection-timeout`. A latência por consulta a partir do Brasil (cerca de 140 ms) mostra por que o **Render deve ficar na mesma região do Neon (Virgínia)**. Lá, cada consulta deve cair para poucos milissegundos, o que precisa ser confirmado no Render.
+
+### 2.6 Imagem de produção (Dockerfile da raiz)
+
+- 1º build: **falhou** no treino do CDS, porque o `ddl-auto=validate` do Hibernate exige banco. A CI do GitHub também falhou no job `imagem`.
+- Correção: o treino roda com `ddl-auto=none` e sem acesso a metadados JDBC.
+- 2º build: OK. Teste com 0,1 CPU e 512 MB: **subiu em 42,2 s** e usou **136,5 MiB**. `/api/saude`, `/`, `/manifest.webmanifest` e `/icone.svg` responderam 200; `/api/viagens` respondeu 403, como esperado.
+
 ---
 
 ## 3. Análise do Sistema-Gestao-Loja (código real, commit `b3d7c21`, versão 0.4.6)
@@ -142,6 +161,7 @@ Conclusão: o código lido é real e os testes passam. As alegações do `docs/S
 
 ## 6. Pendências desta fase (dependem do usuário)
 
-- [ ] Conta e projeto Neon (connection string direta).
+- [x] Conta e projeto Neon (us-east-1), ligados ao repositório com `neon init` (07/12/2026).
 - [ ] Conta Render conectada ao GitHub + repositório **privado** com a POC.
-- [ ] Medições reais: subida no Render, Render acordando (≥ 15 min parado), Neon acordando (≥ 5 min parado), banco indisponível no Render, reinício do Render, memória após carga, reconexão.
+- [x] Neon acordando: cerca de 2,5 s (§2.5).
+- [ ] Medições reais no Render: subida, Render acordando (≥ 15 min parado), Neon acordando visto do Render, banco indisponível no Render, reinício do Render, memória após carga, reconexão.

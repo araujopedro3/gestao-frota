@@ -1,0 +1,10 @@
+== Neon (us-east-1) a partir do Brasil, POC 0.1 CPU
+[2026-12-07T22:51:04Z] /health/db -> 200 1.527005 {"status":"UP","conexaoMs":141,"consultaMs":141,"totalMs":283,"versao":"…"}
+[2026-12-07T22:51:05Z] /health/db -> 200 0.149974 {"status":"UP","conexaoMs":0,"consultaMs":141,"totalMs":141,"versao":"…"}
+[2026-12-07T22:51:06Z] /health/db -> 200 0.149885 {"status":"UP","conexaoMs":0,"consultaMs":140,"totalMs":140,"versao":"…"}
+[2026-12-07T22:51:06Z] antes  -> 200 0.011719 {"heapUsadoMb":29,"heapReservadoMb":41,"heapMaximoMb":272,"foraDoHeapUsadoMb":25,"foraDoHeapReservadoMb":26,"threads":15,"rssMb":180,"limiteContainerMb":512,"processadores":1}
+[2026-12-07T22:52:21Z] carga N=100 ok=100 falha=0 media_ms=498 max_ms=6010
+[2026-12-07T22:52:21Z] depois -> 200 0.008923 {"heapUsadoMb":33,"heapReservadoMb":56,"heapMaximoMb":272,"foraDoHeapUsadoMb":34,"foraDoHeapReservadoMb":35,"threads":15,"rssMb":194,"limiteContainerMb":512,"processadores":1}
+== Neon após ~11 min sem uso (última consulta 22:52:21Z)
+[2026-12-07T23:03:41Z] /health/db -> 200 2.720634 {"status":"UP","conexaoMs":2565,"consultaMs":145,"totalMs":2710,"versao":"…"}
+[2026-12-07T23:03:44Z] /health/db -> 200 0.152837 {"status":"UP","conexaoMs":0,"consultaMs":144,"totalMs":144,"versao":"…"}
