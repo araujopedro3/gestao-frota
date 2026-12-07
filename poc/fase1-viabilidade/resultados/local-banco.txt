@@ -1,0 +1,16 @@
+== cds, 0.1 CPU, 512 MB, Postgres local
+[2026-12-07T22:28:15Z] /health/db -> 200 6.322157 {"status":"UP","conexaoMs":0,"consultaMs":95,"totalMs":96,"versao":"PostgreSQL 17.12 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit"}
+[2026-12-07T22:28:22Z] /health/db -> 200 0.010433 {"status":"UP","conexaoMs":0,"consultaMs":0,"totalMs":1,"versao":"PostgreSQL 17.12 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit"}
+[2026-12-07T22:28:22Z] memoria -> 200 0.011020 {"heapUsadoMb":29,"heapReservadoMb":36,"heapMaximoMb":272,"foraDoHeapUsadoMb":80,"foraDoHeapReservadoMb":82,"threads":16,"rssMb":179,"limiteContainerMb":512,"processadores":1}
+[2026-12-07T22:28:23Z] antes  -> 200 0.008299 {"heapUsadoMb":29,"heapReservadoMb":36,"heapMaximoMb":272,"foraDoHeapUsadoMb":80,"foraDoHeapReservadoMb":82,"threads":16,"rssMb":179,"limiteContainerMb":512,"processadores":1}
+[2026-12-07T22:29:48Z] carga N=300 ok=300 falha=0 media_ms=40 max_ms=7491
+[2026-12-07T22:29:48Z] depois -> 200 0.008348 {"heapUsadoMb":27,"heapReservadoMb":36,"heapMaximoMb":272,"foraDoHeapUsadoMb":92,"foraDoHeapReservadoMb":93,"threads":16,"rssMb":197,"limiteContainerMb":512,"processadores":1}
+== banco parado
+[2026-12-07T22:29:48Z] /health/db -> 503 15.011695 {"status":"DOWN","totalMs":15006,"erro":"SQLTransientConnectionException"}
+[2026-12-07T22:30:04Z] /health/db -> 503 15.007563 {"status":"DOWN","totalMs":15000,"erro":"SQLTransientConnectionException"}
+/health com banco parado: 200 0.006935s
+== banco de volta
+[2026-12-07T22:30:23Z] /health/db -> 200 0.042100 {"status":"UP","conexaoMs":29,"consultaMs":1,"totalMs":30,"versao":"PostgreSQL 17.12 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit"}
+[2026-12-07T22:30:24Z] /health/db -> 200 0.007766 {"status":"UP","conexaoMs":0,"consultaMs":0,"totalMs":0,"versao":"PostgreSQL 17.12 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit"}
+POST registros: 200
+docker stats: 179.8MiB / 512MiB cpu=0.24%

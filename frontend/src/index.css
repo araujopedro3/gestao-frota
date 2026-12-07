@@ -1,0 +1,14 @@
+:root {
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: #1b2430;
+  background: #ffffff;
+  -webkit-text-size-adjust: 100%;
+}
+
+body { margin: 0; }
+
+.esqueleto { padding: 1.5rem; max-width: 40rem; margin: 0 auto; }
+.status { font-weight: 600; }
+.status-online { color: #1d7a3a; }
+.status-offline { color: #b42318; }
+.status-verificando { color: #5b6573; }

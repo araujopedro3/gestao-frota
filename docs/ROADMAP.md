@@ -1,0 +1,28 @@
+# Roadmap
+
+Cada fase depende da aprovação da anterior. Legenda: ✅ concluída · 🟡 parcialmente concluída · ⏳ não iniciada · 🔒 bloqueada.
+
+| Fase | Nome | Situação | Observações |
+|---|---|---|---|
+| 1 | Teste de viabilidade e análise do projeto anterior | 🟡 | Medições locais e análise concluídas; faltam as medições reais no Neon e no Render (dependem de contas). [Relatório](fase1-viabilidade.md) |
+| 2 | Arquitetura e especificação | ⏳ | Decisões pendentes listadas em [DECISOES.md](DECISOES.md) |
+| 3 | Fundação técnica e autenticação | ⏳ | **Esqueleto estrutural já criado** a pedido do usuário (07/12/2026): monorepo, Spring Boot, React, Docker, Flyway, CI. Sem usuários nem autenticação |
+| 4 | Gestão da frota e financeiro | ⏳ | |
+| 5 | Offline do motorista | ⏳ | |
+| 6 | Offline do gestor e conflitos | ⏳ | |
+| 7 | Painel e relatórios | ⏳ | |
+| 8 | Backup e recuperação | ⏳ | |
+| 9 | PWA final e produção | ⏳ | |
+| 10 | Evoluções | ⏳ | |
+
+## O que já existe (07/12/2026)
+
+| Item | Estado | Evidência |
+|---|---|---|
+| Esqueleto Spring Boot com módulos documentados | Implementado | `mvnw verify`: 3 testes, 0 falhas (PostgreSQL 17 real via Testcontainers) |
+| `GET /api/saude` público; resto da API negado | Implementado | Teste `FrotaApplicationTest` |
+| Esqueleto React + TS com status do servidor | Implementado | `npm test`: 4 testes; `npm run build` sem erros |
+| Formatação pt-BR (R$, dd/mm/aaaa, São Paulo) | Implementado | `formato.test.ts` |
+| Dockerfile de produção com CDS | Implementado | ver relatório da Fase 1 |
+| CI no GitHub Actions | Criado, **não executado** (repositório remoto ainda não existe) | — |
+| Manifest do PWA | Parcial (sem Service Worker, sem ícones PNG) | — |

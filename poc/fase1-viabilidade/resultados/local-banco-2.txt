@@ -1,0 +1,10 @@
+== carga longa (1000) no mesmo processo
+[2026-12-07T22:30:31Z] antes  -> 200 0.012021 {"heapUsadoMb":29,"heapReservadoMb":36,"heapMaximoMb":272,"foraDoHeapUsadoMb":92,"foraDoHeapReservadoMb":93,"threads":16,"rssMb":197,"limiteContainerMb":512,"processadores":1}
+[2026-12-07T22:34:48Z] carga N=1000 ok=1000 falha=0 media_ms=12 max_ms=891
+[2026-12-07T22:34:48Z] depois -> 200 0.008974 {"heapUsadoMb":26,"heapReservadoMb":53,"heapMaximoMb":272,"foraDoHeapUsadoMb":94,"foraDoHeapReservadoMb":96,"threads":16,"rssMb":206,"limiteContainerMb":512,"processadores":1}
+== subida com banco PARADO (Flyway ligado)
+estado=exited exit=1
+Caused by: org.flywaydb.core.internal.exception.FlywaySqlException: Unable to obtain connection from database: HikariPool-1 - Connection is not available, request timed out after 15001ms (total=0, active=0, idle=0, waiting=0)
+Caused by: java.sql.SQLTransientConnectionException: HikariPool-1 - Connection is not available, request timed out after 15001ms (total=0, active=0, idle=0, waiting=0)
+Caused by: org.postgresql.util.PSQLException: The connection attempt failed.
+Caused by: java.net.UnknownHostException: poc-pg

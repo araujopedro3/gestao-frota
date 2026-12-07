@@ -1,0 +1,10 @@
+cpus=0.1 parede_ate_health_ms=123920
+POC_PRONTA inicializacao_ms=119902 memoria={heapUsadoMb=26, heapReservadoMb=36, heapMaximoMb=272, foraDoHeapUsadoMb=79, foraDoHeapReservadoMb=81, threads=16, rssMb=178, limiteContainerMb=512, processadores=1}
+cpus=0.1 parede_ate_health_ms=119549
+POC_PRONTA inicializacao_ms=116494 memoria={heapUsadoMb=27, heapReservadoMb=36, heapMaximoMb=272, foraDoHeapUsadoMb=80, foraDoHeapReservadoMb=81, threads=16, rssMb=178, limiteContainerMb=512, processadores=1}
+cpus=1.0 parede_ate_health_ms=236705
+POC_PRONTA inicializacao_ms=12265 memoria={heapUsadoMb=32, heapReservadoMb=41, heapMaximoMb=272, foraDoHeapUsadoMb=79, foraDoHeapReservadoMb=81, threads=17, rssMb=178, limiteContainerMb=512, processadores=1}
+poc-frota:3.5 cpus=1.0 [] parede_ms=9574 inicializacao_ms=8512 rss=rssMb=180
+poc-frota:3.5-cds cpus=0.1 [] parede_ms=46498 inicializacao_ms=45799 rss=rssMb=170
+poc-frota:3.5-cds cpus=0.1 [-e SPRING_MAIN_LAZY_INITIALIZATION=true] parede_ms=47649 inicializacao_ms=46299 rss=rssMb=168
+poc-frota:3.5 cpus=0.1 [-e SPRING_MAIN_LAZY_INITIALIZATION=true] parede_ms=92570 inicializacao_ms=91896 rss=rssMb=170

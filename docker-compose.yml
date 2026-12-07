@@ -1,0 +1,24 @@
+# SOMENTE DESENVOLVIMENTO: PostgreSQL local (mesma versão principal do Neon).
+# Porta 5433 no host para não conflitar com um PostgreSQL já instalado.
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: gestao-frota-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: gestao_frota
+      POSTGRES_USER: frota_app
+      POSTGRES_PASSWORD: dev_frota_senha
+      TZ: America/Sao_Paulo
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - postgres_dados:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U frota_app -d gestao_frota"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres_dados:

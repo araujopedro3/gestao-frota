@@ -1,0 +1,31 @@
+# Segredos e backups — NUNCA versionar
+.env
+.env.*
+!.env.example
+*.dump
+*.sql.gz
+*.lbk
+backup/
+backups/
+rclone.conf
+
+# Java / Maven
+target/
+!.mvn/wrapper/maven-wrapper.jar
+
+# Node / Vite
+node_modules/
+dist/
+*.tsbuildinfo
+playwright-report/
+test-results/
+
+# IDEs e sistema
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
