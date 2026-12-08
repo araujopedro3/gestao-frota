@@ -58,7 +58,9 @@ Referências como "§8.1.9" apontam para seções de [PROMPT-MASTER.md](PROMPT-M
 
 ---
 
-## Propostas da Fase 2 (aguardam a aprovação da fase)
+## Aprovadas com a Fase 2 (07/12/2026)
+
+Propostas na especificação e aprovadas pelo usuário junto com a fase.
 
 ### D-006 — Autenticação com tokens opacos guardados no PostgreSQL
 **Contexto:** a sessão HTTP em memória do projeto anterior se perde a cada reinício ou suspensão do Render, que acontecem várias vezes por dia.

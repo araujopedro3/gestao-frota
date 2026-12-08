@@ -2,7 +2,7 @@
 
 Sistema para controlar viagens, motoristas, caminhões, despesas, recebimentos e resultados financeiros de uma frota. Funciona como **PWA offline-first**: o aplicativo continua utilizável sem internet e sincroniza quando a conexão volta.
 
-> **Situação atual:** esqueleto técnico no ar no Render; Fase 1 concluída; Fase 2 (especificação) aguardando aprovação. **Nenhuma funcionalidade de negócio está implementada ainda.** Veja [docs/ROADMAP.md](docs/ROADMAP.md).
+> **Situação atual:** esqueleto técnico no ar no Render; Fases 1 (viabilidade) e 2 (especificação) concluídas. **Nenhuma funcionalidade de negócio está implementada ainda.** Veja [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Stack
 
