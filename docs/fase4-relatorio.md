@@ -1,6 +1,6 @@
 # Fase 4 — Gestão da frota e financeiro
 
-**Situação:** implementada e testada localmente em 08/12/2026. **Ainda não commitada nem publicada**: aguarda autorização para commit, push e deploy, e depois a aprovação da fase.
+**Situação:** concluída e publicada no Render em 08/12/2026 (commit `2f78cdd`). O usuário testou o fluxo completo em produção. **Aprovada pelo usuário em 08/12/2026.**
 
 Decisões tomadas no início da fase: D-023 (viagem concluída não pode ser cancelada), D-024 (tabela `alteracoes` preenchida desde já) e D-025 (lucro, margem e indicadores calculados no aparelho com BigInt).
 
@@ -98,4 +98,4 @@ Destaques dos testes novos:
 
 ## 9. Situação
 
-Implementada e testada localmente. Falta commit, push, deploy no Render, verificação em produção e a sua aprovação.
+Publicada (CI verde nos três jobs, `/api/saude` UP com a migração V2 aplicada no Neon), testada pelo usuário em produção e aprovada.
