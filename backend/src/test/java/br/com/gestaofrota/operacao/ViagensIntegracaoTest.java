@@ -182,7 +182,7 @@ class ViagensIntegracaoTest {
         JsonNode lista = api.ler(api.getCom(m.tokenAcesso(), "/api/motorista/viagens").andExpect(status().isOk()));
         assertThat(lista.size()).isEqualTo(1);
         assertThat(chaves(lista.get(0))).isEqualTo(new TreeSet<>(CHAVES_MOTORISTA));
-        assertThat(chaves(lista.get(0).get("caminhao"))).containsExactlyInAnyOrder("placa", "modelo");
+        assertThat(chaves(lista.get(0).get("caminhao"))).containsExactlyInAnyOrder("placa", "modelo", "ultimaKm");
 
         JsonNode detalhe = api.ler(api.getCom(m.tokenAcesso(), "/api/motorista/viagens/" + id));
         JsonNode inicio = api.ler(api.postCom(m.tokenAcesso(), "/api/motorista/viagens/" + id + "/iniciar",

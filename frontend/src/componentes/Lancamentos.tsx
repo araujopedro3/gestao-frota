@@ -1,8 +1,8 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { api } from '../servicos/api.ts'
-import { formatarData, formatarDecimal, formatarMoeda } from '../servicos/formato.ts'
+import { formatarData, formatarDecimal, formatarDigitado, formatarMoeda } from '../servicos/formato.ts'
 import { NOME_CATEGORIA, hojeIso, paraDecimalDaApi, type Categoria, type Despesa } from '../servicos/operacao.ts'
-import { Aviso, Botao, Campo, Selecao, Texto } from './ui.tsx'
+import { Aviso, Botao, Campo, CampoNumero, Selecao, Texto } from './ui.tsx'
 import { useExecucao } from './useExecucao.ts'
 
 /** Peças de lançamento (despesas, motivos) usadas tanto na ficha do gestor quanto na tela do motorista. */
@@ -100,8 +100,8 @@ export function FormDespesa({ url, aoSalvar, pedirJustificativa = false, inicial
   inicial?: Partial<NovaDespesa>
 } & ({ url: string; aoSalvar?: never } | { url?: never; aoSalvar: (d: NovaDespesa) => Promise<string[]> })) {
   const [categoria, setCategoria] = useState<Categoria>(inicial?.categoria ?? 'COMBUSTIVEL')
-  const [valor, setValor] = useState(inicial?.valor ? inicial.valor.replace('.', ',') : '')
-  const [litros, setLitros] = useState(inicial?.litros ? inicial.litros.replace('.', ',') : '')
+  const [valor, setValor] = useState(inicial?.valor ? formatarDigitado(inicial.valor.replace('.', ','), 2) : '')
+  const [litros, setLitros] = useState(inicial?.litros ? formatarDigitado(inicial.litros.replace('.', ','), 3) : '')
   const [data, setData] = useState(inicial?.data ?? hojeIso())
   const [descricao, setDescricao] = useState(inicial?.descricao ?? '')
   const [justificativa, setJustificativa] = useState('')
@@ -134,14 +134,14 @@ export function FormDespesa({ url, aoSalvar, pedirJustificativa = false, inicial
         <Selecao rotulo="Tipo" value={categoria} onChange={(e) => setCategoria(e.target.value as Categoria)}>
           {(Object.keys(NOME_CATEGORIA) as Categoria[]).map((c) => <option key={c} value={c}>{NOME_CATEGORIA[c]}</option>)}
         </Selecao>
-        <Campo rotulo="Valor (R$)" inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} required />
+        <CampoNumero rotulo="Valor (R$)" casas={2} value={valor} onChange={(e) => setValor(e.target.value)} required />
         {categoria === 'COMBUSTIVEL' && (
-          <Campo rotulo="Litros" inputMode="decimal" value={litros} onChange={(e) => setLitros(e.target.value)}
-            ajuda="Opcional. Com os litros, a ficha calcula o consumo." />
+          <CampoNumero rotulo="Litros" casas={3} opcional value={litros} onChange={(e) => setLitros(e.target.value)}
+            ajuda="Com os litros, a ficha calcula o consumo." />
         )}
         <Campo rotulo="Data" type="date" value={data} onChange={(e) => setData(e.target.value)} required />
       </div>
-      <Campo rotulo="Descrição" value={descricao} onChange={(e) => setDescricao(e.target.value)} ajuda="Opcional." />
+      <Campo rotulo="Descrição" value={descricao} onChange={(e) => setDescricao(e.target.value)} opcional />
       {pedirJustificativa && (
         <Texto rotulo="Justificativa" value={justificativa} required minLength={5}
           onChange={(e) => setJustificativa(e.target.value)} ajuda="A viagem já foi encerrada. Explique o lançamento." />

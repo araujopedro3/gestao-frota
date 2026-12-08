@@ -30,7 +30,7 @@ public class ConsultaDeViagens {
     public record Pessoa(UUID id, String nome) {
     }
 
-    public record CaminhaoResumido(UUID id, String placa, String modelo) {
+    public record CaminhaoResumido(UUID id, String placa, String modelo, Integer ultimaKm) {
     }
 
     public record AlertaKm(UUID id, int kmInformado, Integer kmEsperado, Integer diferenca) {
@@ -45,7 +45,8 @@ public class ConsultaDeViagens {
                                    List<AlertaKm> alertas) {
     }
 
-    public record CaminhaoDoMotorista(String placa, String modelo) {
+    /** {@code ultimaKm}: último KM conhecido do painel, só como referência ao digitar o KM de saída. */
+    public record CaminhaoDoMotorista(String placa, String modelo, Integer ultimaKm) {
     }
 
     /** Lista EXATA de API.md §5.2. Acrescentar um campo aqui exige mudar o teste de contrato de propósito. */
@@ -141,7 +142,7 @@ public class ConsultaDeViagens {
                     .map(r -> new AlertaKm(r.getId(), r.getKm(), r.getKmEsperado(), r.getDivergencia())).toList()
                 : List.of();
             return new ViagemParaGestor(v.getId(), v.getVersao(), v.getStatus(), new Pessoa(p.id(), p.nome()),
-                new CaminhaoResumido(c.id(), c.placa(), c.modelo()), v.getCliente(), v.getOrigem(), v.getDestino(),
+                new CaminhaoResumido(c.id(), c.placa(), c.modelo(), c.ultimaKmConhecida()), v.getCliente(), v.getOrigem(), v.getDestino(),
                 v.getCarga(), v.getPesoKg(), v.getKmInicial(), v.getKmFinal(), v.getDataSaida(), v.getDataChegada(),
                 v.getValorFrete(), t.despesas(), t.recebido(), v.getObservacoes(), v.getMotivoCancelamento(),
                 v.getIniciadoPor(), v.getFinalizadoPor(), alertas);
@@ -150,7 +151,7 @@ public class ConsultaDeViagens {
 
     static ViagemParaMotorista paraMotorista(Viagem v, CaminhoesParaViagens.CaminhaoDaViagem c) {
         return new ViagemParaMotorista(v.getId(), v.getVersao(), v.getStatus(),
-            new CaminhaoDoMotorista(c.placa(), c.modelo()), v.getCliente(), v.getOrigem(), v.getDestino(),
+            new CaminhaoDoMotorista(c.placa(), c.modelo(), c.ultimaKmConhecida()), v.getCliente(), v.getOrigem(), v.getDestino(),
             v.getCarga(), v.getPesoKg(), v.getKmInicial(), v.getKmFinal(), v.getDataSaida(), v.getDataChegada(),
             v.getObservacoes());
     }

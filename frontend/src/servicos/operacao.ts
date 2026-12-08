@@ -32,7 +32,7 @@ export interface ViagemGestor {
   versao: number
   status: StatusViagem
   motorista: { id: string; nome: string }
-  caminhao: { id: string; placa: string; modelo: string }
+  caminhao: { id: string; placa: string; modelo: string; ultimaKm?: number | null }
   cliente: string | null
   origem: string
   destino: string
@@ -54,7 +54,8 @@ export interface ViagemMotorista {
   id: string
   versao: number
   status: StatusViagem
-  caminhao: { placa: string; modelo: string }
+  /** ultimaKm: último KM conhecido do painel, só como referência (dados antigos do aparelho podem não ter). */
+  caminhao: { placa: string; modelo: string; ultimaKm?: number | null }
   cliente: string | null
   origem: string
   destino: string

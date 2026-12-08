@@ -1,8 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { Placa } from '../componentes/Placa.tsx'
-import { Aviso, Botao, Campo, Selecao, Texto } from '../componentes/ui.tsx'
+import { CampoCidade } from '../componentes/CampoCidade.tsx'
+import { Aviso, Botao, Campo, CampoNumero, Selecao, Texto } from '../componentes/ui.tsx'
 import { api } from '../servicos/api.ts'
+import { cidadesUsadas } from '../servicos/cidades.ts'
 import { formatarData, formatarMoeda } from '../servicos/formato.ts'
 import {
   COR_STATUS, NOME_STATUS, paraDecimalDaApi, type Acao, type Caminhao, type StatusViagem, type ViagemGestor,
@@ -37,7 +39,7 @@ export default function Viagens() {
         <h1 className="text-3xl font-bold">Viagens</h1>
         {!nova && <Botao onClick={() => setNova(true)}>Nova viagem</Botao>}
       </div>
-      {nova && <FormNovaViagem aoCancelar={() => setNova(false)} />}
+      {nova && <FormNovaViagem aoCancelar={() => setNova(false)} cidadesDaFrota={cidadesUsadas(lista ?? [])} />}
       <div role="group" aria-label="Filtrar por situação" className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1">
         {FILTROS.map((f) => (
           <button key={f.rotulo} type="button" aria-pressed={filtro === f.valor} onClick={() => setFiltro(f.valor)}
@@ -75,7 +77,7 @@ export default function Viagens() {
   )
 }
 
-function FormNovaViagem({ aoCancelar }: { aoCancelar: () => void }) {
+function FormNovaViagem({ aoCancelar, cidadesDaFrota }: { aoCancelar: () => void; cidadesDaFrota: string[] }) {
   const navegar = useNavigate()
   const [motoristas, setMotoristas] = useState<UsuarioResumo[]>([])
   const [caminhoes, setCaminhoes] = useState<Caminhao[]>([])
@@ -135,14 +137,14 @@ function FormNovaViagem({ aoCancelar }: { aoCancelar: () => void }) {
           <option value="">Escolha</option>
           {caminhoes.map((c) => <option key={c.id} value={c.id}>{c.placa}, {c.modelo}</option>)}
         </Selecao>
-        <Campo rotulo="Origem" required {...campo('origem')} ajuda="Ex.: Rio Verde/GO" />
-        <Campo rotulo="Destino" required {...campo('destino')} ajuda="Ex.: Santos/SP" />
-        <Campo rotulo="Cliente" {...campo('cliente')} />
-        <Campo rotulo="Carga" {...campo('carga')} />
-        <Campo rotulo="Peso (kg)" inputMode="decimal" {...campo('pesoKg')} />
-        <Campo rotulo="Frete (R$)" inputMode="decimal" required {...campo('valorFrete')} />
+        <CampoCidade rotulo="Origem" required {...campo('origem')} daFrota={cidadesDaFrota} ajuda="Ex.: Rio Verde/GO" />
+        <CampoCidade rotulo="Destino" required {...campo('destino')} daFrota={cidadesDaFrota} ajuda="Ex.: Santos/SP" />
+        <Campo rotulo="Cliente" required {...campo('cliente')} />
+        <Campo rotulo="Carga" opcional {...campo('carga')} />
+        <CampoNumero rotulo="Peso (kg)" casas={2} opcional {...campo('pesoKg')} />
+        <CampoNumero rotulo="Frete (R$)" casas={2} required {...campo('valorFrete')} />
       </div>
-      <Texto rotulo="Observações" {...campo('observacoes')} />
+      <Texto rotulo="Observações" opcional {...campo('observacoes')} />
       {erro && <Aviso tipo="erro">{erro}</Aviso>}
       <div className="flex flex-wrap gap-2">
         <Botao type="submit" disabled={ocupado}>Criar viagem</Botao>

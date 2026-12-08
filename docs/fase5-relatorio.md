@@ -1,6 +1,6 @@
 # Fase 5 — Offline do motorista
 
-**Situação:** pronta localmente em 08/12/2026, **ainda não publicada**. Aguardando autorização de commit e push e, depois, a aprovação do usuário.
+**Situação:** publicada no Render em 08/12/2026 (commit `1bdda93`). O usuário testou em produção. **Aprovada pelo usuário em 08/12/2026**, com quatro melhorias pedidas na aprovação (§9).
 
 Decisões aprovadas no plano: (1) operação offline que bate com uma mudança do gestor — mesmos valores, aceita sem efeito; valores diferentes, recusa com mensagem clara (na Fase 6 vira conflito); (2) o servidor guarda os dados da operação recusada, e a tela "Pendências da frota" do gestor fica para a Fase 6; (3) Dexie 4 no aplicativo e fake-indexeddb só nos testes, sem Playwright; (4) dados offline sem senha no celular (D-016); (5) push do commit de aprovação da Fase 4 junto com o da Fase 5. Decisões tomadas na implementação: D-026 a D-029.
 
@@ -91,3 +91,12 @@ Decisões aprovadas no plano: (1) operação offline que bate com uma mudança d
 ## 8. Situação
 
 Implementado e testado localmente (servidor, aparelho e roteiro com rede cortada). Não publicado.
+
+## 9. Melhorias pedidas na aprovação
+
+- **KM em cinza:** o campo de KM de saída mostra o último KM conhecido do caminhão como texto de exemplo, só como referência; o de chegada mostra o KM de saída. A viagem passou a trazer `caminhao.ultimaKm` (gestor e motorista; não é dado financeiro). Quando uma viagem termina, as viagens planejadas do mesmo caminhão voltam no pull com o KM novo. No aparelho, vale também o KM de chegada de outra viagem da mesma placa feita offline.
+- **Autocompletar de cidade** em origem e destino: lista oficial do IBGE (5.571 municípios em `frontend/src/dados/municipios.json`, baixada uma vez com autorização, D-030), carregada só quando o campo aparece; ignora acentos; nome exato primeiro; cidades já usadas pela frota no topo. O texto continua livre.
+- **"Opcional" dentro do campo vazio** (carga, peso, observações, litros, descrição, KM do cadastro de caminhão, justificativa quando não obrigatória). Na revisão apareceu que o **cliente é obrigatório** no servidor e não estava marcado no formulário: agora está.
+- **Pontos e vírgula ao digitar** em KM, peso, capacidade, valores em R$ e litros ("100050" → "100.050"; "1250,4" → "1.250,4"; o ponto digitado no lugar da vírgula vira vírgula). O cursor fica no lugar ao corrigir no meio do número.
+- Testes: back-end 82 (contrato do motorista atualizado com `ultimaKm` + teste do KM novo no pull); front-end 49 (formatação ao digitar, sugestões de cidade, KM em cinza). Roteiro no Chromium digitando tecla por tecla: sugestões corretas, viagem gravada como `Rio Verde/GO -> São Paulo/SP`, peso 24000.00, frete 102500.50, KM em cinza 182.450.
+

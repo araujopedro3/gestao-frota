@@ -178,3 +178,8 @@ Critérios: peso, funcionamento offline, licença livre, manutenção ativa. **L
 ### D-029 — Navegação do Service Worker: rede por até 3 s, depois a cópia guardada
 **Decisão:** ao abrir uma página, o Service Worker tenta o servidor por até 3 s; sem resposta (ou sem internet), usa o `index.html` guardado daquela versão.
 **Motivo:** "rede primeiro" puro deixaria o motorista 30 a 50 s numa tela branca quando o Render está dormindo. A cópia guardada é da mesma versão do código já instalado, e a versão nova continua chegando pelo aviso "Nova versão disponível".
+
+### D-030 — Lista de municípios do IBGE embutida no aplicativo
+**Decisão:** o autocompletar de cidade usa a lista oficial do IBGE (5.571 municípios no formato `Cidade/UF`), baixada uma vez da API pública e guardada em `frontend/src/dados/municipios.json`. Ela é carregada em arquivo separado, só quando um campo de cidade aparece.
+**Motivo:** funciona offline e não depende de um serviço externo em tempo de uso. São 100 KB (32 KB comprimidos) que o motorista nem baixa. Para atualizar, quando surgir município novo, basta gerar o arquivo de novo.
+

@@ -44,3 +44,38 @@ export function formatarData(iso: string): string {
 export function formatarDataHora(iso: string): string {
   return dataHora.format(new Date(iso))
 }
+
+/**
+ * Formata ENQUANTO a pessoa digita, no jeito brasileiro: ponto separando milhares e vírgula antes dos decimais.
+ * Ex.: "100050" → "100.050" (KM, casas = 0); "125040" → "125.040" e "1250,4" → "1.250,4" (R$, casas = 2).
+ * Não arredonda nem completa casas: só organiza o que foi digitado. A conversão para a API continua sendo
+ * paraDecimalDaApi, que já entende "1.250,40".
+ */
+export function formatarDigitado(texto: string, casas: number): string {
+  const t = texto.replace(/[^\d,]/g, '')
+  const virgula = casas > 0 ? t.indexOf(',') : -1
+  const inteiro = (virgula >= 0 ? t.slice(0, virgula) : t.replace(/,/g, '')).replace(/^0+(?=\d)/, '')
+  const agrupado = inteiro.replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+  if (virgula < 0) return agrupado
+  return `${agrupado || '0'},${t.slice(virgula + 1).replace(/,/g, '').slice(0, casas)}`
+}
+
+/** Quantos caracteres "de verdade" (dígitos e vírgula) há antes da posição do cursor: o que o cursor precisa manter. */
+export function significativosAntes(texto: string, posicao: number): number {
+  return texto.slice(0, posicao).replace(/[^\d,]/g, '').length
+}
+
+/** Posição no texto formatado depois de {@code n} caracteres significativos (para recolocar o cursor). */
+export function posicaoDepois(formatado: string, n: number): number {
+  if (n === 0) return 0
+  let vistos = 0
+  for (let i = 0; i < formatado.length; i++) {
+    if (/[\d,]/.test(formatado[i]) && ++vistos === n) return i + 1
+  }
+  return formatado.length
+}
+
+/** Texto em cinza dentro do campo de KM: o último KM conhecido, só como base para a pessoa conferir. */
+export function referenciaKm(km: number | null | undefined): string | undefined {
+  return km == null ? undefined : formatarDigitado(String(km), 0)
+}

@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { formatarData, formatarDataHora, formatarDecimal, formatarMoeda } from './formato.ts'
+import {
+  formatarData, formatarDataHora, formatarDecimal, formatarDigitado, formatarMoeda, posicaoDepois, significativosAntes,
+} from './formato.ts'
+import { paraDecimalDaApi } from './operacao.ts'
 
 const semEspacoEspecial = (s: string) => s.replace(/ /g, ' ')
 
@@ -28,5 +31,36 @@ describe('formatarData', () => {
     // 02:00 UTC de 02/01 ainda é 01/01 em São Paulo (UTC-3).
     expect(formatarData('2026-01-02T02:00:00Z')).toBe('01/01/2026')
     expect(formatarDataHora('2026-01-02T02:00:00Z')).toBe('01/01/2026, 23:00')
+  })
+})
+
+describe('formatarDigitado (enquanto a pessoa digita)', () => {
+  it('KM: só pontos de milhar, sem decimais', () => {
+    expect(formatarDigitado('100050', 0)).toBe('100.050')
+    expect(formatarDigitado('1.0005', 0)).toBe('10.005')
+    expect(formatarDigitado('100,5', 0)).toBe('1.005')
+    expect(formatarDigitado('', 0)).toBe('')
+  })
+  it('dinheiro: vírgula decimal, no máximo 2 casas, sem completar zeros', () => {
+    expect(formatarDigitado('125040', 2)).toBe('125.040')
+    expect(formatarDigitado('1250,4', 2)).toBe('1.250,4')
+    expect(formatarDigitado('1250,456', 2)).toBe('1.250,45')
+    expect(formatarDigitado(',5', 2)).toBe('0,5')
+    expect(formatarDigitado('R$ 007,50', 2)).toBe('7,50')
+    expect(formatarDigitado('1,2,3', 2)).toBe('1,23')
+  })
+  it('litros com 3 casas e o resultado continua sendo entendido pela conversão da API', () => {
+    expect(formatarDigitado('4805,125', 3)).toBe('4.805,125')
+    expect(paraDecimalDaApi(formatarDigitado('4805,125', 3), 3)).toBe('4805.125')
+    expect(paraDecimalDaApi(formatarDigitado('1000000', 2))).toBe('1000000.00')
+  })
+  it('o cursor fica depois do mesmo dígito, mesmo com pontos novos no meio', () => {
+    // Digitando "5" no fim de "1.000": o texto vira "10.005" e o cursor vai para o fim.
+    const bruto = '1.0005'
+    const n = significativosAntes(bruto, bruto.length)
+    expect(posicaoDepois(formatarDigitado(bruto, 0), n)).toBe(6)
+    // Cursor logo depois do primeiro "1" de "10.005".
+    expect(posicaoDepois('10.005', 1)).toBe(1)
+    expect(posicaoDepois('10.005', 3)).toBe(4)
   })
 })

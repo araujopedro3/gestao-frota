@@ -44,4 +44,6 @@ public interface ViagemRepositorio extends JpaRepository<Viagem, UUID> {
     List<Viagem> findByMotoristaIdAndStatusInOrderByDataSaidaDescCriadoEmDesc(UUID motoristaId,
                                                                              Collection<Viagem.Status> status,
                                                                              Pageable pagina);
+
+    List<Viagem> findByCaminhaoIdAndStatus(UUID caminhaoId, Viagem.Status status);
 }

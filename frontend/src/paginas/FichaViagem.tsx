@@ -2,11 +2,14 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import { FormDespesa, FormMotivo, LinhaFinanceira, ListaDespesas, type Concluir } from '../componentes/Lancamentos.tsx'
 import { Placa } from '../componentes/Placa.tsx'
-import { Aviso, Avisos, Botao, Campo, Dado, Selecao, Texto } from '../componentes/ui.tsx'
+import { CampoCidade } from '../componentes/CampoCidade.tsx'
+import { Aviso, Avisos, Botao, Campo, CampoNumero, Dado, Selecao, Texto } from '../componentes/ui.tsx'
 import { useExecucao } from '../componentes/useExecucao.ts'
 import { api } from '../servicos/api.ts'
 import { indicadores, somar } from '../servicos/financas.ts'
-import { formatarData, formatarDataHora, formatarDecimal, formatarMoeda } from '../servicos/formato.ts'
+import {
+  formatarData, formatarDataHora, formatarDecimal, formatarDigitado, formatarMoeda, referenciaKm,
+} from '../servicos/formato.ts'
 import {
   COR_STATUS, NOME_EVENTO, NOME_FORMA, NOME_STATUS, TEXTO_AVISO, hojeIso, paraDecimalDaApi,
   type Acao, type Caminhao, type Despesa, type Forma, type ItemHistorico, type Recebimento, type ViagemGestor,
@@ -232,8 +235,10 @@ function FormTransicao({ viagem, tipo, aoConcluir, aoFechar }: {
     }}>
       <h3 className="text-xl font-semibold">{tipo === 'iniciar' ? 'Iniciar' : 'Finalizar'} em nome de {viagem.motorista.nome}</h3>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Campo rotulo={tipo === 'iniciar' ? 'KM na saída' : 'KM na chegada'} inputMode="numeric" value={km}
-          onChange={(e) => setKm(e.target.value)} required />
+        <CampoNumero rotulo={tipo === 'iniciar' ? 'KM na saída' : 'KM na chegada'} casas={0} value={km}
+          onChange={(e) => setKm(e.target.value)} required
+          placeholder={referenciaKm(tipo === 'iniciar' ? viagem.caminhao.ultimaKm : viagem.kmInicial)}
+          ajuda={tipo === 'iniciar' && viagem.caminhao.ultimaKm != null ? 'Em cinza, o último KM registrado deste caminhão.' : undefined} />
         <Campo rotulo={tipo === 'iniciar' ? 'Data de saída' : 'Data de chegada'} type="date" value={data}
           onChange={(e) => setData(e.target.value)} required />
       </div>
@@ -249,8 +254,8 @@ function FormTransicao({ viagem, tipo, aoConcluir, aoFechar }: {
 }
 
 function FormCorrigirKm({ viagem, aoConcluir, aoFechar }: { viagem: ViagemGestor; aoConcluir: Concluir; aoFechar: () => void }) {
-  const [inicial, setInicial] = useState(String(viagem.kmInicial ?? ''))
-  const [final, setFinal] = useState(String(viagem.kmFinal ?? ''))
+  const [inicial, setInicial] = useState(formatarDigitado(String(viagem.kmInicial ?? ''), 0))
+  const [final, setFinal] = useState(formatarDigitado(String(viagem.kmFinal ?? ''), 0))
   const [justificativa, setJustificativa] = useState('')
   const { erro, ocupado, executar } = useExecucao()
   const numero = (t: string) => (t ? Number(t.replace(/\D/g, '')) : null)
@@ -268,9 +273,9 @@ function FormCorrigirKm({ viagem, aoConcluir, aoFechar }: { viagem: ViagemGestor
     }}>
       <h3 className="text-xl font-semibold">Corrigir KM</h3>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Campo rotulo="KM inicial" inputMode="numeric" value={inicial} onChange={(e) => setInicial(e.target.value)} />
+        <CampoNumero rotulo="KM inicial" casas={0} value={inicial} onChange={(e) => setInicial(e.target.value)} />
         {viagem.kmFinal !== null && (
-          <Campo rotulo="KM final" inputMode="numeric" value={final} onChange={(e) => setFinal(e.target.value)} />
+          <CampoNumero rotulo="KM final" casas={0} value={final} onChange={(e) => setFinal(e.target.value)} />
         )}
       </div>
       <Texto rotulo="Justificativa" value={justificativa} required minLength={5}
@@ -340,12 +345,12 @@ function FormEditar({ viagem: v, aoConcluir, aoFechar }: { viagem: ViagemGestor;
     <form onSubmit={salvar} className="flex flex-col gap-4 bg-white p-4">
       <h3 className="text-xl font-semibold">Editar viagem</h3>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Campo rotulo="Origem" required {...campo('origem')} />
-        <Campo rotulo="Destino" required {...campo('destino')} />
-        <Campo rotulo="Cliente" {...campo('cliente')} />
-        <Campo rotulo="Carga" {...campo('carga')} />
-        <Campo rotulo="Peso (kg)" inputMode="decimal" {...campo('pesoKg')} />
-        <Campo rotulo="Frete (R$)" inputMode="decimal" required {...campo('valorFrete')}
+        <CampoCidade rotulo="Origem" required {...campo('origem')} />
+        <CampoCidade rotulo="Destino" required {...campo('destino')} />
+        <Campo rotulo="Cliente" required {...campo('cliente')} />
+        <Campo rotulo="Carga" opcional {...campo('carga')} />
+        <CampoNumero rotulo="Peso (kg)" casas={2} opcional {...campo('pesoKg')} />
+        <CampoNumero rotulo="Frete (R$)" casas={2} required {...campo('valorFrete')}
           ajuda="Não pode ficar abaixo do que já foi recebido." />
         {!concluida && (
           <>
@@ -359,10 +364,11 @@ function FormEditar({ viagem: v, aoConcluir, aoFechar }: { viagem: ViagemGestor;
           </>
         )}
       </div>
-      <Texto rotulo="Observações" {...campo('observacoes')} />
+      <Texto rotulo="Observações" opcional {...campo('observacoes')} />
       {(trocaPessoaOuCaminhao || concluida) && (
         <Texto rotulo="Justificativa" {...campo('justificativa')} required={v.status === 'EM_ANDAMENTO' && trocaPessoaOuCaminhao}
-          ajuda={v.status === 'EM_ANDAMENTO' ? 'Obrigatória para trocar motorista ou caminhão com a viagem em andamento.' : 'Opcional.'} />
+          opcional={!(v.status === 'EM_ANDAMENTO' && trocaPessoaOuCaminhao)}
+          ajuda={v.status === 'EM_ANDAMENTO' ? 'Obrigatória para trocar motorista ou caminhão com a viagem em andamento.' : undefined} />
       )}
       {(erroLocal ?? erro) && <Aviso tipo="erro">{erroLocal ?? erro}</Aviso>}
       <div className="flex flex-wrap gap-2">
@@ -393,13 +399,13 @@ function FormRecebimento({ viagemId, aoConcluir, aoFechar }: { viagemId: string;
       })
     }}>
       <div className="grid gap-4 sm:grid-cols-3">
-        <Campo rotulo="Valor (R$)" inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} required />
+        <CampoNumero rotulo="Valor (R$)" casas={2} value={valor} onChange={(e) => setValor(e.target.value)} required />
         <Selecao rotulo="Forma" value={forma} onChange={(e) => setForma(e.target.value as Forma)}>
           {(Object.keys(NOME_FORMA) as Forma[]).map((x) => <option key={x} value={x}>{NOME_FORMA[x]}</option>)}
         </Selecao>
         <Campo rotulo="Data" type="date" value={data} onChange={(e) => setData(e.target.value)} required />
       </div>
-      <Campo rotulo="Descrição" value={descricao} onChange={(e) => setDescricao(e.target.value)} ajuda="Opcional. Ex.: adiantamento." />
+      <Campo rotulo="Descrição" value={descricao} onChange={(e) => setDescricao(e.target.value)} opcional ajuda="Ex.: adiantamento." />
       {(erroLocal ?? erro) && <Aviso tipo="erro">{erroLocal ?? erro}</Aviso>}
       <div className="flex flex-wrap gap-2">
         <Botao type="submit" disabled={ocupado}>Registrar recebimento</Botao>

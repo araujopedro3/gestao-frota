@@ -392,6 +392,34 @@ class SincronizacaoIntegracaoTest {
         assertThat(pull(m, meu.get("cursor").asString()).get("alteracoes")).isEmpty();
     }
 
+    /**
+     * O KM de referência (último KM conhecido do caminhão, mostrado em cinza no campo de saída) acompanha o
+     * caminhão: quando uma viagem dele termina, a próxima viagem planejada volta ao aparelho com o KM novo.
+     */
+    @Test
+    void proximaViagemDoCaminhaoChegaComOKmNovoDeReferencia() throws Exception {
+        var m = c.motorista("Pull KM");
+        var outro = c.motorista("Outro KM");
+        String caminhao = c.caminhao(100_000).get("id").asString();
+        String atual = api.ler(api.postCom(c.gestor(), "/api/gestor/viagens",
+            Cenario.dadosViagem(outro.usuarioId(), caminhao, "5000.00")).andExpect(status().isCreated()))
+            .get("viagem").get("id").asString();
+        String proxima = api.ler(api.postCom(c.gestor(), "/api/gestor/viagens",
+            Cenario.dadosViagem(m.usuarioId(), caminhao, "5000.00")).andExpect(status().isCreated()))
+            .get("viagem").get("id").asString();
+        String cursor = carregarTudo(m);
+        assertThat(api.ler(api.getCom(m.tokenAcesso(), "/api/motorista/viagens/" + proxima))
+            .get("caminhao").get("ultimaKm").asInt()).isEqualTo(100_000);
+
+        c.iniciar(outro, atual, 100_000);
+        c.finalizar(outro, atual, 101_234);
+
+        JsonNode item = porChave(pull(m, cursor)).get("VIAGEM:" + proxima);
+        assertThat(item).as("a viagem planejada precisa voltar no pull").isNotNull();
+        assertThat(item.get("dados").get("caminhao").get("ultimaKm").asInt()).isEqualTo(101_234);
+        ViagensIntegracaoTest.assertSemChavesProibidas(item);
+    }
+
     @Test
     void cursorInvalidoOuDeOutraEpocaRespondeGone() throws Exception {
         var m = c.motorista("Pull 410");

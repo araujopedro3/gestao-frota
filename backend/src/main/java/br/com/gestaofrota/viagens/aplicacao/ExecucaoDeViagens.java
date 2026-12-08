@@ -124,6 +124,11 @@ public class ExecucaoDeViagens {
             ator.usuarioId(), ator.dispositivoId());
         auditar(ator, v, "FINALIZACAO", detalhes, t.justificativa());
         alteracoes.registrar(RegistroDeAlteracoes.Entidade.VIAGEM, v.getId(), v.getMotoristaId());
+        // O KM do caminhão mudou: as próximas viagens planejadas com ele mostram outra referência de KM na saída,
+        // então também precisam chegar de novo ao aparelho de quem vai dirigi-las.
+        for (Viagem proxima : viagens.findByCaminhaoIdAndStatus(v.getCaminhaoId(), Viagem.Status.PLANEJADA)) {
+            alteracoes.registrar(RegistroDeAlteracoes.Entidade.VIAGEM, proxima.getId(), proxima.getMotoristaId());
+        }
         return new Resultado<>(consulta.paraQuem(ator, v), List.of());
     }
 

@@ -33,13 +33,13 @@ public class ViagensParaSincronizacao {
 
         static ViagemDoMotorista de(ConsultaDeViagens.ViagemParaMotorista v) {
             return new ViagemDoMotorista(v.id(), v.versao(), v.status().name(),
-                new CaminhaoDoMotorista(v.caminhao().placa(), v.caminhao().modelo()), v.cliente(), v.origem(),
+                new CaminhaoDoMotorista(v.caminhao().placa(), v.caminhao().modelo(), v.caminhao().ultimaKm()), v.cliente(), v.origem(),
                 v.destino(), v.carga(), br.com.gestaofrota.compartilhado.dominio.Dinheiro.texto(v.pesoKg()),
                 v.kmInicial(), v.kmFinal(), v.dataSaida(), v.dataChegada(), v.observacoes());
         }
     }
 
-    public record CaminhaoDoMotorista(String placa, String modelo) {
+    public record CaminhaoDoMotorista(String placa, String modelo, Integer ultimaKm) {
     }
 
     /** Evento do histórico como o motorista vê: tipo e hora, sem detalhes nem autor. */

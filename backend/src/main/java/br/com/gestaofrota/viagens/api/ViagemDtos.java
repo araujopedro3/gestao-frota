@@ -21,7 +21,7 @@ final class ViagemDtos {
     record PessoaDto(UUID id, String nome) {
     }
 
-    record CaminhaoGestorDto(UUID id, String placa, String modelo) {
+    record CaminhaoGestorDto(UUID id, String placa, String modelo, Integer ultimaKm) {
     }
 
     record AlertaKmDto(UUID id, int kmInformado, Integer kmEsperado, Integer diferenca) {
@@ -38,7 +38,7 @@ final class ViagemDtos {
         static ViagemGestorDto de(ConsultaDeViagens.ViagemParaGestor v) {
             return new ViagemGestorDto(v.id(), v.versao(), v.status(), new PessoaDto(v.motorista().id(),
                 v.motorista().nome()), new CaminhaoGestorDto(v.caminhao().id(), v.caminhao().placa(),
-                v.caminhao().modelo()), v.cliente(), v.origem(), v.destino(), v.carga(), Dinheiro.texto(v.pesoKg()),
+                v.caminhao().modelo(), v.caminhao().ultimaKm()), v.cliente(), v.origem(), v.destino(), v.carga(), Dinheiro.texto(v.pesoKg()),
                 v.kmInicial(), v.kmFinal(), v.dataSaida(), v.dataChegada(), Dinheiro.texto(v.valorFrete()),
                 Dinheiro.texto(v.totalDespesas()), Dinheiro.texto(v.totalRecebido()), v.observacoes(),
                 v.motivoCancelamento(), v.iniciadoPor(), v.finalizadoPor(),
@@ -47,7 +47,7 @@ final class ViagemDtos {
         }
     }
 
-    record CaminhaoMotoristaDto(String placa, String modelo) {
+    record CaminhaoMotoristaDto(String placa, String modelo, Integer ultimaKm) {
     }
 
     /** API.md §5.2: lista EXATA de chaves. O teste de contrato falha se aparecer qualquer outra. */
@@ -57,7 +57,8 @@ final class ViagemDtos {
 
         static ViagemMotoristaDto de(ConsultaDeViagens.ViagemParaMotorista v) {
             return new ViagemMotoristaDto(v.id(), v.versao(), v.status(),
-                new CaminhaoMotoristaDto(v.caminhao().placa(), v.caminhao().modelo()), v.cliente(), v.origem(),
+                new CaminhaoMotoristaDto(v.caminhao().placa(), v.caminhao().modelo(),
+                    v.caminhao().ultimaKm()), v.cliente(), v.origem(),
                 v.destino(), v.carga(), Dinheiro.texto(v.pesoKg()), v.kmInicial(), v.kmFinal(), v.dataSaida(),
                 v.dataChegada(), v.observacoes());
         }

@@ -1,5 +1,6 @@
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react'
-import { useId } from 'react'
+import { useId, useLayoutEffect, useRef } from 'react'
+import { formatarDigitado, posicaoDepois, significativosAntes } from '../servicos/formato.ts'
 
 /** Botões com 48 px de altura: dá para acertar com o dedo grosso, de luva, com o caminhão parado no acostamento. */
 type Variante = 'principal' | 'secundario' | 'perigo'
@@ -21,8 +22,9 @@ export function Botao({ variante = 'principal', className = '', ...props }:
   )
 }
 
-export function Campo({ rotulo, erro, ajuda, ...props }:
-  InputHTMLAttributes<HTMLInputElement> & { rotulo: string; erro?: string; ajuda?: string }) {
+/** {@code opcional}: escreve "Opcional" em cinza dentro do campo vazio (some quando a pessoa digita). */
+export function Campo({ rotulo, erro, ajuda, opcional = false, placeholder, ...props }:
+  InputHTMLAttributes<HTMLInputElement> & { rotulo: string; erro?: string; ajuda?: string; opcional?: boolean }) {
   const id = useId()
   const descricao = erro ? `${id}-erro` : ajuda ? `${id}-ajuda` : undefined
   return (
@@ -31,13 +33,49 @@ export function Campo({ rotulo, erro, ajuda, ...props }:
       <input
         id={id}
         {...props}
+        placeholder={placeholder ?? (opcional ? 'Opcional' : undefined)}
         aria-invalid={erro ? true : undefined}
         aria-describedby={descricao}
-        className={`min-h-12 rounded-md border-2 bg-white px-3 text-lg ${erro ? 'border-sinal' : 'border-linha focus:border-asfalto'}`}
+        className={`min-h-12 rounded-md border-2 bg-white px-3 text-lg placeholder:text-asfalto-suave/60 ${erro ? 'border-sinal' : 'border-linha focus:border-asfalto'}`}
       />
       {erro && <p id={`${id}-erro`} className="text-sm text-sinal">{erro}</p>}
       {!erro && ajuda && <p id={`${id}-ajuda`} className="text-sm text-asfalto-suave">{ajuda}</p>}
     </div>
+  )
+}
+
+/**
+ * Campo de número no jeito brasileiro: põe os pontos de milhar e a vírgula ENQUANTO a pessoa digita
+ * ("100050" vira "100.050"; "1250,4" vira "1.250,4"). Com {@code casas} > 0, o ponto digitado no lugar da
+ * vírgula (teclados que só mostram ".") vira vírgula. O valor entregue é o texto formatado; quem converte para
+ * a API é paraDecimalDaApi.
+ */
+export function CampoNumero({ casas, value, onChange, ...props }:
+  Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'value' | 'inputMode'> & {
+    rotulo: string; erro?: string; ajuda?: string; opcional?: boolean; casas: number; value: string
+    onChange: (e: { target: { value: string } }) => void
+  }) {
+  const cursor = useRef<{ el: HTMLInputElement; n: number } | null>(null)
+  useLayoutEffect(() => {
+    const c = cursor.current
+    if (c && document.activeElement === c.el) {
+      const p = posicaoDepois(c.el.value, c.n)
+      c.el.setSelectionRange(p, p)
+    }
+    cursor.current = null
+  }, [value])
+  return (
+    <Campo {...props} value={value} inputMode={casas > 0 ? 'decimal' : 'numeric'} autoComplete="off"
+      onChange={(e) => {
+        const el = e.target
+        let bruto = el.value
+        const pos = el.selectionStart ?? bruto.length
+        if (casas > 0 && !bruto.includes(',') && bruto.length === value.length + 1 && bruto[pos - 1] === '.') {
+          bruto = `${bruto.slice(0, pos - 1)},${bruto.slice(pos)}`
+        }
+        cursor.current = { el, n: significativosAntes(bruto, pos) }
+        onChange({ target: { value: formatarDigitado(bruto, casas) } })
+      }} />
   )
 }
 
@@ -55,14 +93,15 @@ export function Selecao({ rotulo, children, ...props }:
   )
 }
 
-export function Texto({ rotulo, ajuda, ...props }:
-  TextareaHTMLAttributes<HTMLTextAreaElement> & { rotulo: string; ajuda?: string }) {
+export function Texto({ rotulo, ajuda, opcional = false, placeholder, ...props }:
+  TextareaHTMLAttributes<HTMLTextAreaElement> & { rotulo: string; ajuda?: string; opcional?: boolean }) {
   const id = useId()
   return (
     <div className="flex flex-col gap-1">
       <label htmlFor={id} className="font-semibold">{rotulo}</label>
-      <textarea id={id} rows={2} {...props} aria-describedby={ajuda ? `${id}-ajuda` : undefined}
-        className="rounded-md border-2 border-linha bg-white px-3 py-2 text-lg focus:border-asfalto" />
+      <textarea id={id} rows={2} {...props} placeholder={placeholder ?? (opcional ? 'Opcional' : undefined)}
+        aria-describedby={ajuda ? `${id}-ajuda` : undefined}
+        className="rounded-md border-2 border-linha bg-white px-3 py-2 text-lg placeholder:text-asfalto-suave/60 focus:border-asfalto" />
       {ajuda && <p id={`${id}-ajuda`} className="text-sm text-asfalto-suave">{ajuda}</p>}
     </div>
   )

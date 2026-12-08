@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Placa } from '../componentes/Placa.tsx'
-import { Aviso, Botao, Campo } from '../componentes/ui.tsx'
+import { Aviso, Botao, Campo, CampoNumero } from '../componentes/ui.tsx'
 import { api } from '../servicos/api.ts'
 import { formatarDataHora, formatarDecimal } from '../servicos/formato.ts'
 import { paraDecimalDaApi, type Caminhao, type LeituraKm } from '../servicos/operacao.ts'
@@ -158,11 +158,11 @@ function FormCaminhao({ caminhao, aoTerminar }: { caminhao?: Caminhao; aoTermina
           ajuda="ABC1234 ou ABC1D23" />
         <Campo rotulo="Modelo" value={modelo} onChange={(e) => setModelo(e.target.value)} required />
         <Campo rotulo="Ano" inputMode="numeric" value={ano} onChange={(e) => setAno(e.target.value)} required />
-        <Campo rotulo="Capacidade (kg)" inputMode="numeric" value={capacidade}
+        <CampoNumero rotulo="Capacidade (kg)" casas={0} value={capacidade}
           onChange={(e) => setCapacidade(e.target.value)} required />
         {!caminhao && (
-          <Campo rotulo="KM atual do painel" inputMode="numeric" value={km} onChange={(e) => setKm(e.target.value)}
-            ajuda="Opcional. Serve de referência para conferir o KM da primeira viagem." />
+          <CampoNumero rotulo="KM atual do painel" casas={0} opcional value={km} onChange={(e) => setKm(e.target.value)}
+            ajuda="Serve de referência para conferir o KM da primeira viagem." />
         )}
       </div>
       {erro && <Aviso tipo="erro">{erro}</Aviso>}

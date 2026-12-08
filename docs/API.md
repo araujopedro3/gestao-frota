@@ -119,7 +119,7 @@ Todas as consultas são filtradas pelo motorista logado. Um ID de outro motorist
 {
   "id": "…", "versao": 7, "status": "CONCLUIDA",
   "motorista": { "id": "…", "nome": "João" },
-  "caminhao": { "id": "…", "placa": "ABC1D23", "modelo": "Scania R450" },
+  "caminhao": { "id": "…", "placa": "ABC1D23", "modelo": "Scania R450", "ultimaKm": 100000 },
   "cliente": "Cooperativa X", "origem": "Rio Verde/GO", "destino": "Santos/SP",
   "carga": "Soja", "pesoKg": "25000.00",
   "kmInicial": 81000, "kmFinal": 82250,
@@ -136,7 +136,7 @@ Os indicadores (lucro, margem, por KM) **não vêm** no DTO: são calculados no 
 ```json
 {
   "id": "…", "versao": 7, "status": "EM_ANDAMENTO",
-  "caminhao": { "placa": "ABC1D23", "modelo": "Scania R450" },
+  "caminhao": { "placa": "ABC1D23", "modelo": "Scania R450", "ultimaKm": 100000 },  // ultimaKm: último KM conhecido, só referência ao digitar
   "cliente": "Cooperativa X", "origem": "Rio Verde/GO", "destino": "Santos/SP",
   "carga": "Soja", "pesoKg": "25000.00",
   "kmInicial": 81000, "kmFinal": null,

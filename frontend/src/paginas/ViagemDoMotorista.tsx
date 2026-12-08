@@ -2,12 +2,14 @@ import { useCallback, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { FormDespesa, ListaDespesas, SeloPendente } from '../componentes/Lancamentos.tsx'
 import { Placa } from '../componentes/Placa.tsx'
-import { Aviso, Avisos, Botao, Campo, Dado } from '../componentes/ui.tsx'
+import { Aviso, Avisos, Botao, Campo, CampoNumero, Dado } from '../componentes/ui.tsx'
 import { useExecucao } from '../componentes/useExecucao.ts'
 import { useLocal, useSincronizacao, type ResultadoRegistro } from '../dados-locais/contexto.ts'
 import { despesasComFila, historicoComFila, viagemComFila, type ViagemLocal } from '../dados-locais/visao.ts'
-import { formatarData, formatarDataHora, formatarDecimal } from '../servicos/formato.ts'
-import { COR_STATUS, NOME_EVENTO, NOME_STATUS, TEXTO_AVISO, hojeIso } from '../servicos/operacao.ts'
+import { formatarData, formatarDataHora, formatarDecimal, referenciaKm } from '../servicos/formato.ts'
+import {
+  COR_STATUS, NOME_EVENTO, NOME_STATUS, TEXTO_AVISO, hojeIso, type ViagemMotorista,
+} from '../servicos/operacao.ts'
 
 /** Mensagem curta depois de uma ação: confirmada pelo servidor, guardada no aparelho ou recusada. */
 interface Retorno {
@@ -28,13 +30,15 @@ export default function ViagemDoMotorista() {
   const [lancando, setLancando] = useState(false)
 
   const dados = useLocal(async () => {
-    const [viagem, despesas, historico, fila] = await Promise.all([
+    const [viagem, despesas, historico, fila, todas] = await Promise.all([
       banco.viagens.get(id), banco.despesas.where('viagemId').equals(id).toArray(),
       banco.historico.where('viagemId').equals(id).toArray(), banco.fila.orderBy('ordem').toArray(),
+      banco.viagens.toArray(),
     ])
     if (!viagem) return null
     return {
       v: viagemComFila(viagem, fila),
+      kmDeReferencia: kmDeReferencia(viagem, todas.map((x) => viagemComFila(x, fila))),
       despesas: despesasComFila(id, despesas, fila),
       historico: historicoComFila(id, historico, fila),
     }
@@ -54,7 +58,7 @@ export default function ViagemDoMotorista() {
       </>
     )
   }
-  const { v, despesas, historico } = dados
+  const { v, despesas, historico, kmDeReferencia: kmBase } = dados
 
   return (
     <>
@@ -82,7 +86,7 @@ export default function ViagemDoMotorista() {
       <Avisos avisos={retorno?.avisos ?? []} textos={TEXTO_AVISO} />
 
       {(v.status === 'PLANEJADA' || v.status === 'EM_ANDAMENTO') && (
-        <Transicao key={v.status} viagem={v} aoConcluir={concluir} />
+        <Transicao key={v.status} viagem={v} kmBase={kmBase} aoConcluir={concluir} />
       )}
 
       <section aria-labelledby="t-dados" className="bg-white p-4">
@@ -134,7 +138,20 @@ export default function ViagemDoMotorista() {
   )
 }
 
-function Transicao({ viagem: v, aoConcluir }: { viagem: ViagemLocal; aoConcluir: (r: ResultadoRegistro) => void }) {
+/**
+ * Último KM conhecido do caminhão: o do servidor ou, se for maior, o KM de chegada de outra viagem com a mesma
+ * placa feita neste aparelho (ex.: o motorista terminou uma viagem offline e já vai começar a próxima).
+ */
+function kmDeReferencia(v: ViagemMotorista, doAparelho: ViagemMotorista[]): number | null {
+  const kms = doAparelho.filter((x) => x.id !== v.id && x.caminhao.placa === v.caminhao.placa && x.kmFinal != null)
+    .map((x) => x.kmFinal as number)
+  const todos = [v.caminhao.ultimaKm ?? null, ...kms].filter((k): k is number => k != null)
+  return todos.length ? Math.max(...todos) : null
+}
+
+function Transicao({ viagem: v, kmBase, aoConcluir }: {
+  viagem: ViagemLocal; kmBase: number | null; aoConcluir: (r: ResultadoRegistro) => void
+}) {
   const { registrar } = useSincronizacao()
   const iniciar = v.status === 'PLANEJADA'
   const [km, setKm] = useState('')
@@ -154,9 +171,12 @@ function Transicao({ viagem: v, aoConcluir }: { viagem: ViagemLocal; aoConcluir:
     }}>
       <h2 className="text-2xl font-semibold">{iniciar ? 'Começar a viagem' : 'Cheguei ao destino'}</h2>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Campo rotulo={iniciar ? 'KM do painel agora' : 'KM do painel na chegada'} inputMode="numeric"
-          autoComplete="off" value={km} onChange={(e) => setKm(e.target.value)} required
-          ajuda={!iniciar && v.kmInicial !== null ? `Na saída: ${formatarDecimal(String(v.kmInicial), 0)}` : undefined} />
+        <CampoNumero rotulo={iniciar ? 'KM do painel agora' : 'KM do painel na chegada'} casas={0}
+          value={km} onChange={(e) => setKm(e.target.value)} required
+          placeholder={referenciaKm(iniciar ? kmBase : v.kmInicial)}
+          ajuda={iniciar
+            ? (kmBase != null ? 'Em cinza, o último KM registrado deste caminhão. Digite o que o painel mostra agora.' : undefined)
+            : (v.kmInicial !== null ? `Na saída: ${formatarDecimal(String(v.kmInicial), 0)}` : undefined)} />
         <Campo rotulo={iniciar ? 'Data de saída' : 'Data de chegada'} type="date" value={data}
           onChange={(e) => setData(e.target.value)} required />
       </div>

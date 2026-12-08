@@ -12,7 +12,7 @@ import type { ViagemMotorista } from '../servicos/operacao.ts'
 import ViagemDoMotorista from './ViagemDoMotorista.tsx'
 
 const planejada: ViagemMotorista = {
-  id: 'v1', versao: 0, status: 'PLANEJADA', caminhao: { placa: 'ABC1D23', modelo: 'Scania R450' },
+  id: 'v1', versao: 0, status: 'PLANEJADA', caminhao: { placa: 'ABC1D23', modelo: 'Scania R450', ultimaKm: 99870 },
   cliente: 'Cooperativa', origem: 'Rio Verde/GO', destino: 'Santos/SP', carga: 'Soja', pesoKg: '24000.00',
   kmInicial: null, kmFinal: null, dataSaida: null, dataChegada: null, observacoes: null,
 }
@@ -80,6 +80,16 @@ describe('viagem do motorista', () => {
     const [inicio, despesa] = await banco.fila.orderBy('ordem').toArray()
     expect(despesa).toMatchObject({ tipo: 'REGISTRAR_DESPESA', dependeDe: [inicio.id], dados: { valor: '87.30' } })
     await waitFor(() => expect(screen.getAllByText('Aguardando envio').length).toBeGreaterThanOrEqual(2))
+  })
+
+  it('mostra em cinza o último KM do caminhão e põe os pontos de milhar enquanto digita', async () => {
+    const chamar: Chamada = async () => { throw new ApiErro(0, 'SEM_CONEXAO', 'Sem conexão') }
+    await montar(chamar)
+    const campo = await screen.findByLabelText('KM do painel agora') as HTMLInputElement
+    expect(campo.placeholder).toBe('99.870')
+    expect(campo.value).toBe('')
+    fireEvent.change(campo, { target: { value: '100050' } })
+    expect(campo.value).toBe('100.050')
   })
 
   it('KM de chegada menor que o da saída é barrado no aparelho', async () => {
