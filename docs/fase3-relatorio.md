@@ -1,6 +1,6 @@
 # Fase 3 — Fundação técnica e autenticação
 
-**Situação:** concluída e publicada no Render em 07/12/2026 (commit `2e66a48`). Aguardando aprovação.
+**Situação:** concluída e publicada no Render em 07/12/2026 (commit `2e66a48`). **Aprovada pelo usuário em 07/12/2026.**
 
 ## 1. O que foi feito
 
@@ -81,4 +81,4 @@
 3. Depois do deploy: abrir o endereço do Render, criar a **primeira conta** (ela vira gestor), **guardar os 10 códigos**, criar uma segunda conta em outro navegador, aprová-la na aba Usuários e entrar com ela.
 
 ## 9. Situação
-Concluída: testada localmente e em produção, com a conta do gestor criada pelo usuário. **Aguardando aprovação.**
+Concluída: testada localmente e em produção, com a conta do gestor criada pelo usuário. **Aprovada em 07/12/2026.**
