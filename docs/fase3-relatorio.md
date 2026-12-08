@@ -1,6 +1,6 @@
 # Fase 3 — Fundação técnica e autenticação
 
-**Situação:** implementada e testada localmente (07/12/2026). **Deploy no Render ainda não feito**: ele depende do push, que aguarda autorização. A fase não está aprovada.
+**Situação:** concluída e publicada no Render em 07/12/2026 (commit `2e66a48`). Aguardando aprovação.
 
 ## 1. O que foi feito
 
@@ -56,21 +56,22 @@
 - **Front-end:** `npm test` com 15 testes (renovação única para chamadas simultâneas, repetição após 401, sessão perdida, sem rede, identificação do aparelho, tela Entrar), `npm run build` ok (88 kB comprimido) e `oxlint` sem avisos.
 - **Imagem Docker real com 0,1 CPU e 512 MB**, contra um PostgreSQL local vazio: Flyway aplicou a V1; fluxo por `curl` (cadastro → login → `/api/eu` → renovar sem cabeçalho 403 → renovar 200 → token antigo 401) e percurso num **Chromium headless** (senha errada, entrada, aprovação, código de recuperação, Minha conta no computador, **sessão mantida ao recarregar a página**, saída). **Nenhuma violação de CSP** no console; os únicos erros foram os 401 esperados.
 
+- **Produção (Render + Neon), depois do deploy:** `/api/saude` 200 em 0,4 s; migração V1 aplicada (login com e-mail inexistente consultou o banco e respondeu `CREDENCIAIS_INVALIDAS`); com `FORWARD_HEADERS_STRATEGY=native`, a renovação com Origin correta passa da conferência (responde `SESSAO_INVALIDA` por falta de cookie, não `ORIGEM_INVALIDA`), e o servidor envia HSTS (sinal de que reconhece o HTTPS); Origin de outro site → 403; CSP e demais cabeçalhos presentes. **O usuário criou a conta de gestor em produção e confirmou que o fluxo funcionou.**
+- **Subida no Render** (log `Started FrotaApplication`): versão anterior 23,4 s; **Fase 3: 31,7 s** (+35%, mesma proporção da medição local de 45 s → 61 s com 0,1 CPU).
+
 ## 5. O que NÃO foi testado
-- **Nada no Render ainda**: falta o deploy (depende do push).
 - Navegadores reais de celular (Android Chrome, iPhone Safari); só a simulação de tamanho no Chromium.
 - Cookie `Secure` em HTTPS de verdade (localmente o teste foi em http com `COOKIE_SEGURO=false`).
 - Telas Criar conta (caminho do gestor), Recuperar senha e Aguardando, por navegador: os fluxos foram testados pela API, e as telas só por captura de tela.
 - Acessibilidade com leitor de tela.
 
 ## 6. Problemas encontrados
-- **A subida ficou mais lenta: 61 s com 0,1 CPU** (era ~45 s no esqueleto, por causa de mais classes de segurança, JPA e repositórios). Memória: 172 MiB. Isso soma à espera de quem abre o app com o Render dormindo. A medir no Render; mitigações possíveis na Fase 9.
+- **A subida ficou 35% mais lenta**: no Render, de 23,4 s para 31,7 s (localmente com 0,1 CPU, de ~45 s para 61 s), por causa de mais classes de segurança, JPA e repositórios. Memória local: 172 MiB. Isso soma à espera de quem abre o app com o Render dormindo; mitigações possíveis na Fase 9.
 - Primeiro login após a subida: 2,5 s (JVM fria + BCrypt).
 - Corrigidos durante a fase: validação do e-mail antes de normalizar; `"[\s-]"` em Java (que é um espaço literal, não a classe de espaços); filtros da aba Usuários quebrando linha em 390 px; condição de corrida ao trocar de filtro rápido.
 
 ## 7. Pendências
-- **Antes do deploy, confirmar no Render a variável `FORWARD_HEADERS_STRATEGY=native`.** Sem ela: (a) todas as requisições parecem vir do IP do proxy, então 30 senhas erradas de qualquer pessoa bloqueariam o login de todos por 15 min; e (b) o servidor acha que está em `http`, então a conferência do `Origin` recusa toda renovação de sessão (todos seriam deslogados a cada 30 min).
-- Deploy, smoke test e nova medição de subida no Render.
+- A variável `FORWARD_HEADERS_STRATEGY=native` está cadastrada no Render e é **obrigatória**: sem ela, o limite de tentativas veria só o IP do proxy (30 erros de qualquer pessoa bloqueariam todos) e a conferência do `Origin` recusaria toda renovação de sessão. Ela precisa constar em qualquer novo ambiente (ex.: VPS).
 - Decidir se `.claude/`, `.mcp.json` e `skills-lock.json` vão para o `.gitignore`.
 - Apagar o serviço `gestao-frota-poc` no Render (usuário).
 
@@ -80,4 +81,4 @@
 3. Depois do deploy: abrir o endereço do Render, criar a **primeira conta** (ela vira gestor), **guardar os 10 códigos**, criar uma segunda conta em outro navegador, aprová-la na aba Usuários e entrar com ela.
 
 ## 9. Situação
-Implementada e testada localmente; deploy pendente. **Aguardando aprovação.**
+Concluída: testada localmente e em produção, com a conta do gestor criada pelo usuário. **Aguardando aprovação.**
