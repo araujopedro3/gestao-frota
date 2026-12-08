@@ -5,7 +5,7 @@ Cada fase depende da aprovação da anterior. Legenda: ✅ concluída · 🟡 pa
 | Fase | Nome | Situação | Observações |
 |---|---|---|---|
 | 1 | Teste de viabilidade e análise do projeto anterior | ✅ | Aprovada em 07/12/2026. Render (Virginia) + Neon (us-east-1) viáveis. [Relatório](fase1-viabilidade.md) |
-| 2 | Arquitetura e especificação | ⏳ | Decisões pendentes listadas em [DECISOES.md](DECISOES.md) |
+| 2 | Arquitetura e especificação | 🟡 | Especificação escrita (07/12/2026), **aguardando aprovação**: [regras](REGRAS-NEGOCIO.md), [dados](MODELO-DADOS.md), [sincronização](SINCRONIZACAO.md), [segurança](SEGURANCA.md), [API](API.md), [testes](TESTES.md), [decisões](DECISOES.md) |
 | 3 | Fundação técnica e autenticação | ⏳ | **Esqueleto estrutural já criado** a pedido do usuário (07/12/2026): monorepo, Spring Boot, React, Docker, Flyway, CI. Sem usuários nem autenticação |
 | 4 | Gestão da frota e financeiro | ⏳ | |
 | 5 | Offline do motorista | ⏳ | |

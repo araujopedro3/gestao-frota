@@ -1,41 +1,148 @@
 # Registro de decisões técnicas
 
-Formato: contexto → decisão → consequências. Decisões **pendentes** aguardam aprovação na fase indicada.
+Formato: contexto → decisão → consequências. Situação de cada decisão:
+- **Tomada**: já aplicada no código ou na infraestrutura.
+- **Aprovada**: escolhida pelo usuário; será aplicada na fase indicada.
+- **Proposta**: recomendação da Fase 2; vale quando a fase for aprovada.
 
-## Tomadas
+Referências como "§8.1.9" apontam para seções de [PROMPT-MASTER.md](PROMPT-MASTER.md).
+
+---
+
+## Tomadas (Fase 1)
 
 ### D-001 — Monorepo com `backend/` e `frontend/` (07/12/2026)
-**Contexto:** um único artefato de produção serve API e front-end.
-**Decisão:** um repositório com as duas pastas; o `Dockerfile` da raiz compila os dois e embute o front-end no jar.
+**Contexto:** um único artefato de produção serve a API e o front-end.
+**Decisão:** um repositório com as duas pastas; o `Dockerfile` da raiz compila as duas e embute o front-end no jar.
 **Consequências:** versionamento e deploy juntos, com uma única CI. O front-end não é publicado separadamente.
 
 ### D-002 — CDS na imagem Docker (07/12/2026)
 **Contexto:** o Render free tem 0,1 CPU. Medido localmente nesse limite, o Spring Boot levava cerca de 120 s para subir.
 **Decisão:** gerar um arquivo CDS (Class Data Sharing) por treino no build da imagem.
-**Consequências:** a subida caiu para cerca de 46 s (−62%); o build fica um pouco mais longo. O arquivo é específico da imagem, gerado a cada build.
+**Consequências:** a subida caiu para ~46 s localmente; no Render real, 22,3 s. O build fica um pouco mais longo, e o arquivo vale só para a imagem em que foi gerado.
 
 ### D-004 — Pool pequeno e sem conexões ociosas (07/12/2026)
 **Decisão:** Hikari com no máximo 3 conexões, `minimum-idle=0` e `max-lifetime` de 4 min.
-**Motivo:** permite ao Neon escalar a zero (economiza as 100 CU-horas mensais) e evita reutilizar conexões mortas após a suspensão.
+**Motivo:** permite ao Neon escalar a zero (economiza as 100 CU-horas mensais) e evita reutilizar conexões mortas após a suspensão. Na Fase 1, o pool reconectou sozinho depois de o banco voltar.
 
 ### D-005 — Flyway com novas tentativas de conexão (07/12/2026)
-**Contexto:** medido na Fase 1: sem banco na subida, o Flyway derruba a aplicação.
-**Decisão:** `connect-retries=6` a cada 10 s (até cerca de 1 min esperando o Neon acordar).
-**Consequências:** se o Neon estiver suspenso por cota esgotada, a aplicação ainda falha após cerca de 1 min. Isso está documentado em LIMITACOES.md.
+**Contexto:** medido na Fase 1: sem banco na subida, o Flyway derrubava a aplicação.
+**Decisão:** `connect-retries=6`, com espera crescente de até 10 s entre as tentativas.
+**Consequências (medidas, §2.8 do relatório da Fase 1):** com o banco atrasado ~40 s, a aplicação espera e sobe. Se o banco nunca aparecer, ela desiste em **~176 s** com exit 1, e o Render reinicia o container. Se a cota do Neon estiver esgotada, a aplicação fica nesse ciclo até o mês seguinte (documentado em LIMITACOES.md).
 
-## Pendentes (Fase 2)
+---
 
-### D-003 — Versão do Spring Boot: 3.5 (exigida) × 4.x (recomendada)
-A linha 3.x não aparece mais no Spring Initializr (que oferece só 4.0, 4.1 e 4.2) e está sem correções gratuitas de segurança. O esqueleto usa **3.5.16** para respeitar o prompt. **Recomendação: migrar para 4.x antes da Fase 3 de fato começar**, enquanto quase não há código.
+## Aprovadas pelo usuário (07/12/2026)
 
-### D-006 — Modelo de autenticação
-O modelo do projeto anterior (sessão HTTP em memória) é incompatível com as suspensões do Render. As alternativas, como tokens com renovação ou sessão persistida no PostgreSQL, serão decididas na Fase 2.
+### D-003 — Spring Boot 4.x no lugar de 3.5
+**Contexto:** o §4 pede Spring Boot 3.x, mas a linha 3.x está sem correções de segurança gratuitas (o Spring Initializr só oferece 4.x).
+**Decisão:** migrar para a versão 4.x estável mais recente **como primeira tarefa da Fase 3**, enquanto o código ainda é só o esqueleto.
+**Consequências:** junto vêm Spring Security 7, Hibernate 7 e Jackson 3. Exemplos e respostas da internet escritos para a 3.x podem não servir. A CDS e as medições da Fase 1 precisam ser **refeitas** com a nova versão, porque a subida pode mudar.
 
-### D-007 — Envio de e-mail (recuperação de senha)
-O Render free bloqueia as portas SMTP. Será preciso um provedor por API HTTP (dependência nova, sujeita a aprovação).
+### D-007 — Recuperação de senha sem e-mail
+**Contexto:** o Render bloqueia SMTP (portas 25, 465 e 587). Um provedor por API seria uma dependência e uma conta novas.
+**Decisão:**
+- **Motorista:** o gestor gera um **código de redefinição** de uso único, válido por 24 h, e o repassa por um canal que já usa (WhatsApp, por exemplo). O motorista informa o código e a nova senha.
+- **Gestor:** com mais de um gestor ativo, um redefine a senha do outro (D-010). Para o caso de haver **um único gestor**, ele recebe **10 códigos de emergência** ao criar a conta, exibidos uma única vez (como os códigos de reserva da autenticação em dois fatores).
+**Consequências:** custo zero e nenhuma dependência nova. Se o único gestor perder a senha e os códigos, a recuperação exige um procedimento manual no banco, que será documentado na Fase 9.
 
-### D-008 — Escopo offline do gestor
-Avaliar se o gestor precisa de operações financeiras offline completas (Fase 6) ou se basta leitura offline mais operações simples.
+### D-010 — Mais de um gestor, por promoção
+**Contexto:** o §15 (Fase 6) pede o teste "dois gestores editando a mesma viagem", mas o §6 só cria o primeiro gestor e não dá ao gestor o poder de criar outro.
+**Decisão:** um gestor ativo pode **promover** um usuário ativo a GESTOR, confirmando a própria senha. A promoção vai para a auditoria. O cadastro público continua criando só MOTORISTA inativo. Um gestor não pode rebaixar ou desativar a si mesmo, para que nunca fique zero gestor ativo.
+**Consequências:** a regra "não permitir elevação de privilégios por alteração de requisições" continua valendo: o papel nunca vem do corpo da requisição de cadastro, só desse caso de uso.
 
-### D-009 — Biblioteca de interface, gráficos e exportação
-A escolha fica para a Fase 2, com critério de peso no pacote e funcionamento offline.
+### D-011 — Gestor inicia ou finaliza a viagem em nome do motorista
+**Contexto:** o §9.4 dá esses campos ao motorista. Se o motorista estiver sem aparelho, a viagem ficaria parada.
+**Decisão:** o gestor pode iniciar ou finalizar a viagem informando KM, data e uma **justificativa obrigatória**. O evento vai para o histórico da viagem e para a auditoria, com a indicação "em nome do motorista".
+**Consequências:** se o motorista, ao mesmo tempo e offline, também iniciar ou finalizar a mesma viagem, a operação dele chega numa viagem que já mudou de estado e é tratada como conflito (SINCRONIZACAO.md, §6).
+
+---
+
+## Propostas da Fase 2 (aguardam a aprovação da fase)
+
+### D-006 — Autenticação com tokens opacos guardados no PostgreSQL
+**Contexto:** a sessão HTTP em memória do projeto anterior se perde a cada reinício ou suspensão do Render, que acontecem várias vezes por dia.
+**Alternativas:**
+1. JWT assinado: a validação não consulta o banco. Mas a revogação imediata (usuário desativado, aparelho perdido) exige consultar o banco de qualquer forma, e isso anula a vantagem.
+2. **Token opaco** (256 bits aleatórios) com o hash guardado no PostgreSQL. Cada requisição consulta a sessão e o usuário, o que custa ~2 ms medidos na Fase 1 com Render e Neon na mesma região.
+
+**Decisão:** alternativa 2. Detalhes em SEGURANCA.md: token de acesso de 30 min no cabeçalho `Authorization`, token de renovação de 30 dias **rotativo** em cookie `HttpOnly`, uma sessão por aparelho e detecção de reuso.
+**Consequências:** desativar um usuário corta o acesso **na hora**, sem esperar o token expirar. Nenhuma biblioteca de JWT entra no projeto.
+
+### D-008 — O gestor opera offline como o motorista
+**Contexto:** o §9.1 exige que "todas as operações autorizadas pelo papel" funcionem offline.
+**Decisão:** o aparelho do gestor guarda **todos os dados da frota** e executa offline todas as operações do papel, com estas exceções, que dependem do servidor:
+- login, criação de conta e redefinição de senha;
+- consulta da **auditoria completa**, que é volumosa e raramente usada; o histórico de cada viagem fica disponível offline;
+- promoção a gestor e geração de códigos de redefinição, que são sensíveis demais para esperar numa fila.
+
+**Consequências:** o primeiro acesso do gestor num aparelho novo baixa todos os dados. A estimativa é de alguns MB para uma frota pequena; será medida na Fase 6.
+
+### D-009 — Bibliotecas do front-end
+Critérios: peso, funcionamento offline, licença livre, manutenção ativa. **Licença, tamanho e manutenção de cada uma serão conferidos na fase em que forem adotadas**, antes de instalar.
+
+| Necessidade | Proposta | Fase | Por quê |
+|---|---|---|---|
+| Interface | **Tailwind CSS 4** + componentes próprios (`<dialog>` nativo) | 3 | Gera CSS no build e não pesa em tempo de execução; já foi usada no projeto anterior |
+| Rotas | **React Router** | 3 | Padrão do ecossistema; já foi usada no projeto anterior |
+| IndexedDB | **Dexie** | 5 | Migrações por versão de esquema (§9.8) e consultas reativas. A alternativa `idb` é menor, mas obrigaria a escrever as migrações à mão |
+| Gráficos | **Chart.js** com `react-chartjs-2`, carregado só no painel | 7 | Desenho em canvas, leve no celular. Recharts (SVG) é a alternativa |
+| Excel | **write-excel-file**, carregada sob demanda | 7 | Gera `.xlsx` no aparelho, funciona offline e não pesa no servidor |
+| PDF | **Impressão do navegador** com CSS de impressão | 7 | Nenhuma dependência; "Salvar como PDF" existe no Android e no iPhone. Se a experiência não servir, a alternativa é jsPDF |
+| Testes | Testing Library, `fake-indexeddb` e Playwright (só desenvolvimento) | 3–5 | Playwright simula offline (`setOffline`) e roda no Chromium já instalado na máquina |
+
+**Por que Excel e PDF no aparelho, e não no servidor:** bibliotecas como Apache POI pesam na memória e na subida com 0,1 CPU, e exportar no aparelho funciona offline.
+
+### D-012 — No máximo uma viagem em andamento por motorista (§8.1.9)
+**Decisão:** cada motorista tem **no máximo uma** viagem `EM_ANDAMENTO`, e cada caminhão também (§8.1.8). As duas regras são garantidas por **índices únicos parciais** no banco, além da validação no domínio.
+**Por quê:** um motorista dirige um caminhão de cada vez. Com uma viagem ativa, a tela "Lançar despesa" já sabe a que viagem a despesa pertence, o que significa menos toques e menos erros offline.
+**Consequências:** ao iniciar uma viagem offline com outra ainda aberta, o aplicativo avisa na hora. Se o servidor recusar, a operação vai para Pendências.
+
+### D-013 — Indicadores financeiros calculados no aparelho; invariantes no servidor
+**Contexto:** o painel precisa funcionar offline (§9.1), e o §17 pede para evitar duplicação de regras.
+**Decisão:**
+- As **fórmulas de indicadores** (§8.5) têm **uma única implementação**, em TypeScript, usada pelo painel, pelo detalhe da viagem e pelas exportações.
+- As **invariantes** (valor > 0, recebimentos ≤ frete, KM final ≥ KM inicial etc.) ficam no **domínio Java** e são revalidadas em todo push.
+- Os cálculos usam **centavos inteiros (`BigInt`)**, nunca `number` de ponto flutuante.
+
+**Consequências:** o servidor não expõe endpoints de indicadores. Se isso for necessário no futuro (integração contábil, por exemplo), a fórmula passa a existir também em Java, e os dois lados são testados com os **mesmos casos em JSON**.
+
+### D-014 — Sequência de alterações serializada no banco
+**Contexto:** o §7.11 pede uma sequência monotônica para a sincronização incremental. Uma `SEQUENCE` comum tem uma armadilha: duas transações pegam os números 10 e 11, a 11 é gravada primeiro, um cliente lê "até a 11", e a 10 aparece depois e é **perdida** por esse cliente.
+**Decisão:** toda transação que grava alterações sincronizáveis pega um `pg_advisory_xact_lock` antes de gerar o número. Assim os números ficam na ordem em que as gravações são confirmadas.
+**Consequências:** as gravações sincronizáveis passam a ser feitas uma de cada vez. Para uma frota pequena (poucas gravações por minuto), o impacto é desprezível. Se a escala crescer, o mecanismo pode ser trocado sem mudar o protocolo.
+
+### D-015 — Operações de sincronização como comandos com valor-base por campo
+**Contexto:** o §9.5 exige combinar alterações em campos diferentes e acusar conflito no mesmo campo.
+**Decisão:** o aparelho nunca envia "o registro inteiro". Ele envia **comandos** (`INICIAR_VIAGEM`, `REGISTRAR_DESPESA`...) e, nas edições, **cada campo alterado com o valor que o aparelho via antes** (o valor-base). O servidor aplica o campo se o valor atual ainda for o valor-base. Se não for, registra um conflito daquele campo e aplica os demais.
+**Consequências:** o exemplo obrigatório do §9.5 funciona sem conflito, porque o gestor muda `valor_frete` e o motorista muda `status`, `km_final` e `data_chegada`. O `@Version` continua existindo para proteger contra gravações simultâneas no próprio servidor. Detalhes em SINCRONIZACAO.md.
+
+### D-016 — IndexedDB sem criptografia própria na primeira versão (§9.8, "avaliar criptografia")
+**Avaliação:** cifrar com WebCrypto exige uma chave. Se ela ficar guardada no próprio aparelho, a proteção é quase nula. Se vier de um PIN digitado a cada abertura, o motorista ganha um passo a mais a cada uso.
+**Decisão:** não cifrar na primeira versão. A proteção vem de: **minimização** (o aparelho do motorista não recebe dado financeiro restrito); um **banco separado por usuário**; **revogação remota** do aparelho pelo gestor; e o **bloqueio de tela** do próprio celular.
+**Consequências:** quem desbloquear o celular de um gestor, com o aplicativo instalado, vê os dados da frota. Isso fica documentado em LIMITACOES.md. Um PIN do aplicativo pode entrar na Fase 10.
+
+### D-017 — Período dos indicadores pela data de saída da viagem
+**Decisão:** os indicadores de um período consideram as viagens `EM_ANDAMENTO` e `CONCLUIDA` cuja **data de saída** cai no período, com **todas** as despesas e **todos** os recebimentos válidos dessas viagens. As **viagens planejadas** ficam fora, porque ainda não aconteceram.
+**Por quê:** se as despesas fossem contadas pela data delas, uma viagem que cruza a virada do mês teria o frete em um mês e parte das despesas em outro, e o lucro mensal ficaria distorcido. Usando o mesmo critério para tudo, as identidades **lucro = faturamento − despesas** e **a receber = faturamento − recebido** valem em qualquer recorte.
+**Consequências:** o "saldo de caixa" do painel é o caixa **das viagens do período**, e não um fluxo de caixa por data de pagamento. Um fluxo de caixa por data pode entrar na Fase 10. Detalhes em REGRAS-NEGOCIO.md, §9.5.
+
+### D-018 — Despesas sempre vinculadas a uma viagem
+**Decisão:** toda despesa pertence a uma viagem (§7.4). A "despesa administrativa" do §6.1 é uma despesa lançada **pelo gestor** numa viagem, inclusive depois de finalizada ou cancelada. Custos fixos sem viagem (seguro, IPVA, salário) **ficam fora do escopo** atual.
+**Consequência a ser conhecida:** o custo/KM do sistema é **custo operacional de viagem**, não custo total da frota. A tela vai indicar isso. Custos fixos são candidatos à Fase 10.
+
+### D-019 — BCrypt para senhas
+**Decisão:** BCrypt, que já vem no Spring Security. O Argon2 exigiria a biblioteca BouncyCastle e usa muita memória por tentativa, o que é arriscado com 512 MB.
+**Ponto a medir na Fase 3:** com 0,1 CPU, um hash de custo 10 pode levar centenas de milissegundos. O custo final será escolhido pela medição real, sem baixar de 10.
+
+### D-020 — Limite de tentativas de login guardado no PostgreSQL
+**Decisão:** as tentativas ficam numa tabela, e não em memória como no projeto anterior.
+**Por quê:** em memória, o contador zera a cada reinício do Render. A tabela é pequena e é limpa automaticamente.
+
+### D-021 — Service Worker escrito à mão
+**Decisão:** adaptar o Service Worker do projeto anterior, que é simples, correto e sem dependências (relatório da Fase 1, §3, item 10), acrescentando: uma lista de arquivos gerada no build, um cache versionado por build e uma atualização **sem `skipWaiting` automático** quando houver operações pendentes (cenário J).
+**Alternativa descartada:** `vite-plugin-pwa`, porque traz o Workbox e mais configuração do que o projeto precisa.
+
+### D-022 — Limpeza do banco de produção antes da primeira migração real
+**Contexto:** a POC da Fase 1 aplicou `V1__poc_registro.sql` na branch `production` do Neon.
+**Decisão:** no início da Fase 3, antes de qualquer migração real, apagar a tabela `poc_registro` e a `flyway_schema_history` da branch `production`, depois de conferir que só há dados da POC. Isso será feito com a autorização do usuário.
