@@ -165,3 +165,9 @@ O teste de contrato (TESTES.md §3) compara as chaves **recursivamente** com est
 |---|---|
 | `POST /api/sync/push` | Lote de operações → resultado por operação (SINCRONIZACAO.md §3) |
 | `GET /api/sync/pull?cursor=` | Alterações desde o cursor, filtradas pelo papel (SINCRONIZACAO.md §4) |
+
+**Situação (Fase 5):** implementado para o motorista. Detalhes do que foi definido na implementação: SINCRONIZACAO.md §12.
+
+- `POST /api/sync/push` com `{"operacoes": [ … ]}` (até 100; mais que isso → 400 `LOTE_GRANDE`). Resposta 200 `{"resultados": [{"id", "situacao", "repetida"?, "avisos"?, "codigo"?, "mensagem"?, "sugestao"?}]}`, na ordem do lote. Recusas de regra **não** viram erro HTTP: vêm como `REJEITADA` dentro do 200. Um erro inesperado devolve 500 e o aparelho reenvia o lote inteiro (as já gravadas voltam como `repetida`).
+- Códigos próprios do push: `IDENTIDADE_INVALIDA`, `CONTEUDO_DIVERGENTE`, `DEPENDENCIA_PENDENTE` (com `ADIADA`), `TIPO_NAO_SUPORTADO`, `FORMATO_NAO_SUPORTADO`, `OPERACAO_INVALIDA`, `VIAGEM_JA_INICIADA`, `VIAGEM_JA_FINALIZADA`, `DESPESA_ALTERADA`; os demais são os mesmos das rotas online (`VIAGEM_CANCELADA`, `NAO_ENCONTRADO`…).
+- `GET /api/sync/pull` sem cursor = primeira carga. Resposta `{"cursor", "temMais", "alteracoes": [{"entidade": "VIAGEM|DESPESA|HISTORICO_VIAGEM|USUARIO", "id", "tipo": "ATUALIZADA|REMOVIDA", "dados"?}]}`. 410 com `EPOCA_ALTERADA` ou `CURSOR_INVALIDO` (nova categoria `EXPIRADO` de erro). Gestor → 403 `SINCRONIZACAO_SO_MOTORISTA` até a Fase 6.

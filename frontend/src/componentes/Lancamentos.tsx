@@ -9,11 +9,11 @@ import { useExecucao } from './useExecucao.ts'
 export type Concluir = (avisos?: string[]) => void
 
 /** Formulário curto com um único texto obrigatório (motivo ou justificativa) que faz um POST. */
-export function FormMotivo({ titulo, ajuda, botao, url, campo = 'motivo', perigo = false, compacto = false,
+export function FormMotivo({ titulo, ajuda, botao, url, aoEnviar, campo = 'motivo', perigo = false, compacto = false,
   aoConcluir, aoFechar }: {
-  titulo: string; ajuda?: string; botao: string; url: string; campo?: string; perigo?: boolean; compacto?: boolean
+  titulo: string; ajuda?: string; botao: string; campo?: string; perigo?: boolean; compacto?: boolean
   aoConcluir: () => void; aoFechar?: () => void
-}) {
+} & ({ url: string; aoEnviar?: never } | { url?: never; aoEnviar: (texto: string) => Promise<void> })) {
   const [aberto, setAberto] = useState(!compacto)
   const [texto, setTexto] = useState('')
   const { erro, ocupado, executar } = useExecucao()
@@ -22,7 +22,14 @@ export function FormMotivo({ titulo, ajuda, botao, url, campo = 'motivo', perigo
   }
   return (
     <form className={`flex flex-col gap-3 ${compacto ? 'mt-2' : 'bg-white p-4'}`}
-      onSubmit={(e) => { e.preventDefault(); void executar(async () => { await api('POST', url, { [campo]: texto }); aoConcluir() }) }}>
+      onSubmit={(e) => {
+        e.preventDefault()
+        void executar(async () => {
+          if (aoEnviar) await aoEnviar(texto)
+          else await api('POST', url!, { [campo]: texto })
+          aoConcluir()
+        })
+      }}>
       {!compacto && <h3 className="text-xl font-semibold">{titulo}</h3>}
       <Texto rotulo={campo === 'motivo' ? 'Motivo' : 'Justificativa'} value={texto} required minLength={5}
         onChange={(e) => setTexto(e.target.value)} ajuda={ajuda ?? 'Pelo menos 5 caracteres. Fica registrado.'} />
@@ -35,8 +42,9 @@ export function FormMotivo({ titulo, ajuda, botao, url, campo = 'motivo', perigo
   )
 }
 
-export function LinhaFinanceira({ titulo, valor, descricao, anulada, motivo, children }: {
-  titulo: string; valor: string; descricao: string | null; anulada: boolean; motivo: string | null; children?: ReactNode
+export function LinhaFinanceira({ titulo, valor, descricao, anulada, motivo, pendente = false, children }: {
+  titulo: string; valor: string; descricao: string | null; anulada: boolean; motivo: string | null; pendente?: boolean
+  children?: ReactNode
 }) {
   return (
     <li className={`border-l-8 bg-white px-4 py-3 ${anulada ? 'border-linha text-asfalto-suave' : 'border-placa'}`}>
@@ -44,6 +52,7 @@ export function LinhaFinanceira({ titulo, valor, descricao, anulada, motivo, chi
         <p className="font-semibold">{titulo}</p>
         <p className={`text-lg font-semibold tabular-nums ${anulada ? 'line-through' : ''}`}>{formatarMoeda(valor)}</p>
       </div>
+      {pendente && <SeloPendente />}
       {descricao && <p>{descricao}</p>}
       {motivo && <p className="text-sm">{motivo}</p>}
       {children}
@@ -51,19 +60,24 @@ export function LinhaFinanceira({ titulo, valor, descricao, anulada, motivo, chi
   )
 }
 
-export function ListaDespesas({ despesas, urlCancelar, podeCancelar = () => true, aoMudar }: {
-  despesas: Despesa[]; urlCancelar: (d: Despesa) => string; podeCancelar?: (d: Despesa) => boolean; aoMudar: () => void
+export function ListaDespesas({ despesas, urlCancelar, cancelar, podeCancelar = () => true, aoMudar }: {
+  despesas: (Despesa & { pendente?: boolean })[]; podeCancelar?: (d: Despesa) => boolean; aoMudar: () => void
+  /** Online (gestor): URL do cancelamento. Offline (motorista): ação que grava na fila. */
+  urlCancelar?: (d: Despesa) => string; cancelar?: (d: Despesa, motivo: string) => Promise<void>
 }) {
   if (despesas.length === 0) return <p className="text-asfalto-suave">Nenhuma despesa lançada.</p>
   return (
     <ul className="flex flex-col gap-2">
       {despesas.map((d) => (
-        <LinhaFinanceira key={d.id} anulada={d.cancelada} valor={d.valor}
+        <LinhaFinanceira key={d.id} anulada={d.cancelada} valor={d.valor} pendente={d.pendente}
           titulo={`${NOME_CATEGORIA[d.categoria]}, ${formatarData(d.data)}${d.litros ? `, ${formatarDecimal(d.litros, 3).replace(/,?0+$/, '')} L` : ''}`}
           descricao={d.descricao} motivo={d.motivoCancelamento ? `Cancelada: ${d.motivoCancelamento}` : null}>
           {!d.cancelada && podeCancelar(d) && (
-            <FormMotivo titulo="Cancelar despesa" botao="Cancelar despesa" perigo compacto url={urlCancelar(d)}
-              aoConcluir={aoMudar} />
+            cancelar
+              ? <FormMotivo titulo="Cancelar despesa" botao="Cancelar despesa" perigo compacto
+                  aoEnviar={(motivo) => cancelar(d, motivo)} aoConcluir={aoMudar} />
+              : <FormMotivo titulo="Cancelar despesa" botao="Cancelar despesa" perigo compacto url={urlCancelar!(d)}
+                  aoConcluir={aoMudar} />
           )}
         </LinhaFinanceira>
       ))}
@@ -71,14 +85,25 @@ export function ListaDespesas({ despesas, urlCancelar, podeCancelar = () => true
   )
 }
 
-export function FormDespesa({ url, pedirJustificativa = false, aoConcluir, aoFechar }: {
-  url: string; pedirJustificativa?: boolean; aoConcluir: Concluir; aoFechar: () => void
-}) {
-  const [categoria, setCategoria] = useState<Categoria>('COMBUSTIVEL')
-  const [valor, setValor] = useState('')
-  const [litros, setLitros] = useState('')
-  const [data, setData] = useState(hojeIso())
-  const [descricao, setDescricao] = useState('')
+/** Campos de uma despesa nova, já no formato da API (valor "85.40", litros "480.500"). */
+export interface NovaDespesa {
+  categoria: Categoria
+  valor: string
+  litros: string | null
+  data: string
+  descricao: string | null
+}
+
+export function FormDespesa({ url, aoSalvar, pedirJustificativa = false, inicial, aoConcluir, aoFechar }: {
+  pedirJustificativa?: boolean; aoConcluir: Concluir; aoFechar: () => void
+  /** Para corrigir uma despesa recusada: o formulário já vem preenchido. */
+  inicial?: Partial<NovaDespesa>
+} & ({ url: string; aoSalvar?: never } | { url?: never; aoSalvar: (d: NovaDespesa) => Promise<string[]> })) {
+  const [categoria, setCategoria] = useState<Categoria>(inicial?.categoria ?? 'COMBUSTIVEL')
+  const [valor, setValor] = useState(inicial?.valor ? inicial.valor.replace('.', ',') : '')
+  const [litros, setLitros] = useState(inicial?.litros ? inicial.litros.replace('.', ',') : '')
+  const [data, setData] = useState(inicial?.data ?? hojeIso())
+  const [descricao, setDescricao] = useState(inicial?.descricao ?? '')
   const [justificativa, setJustificativa] = useState('')
   const { erro, ocupado, executar } = useExecucao()
   const [erroLocal, setErroLocal] = useState<string | null>(null)
@@ -91,7 +116,11 @@ export function FormDespesa({ url, pedirJustificativa = false, aoConcluir, aoFec
     if (categoria === 'COMBUSTIVEL' && litros && !l) { setErroLocal('Litros: use até 3 casas, por exemplo 480,5.'); return }
     setErroLocal(null)
     void executar(async () => {
-      const r = await api<{ avisos: string[] }>('POST', url, {
+      if (aoSalvar) {
+        aoConcluir(await aoSalvar({ categoria, valor: v, litros: l, data, descricao: descricao || null }))
+        return
+      }
+      const r = await api<{ avisos: string[] }>('POST', url!, {
         id: crypto.randomUUID(), categoria, valor: v, litros: l, data, descricao: descricao || null,
         ocorridoEm: new Date().toISOString(), justificativa: pedirJustificativa ? justificativa : null,
       })
@@ -123,5 +152,14 @@ export function FormDespesa({ url, pedirJustificativa = false, aoConcluir, aoFec
         <Botao variante="secundario" onClick={aoFechar}>Voltar</Botao>
       </div>
     </form>
+  )
+}
+
+/** Marca o que foi feito neste aparelho e ainda não chegou ao servidor. */
+export function SeloPendente() {
+  return (
+    <span className="inline-flex w-fit items-center gap-1 rounded border-2 border-dashed border-asfalto px-2 text-sm font-semibold">
+      Aguardando envio
+    </span>
   )
 }

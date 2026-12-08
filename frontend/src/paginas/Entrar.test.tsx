@@ -7,7 +7,7 @@ import { Contexto, type Sessao } from '../sessao/contexto.ts'
 import Entrar from './Entrar.tsx'
 
 function montar(entrar: Sessao['entrar']) {
-  const sessao: Sessao = { verificando: false, usuario: null, entrar, sair: async () => {} }
+  const sessao: Sessao = { verificando: false, usuario: null, aviso: null, entrar, sair: async () => {} }
   render(
     <Contexto.Provider value={sessao}>
       <MemoryRouter initialEntries={['/entrar']}>

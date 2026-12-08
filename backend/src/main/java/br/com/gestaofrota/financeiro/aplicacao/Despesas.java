@@ -105,6 +105,65 @@ public class Despesas {
             throw ErroAplicacao.conflito("VERSAO_DESATUALIZADA",
                 "Esta despesa foi alterada por outra pessoa. Recarregue para ver a versão atual.");
         }
+        return aplicarCorrecao(ator, d, v, dados, justificativa);
+    }
+
+    /**
+     * Lançamento vindo da sincronização: os campos chegam como texto, no mesmo formato da API
+     * ({@code categoria, valor, litros, data, descricao}), e passam pelas mesmas regras do lançamento online.
+     */
+    @Transactional
+    public ResultadoDespesa lancarDeTexto(UsuarioAutenticado ator, UUID viagemId, UUID despesaId,
+                                          Map<String, String> campos, Instant noAparelho, String justificativa) {
+        return lancar(ator, viagemId, new NovaDespesa(despesaId, deTexto(campos), noAparelho, justificativa));
+    }
+
+    /** Um campo editado offline: o valor que o aparelho via ({@code base}) e o desejado ({@code novo}). */
+    public record Campo(String base, String novo) {
+    }
+
+    static final java.util.Set<String> CAMPOS = java.util.Set.of("categoria", "valor", "litros", "data", "descricao");
+
+    /**
+     * Correção vinda da sincronização (SINCRONIZACAO.md §6.1). Para cada campo enviado: se o servidor ainda tem o
+     * valor-base, aplica o novo; se já tem o novo, nada a fazer; se tem um terceiro valor, alguém mudou o mesmo
+     * campo enquanto o aparelho estava offline. Fase 5: isso vira pendência; na Fase 6, conflito para o gestor.
+     * Campos diferentes não se atrapalham: o motorista corrige o valor e o gestor a descrição, e os dois valem.
+     */
+    @Transactional
+    public ResultadoDespesa corrigirPorCampos(UsuarioAutenticado ator, UUID despesaId, Map<String, Campo> campos,
+                                              String justificativa) {
+        Despesa d = encontrar(despesaId);
+        ViagemFinanceira v = bloquearParaAlterar(ator, d);
+        exigirPermissao(ator, v, justificativa);
+        if (!d.valida()) {
+            throw ErroAplicacao.regra("DESPESA_CANCELADA", "Esta despesa já foi cancelada.");
+        }
+        Map<String, String> atual = comoTexto(d);
+        Map<String, String> resultado = new LinkedHashMap<>(atual);
+        boolean muda = false;
+        for (var e : campos.entrySet()) {
+            if (!CAMPOS.contains(e.getKey())) {
+                throw ErroAplicacao.dadosInvalidos("CAMPO_DESCONHECIDO", "Campo desconhecido: " + e.getKey() + ".");
+            }
+            String agora = atual.get(e.getKey());
+            Campo c = e.getValue();
+            if (igual(e.getKey(), agora, c.base())) {
+                resultado.put(e.getKey(), vazioComoNulo(c.novo()));
+                muda |= !igual(e.getKey(), agora, c.novo());
+            } else if (!igual(e.getKey(), agora, c.novo())) {
+                throw ErroAplicacao.regra("DESPESA_ALTERADA",
+                    "Outra pessoa alterou esta despesa enquanto você estava sem conexão. Confira os valores atuais.");
+            }
+        }
+        if (!muda) {
+            return new ResultadoDespesa(DespesaResumo.de(d), avisos(v, d));
+        }
+        return aplicarCorrecao(ator, d, v, deTexto(resultado), justificativa);
+    }
+
+    private ResultadoDespesa aplicarCorrecao(UsuarioAutenticado ator, Despesa d, ViagemFinanceira v,
+                                             Despesa.Dados dados, String justificativa) {
         Map<String, Object> antes = retrato(d);
         d.corrigir(dados, ator.usuarioId(), relogio.instant());
         despesas.saveAndFlush(d);
@@ -115,10 +174,73 @@ public class Despesas {
         return new ResultadoDespesa(DespesaResumo.de(d), avisos(v, d));
     }
 
+    private static Map<String, String> comoTexto(Despesa d) {
+        Map<String, String> m = new LinkedHashMap<>();
+        m.put("categoria", d.getCategoria().name());
+        m.put("valor", d.getValor().toPlainString());
+        m.put("litros", d.getLitros() == null ? null : d.getLitros().toPlainString());
+        m.put("data", d.getData().toString());
+        m.put("descricao", d.getDescricao());
+        return m;
+    }
+
+    private static Despesa.Dados deTexto(Map<String, String> m) {
+        Despesa.Categoria categoria;
+        try {
+            categoria = Despesa.Categoria.valueOf(String.valueOf(m.get("categoria")));
+        } catch (RuntimeException e) {
+            throw ErroAplicacao.dadosInvalidos("CATEGORIA_INVALIDA", "Categoria de despesa inválida.");
+        }
+        java.time.LocalDate data;
+        try {
+            data = java.time.LocalDate.parse(String.valueOf(m.get("data")));
+        } catch (RuntimeException e) {
+            throw ErroAplicacao.dadosInvalidos("DATA_INVALIDA", "Data inválida.");
+        }
+        return new Despesa.Dados(categoria, br.com.gestaofrota.compartilhado.dominio.Dinheiro.ler(m.get("valor"), "valor"),
+            litros(m.get("litros")), data, m.get("descricao"));
+    }
+
+    /** Litros: até 3 casas, como no formulário (o mesmo formato da API). */
+    public static BigDecimal litros(String texto) {
+        if (texto == null || texto.isBlank()) {
+            return null;
+        }
+        if (!texto.strip().matches("\\d{1,7}(\\.\\d{1,3})?")) {
+            throw ErroAplicacao.dadosInvalidos("LITROS_INVALIDOS", "Litros: use número com ponto e até 3 casas.");
+        }
+        return new BigDecimal(texto.strip()).setScale(3);
+    }
+
+    /** Valores numéricos comparados pelo número ("37.4" = "37.40"); textos, ignorando vazio × nulo. */
+    private static boolean igual(String campo, String a, String b) {
+        a = vazioComoNulo(a);
+        b = vazioComoNulo(b);
+        if (a == null || b == null) {
+            return a == b;
+        }
+        if (campo.equals("valor") || campo.equals("litros")) {
+            try {
+                return new BigDecimal(a).compareTo(new BigDecimal(b)) == 0;
+            } catch (NumberFormatException e) {
+                return false;
+            }
+        }
+        return a.strip().equals(b.strip());
+    }
+
+    private static String vazioComoNulo(String s) {
+        return s == null || s.isBlank() ? null : s;
+    }
+
     @Transactional
     public DespesaResumo cancelar(UsuarioAutenticado ator, UUID despesaId, String motivo) {
         Despesa d = encontrar(despesaId);
         ViagemFinanceira v = bloquearParaAlterar(ator, d);
+        if (!d.valida()) {
+            // Já cancelada (por outra pessoa, ou um reenvio): o efeito pedido já existe.
+            return DespesaResumo.de(d);
+        }
         // No cancelamento o próprio motivo serve de justificativa (DS8).
         exigirPermissao(ator, v, motivo);
         d.cancelar(motivo, ator.usuarioId(), relogio.instant());
@@ -135,7 +257,11 @@ public class Despesas {
     private void exigirPermissao(UsuarioAutenticado ator, ViagemFinanceira v, String justificativa) {
         if (ator.ehMotorista()) {
             if (v.status() != Status.EM_ANDAMENTO) {                                           // DS4/DS5
-                throw ErroAplicacao.regra(v.status() == Status.CANCELADA ? "VIAGEM_CANCELADA" : "VIAGEM_NAO_EM_ANDAMENTO",
+                if (v.status() == Status.CANCELADA) {
+                    throw ErroAplicacao.regra("VIAGEM_CANCELADA",
+                        "A viagem foi cancelada pelo gestor; a despesa não pode entrar nela.");
+                }
+                throw ErroAplicacao.regra("VIAGEM_NAO_EM_ANDAMENTO",
                     "Despesas só podem ser lançadas ou alteradas com a viagem em andamento.");
             }
             return;

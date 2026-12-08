@@ -3,6 +3,7 @@ package br.com.gestaofrota.compartilhado.aplicacao;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -55,5 +56,44 @@ public class RegistroDeAlteracoes {
     @Transactional(propagation = Propagation.MANDATORY)
     public void registrar(Entidade entidade, UUID id, UUID motoristaId) {
         registrar(entidade, id, motoristaId, null);
+    }
+
+    /** Uma linha de {@code alteracoes}: "esta entidade mudou", sem o conteúdo (o pull busca o estado atual). */
+    public record Alteracao(long seq, Entidade entidade, UUID id, UUID motoristaId, UUID motoristaAnteriorId) {
+    }
+
+    /**
+     * Alterações depois de {@code seq} que interessam a este motorista: as dele e as que SAÍRAM da visão dele
+     * (ex.: viagem passada a outro motorista). Ordem do {@code seq}, que é a ordem de confirmação (D-014).
+     */
+    @Transactional(readOnly = true)
+    public List<Alteracao> doMotorista(long depoisDe, UUID motoristaId, int limite) {
+        return jdbc.sql("""
+                SELECT seq, entidade, entidade_id, motorista_id, motorista_anterior_id
+                  FROM alteracoes
+                 WHERE seq > :seq AND (motorista_id = :m OR motorista_anterior_id = :m)
+                 ORDER BY seq
+                 LIMIT :limite
+                """)
+            .param("seq", depoisDe).param("m", motoristaId).param("limite", limite)
+            .query((rs, i) -> new Alteracao(rs.getLong("seq"), Entidade.valueOf(rs.getString("entidade")),
+                rs.getObject("entidade_id", UUID.class), rs.getObject("motorista_id", UUID.class),
+                rs.getObject("motorista_anterior_id", UUID.class)))
+            .list();
+    }
+
+    /** Maior {@code seq} já confirmado (0 se nada mudou ainda): o ponto de partida de uma carga completa. */
+    @Transactional(readOnly = true)
+    public long seqAtual() {
+        return jdbc.sql("SELECT coalesce(max(seq), 0) FROM alteracoes").query(Long.class).single();
+    }
+
+    /**
+     * Identifica "esta encarnação" do banco. Muda quando o banco é restaurado de um backup: os {@code seq} voltam
+     * para trás, e um cursor antigo pularia dados (SINCRONIZACAO.md §4.4).
+     */
+    @Transactional(readOnly = true)
+    public UUID epoca() {
+        return jdbc.sql("SELECT epoca_sincronizacao FROM sistema WHERE id = 1").query(UUID.class).single();
     }
 }

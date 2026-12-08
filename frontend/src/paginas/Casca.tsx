@@ -1,21 +1,49 @@
+import { useContext, useState } from 'react'
 import { NavLink, Outlet } from 'react-router'
+import { Botao } from '../componentes/ui.tsx'
+import { ContextoSincronizacao, type EstadoSincronizacao } from '../dados-locais/contexto.ts'
+import { ProvedorDeSincronizacao } from '../dados-locais/ProvedorDeSincronizacao.tsx'
+import { formatarDataHora } from '../servicos/formato.ts'
 import { useSessao } from '../sessao/contexto.ts'
 
 /** Estrutura das telas logadas: barra verde com o nome e a navegação do papel. */
 export default function Casca() {
+  const { usuario } = useSessao()
+  // O motorista trabalha a partir do aparelho (offline). O gestor continua online nesta fase.
+  if (usuario?.papel === 'MOTORISTA') {
+    return (
+      <ProvedorDeSincronizacao usuario={usuario}>
+        <Moldura />
+      </ProvedorDeSincronizacao>
+    )
+  }
+  return <Moldura />
+}
+
+function Moldura() {
   const { usuario, sair } = useSessao()
+  const sync = useContext(ContextoSincronizacao)
+  const [confirmandoSaida, setConfirmandoSaida] = useState(false)
+  const recusadas = sync?.estado.recusadas ?? 0
   const abas = usuario?.papel === 'GESTOR'
     ? [{ para: '/viagens', rotulo: 'Viagens' }, { para: '/caminhoes', rotulo: 'Caminhões' },
         { para: '/alertas-km', rotulo: 'Alertas de KM' }, { para: '/usuarios', rotulo: 'Usuários' },
         { para: '/conta', rotulo: 'Minha conta' }]
-    : [{ para: '/', rotulo: 'Minhas viagens' }, { para: '/conta', rotulo: 'Minha conta' }]
+    : [{ para: '/', rotulo: 'Minhas viagens' },
+        { para: '/pendencias', rotulo: recusadas > 0 ? `Pendências (${recusadas})` : 'Pendências' },
+        { para: '/conta', rotulo: 'Minha conta' }]
+
+  function pedirSaida() {
+    if ((sync?.estado.pendentes ?? 0) > 0) setConfirmandoSaida(true)
+    else void sair()
+  }
 
   return (
     <div className="min-h-dvh">
       <header className="bg-placa text-white">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-5 pt-4">
           <p className="text-lg font-semibold">Gestão de Frota</p>
-          <button type="button" onClick={() => void sair()}
+          <button type="button" onClick={pedirSaida}
             className="min-h-12 px-2 font-semibold underline underline-offset-4">
             Sair
           </button>
@@ -34,9 +62,65 @@ export default function Casca() {
           </ul>
         </nav>
       </header>
+      {sync && <Indicador estado={sync.estado} sincronizarAgora={sync.sincronizarAgora} />}
       <main className="mx-auto flex max-w-3xl flex-col gap-6 px-5 py-8">
+        {confirmandoSaida && (
+          <div role="alertdialog" aria-labelledby="t-saida" className="flex flex-col gap-3 border-l-8 border-sinal bg-white p-4">
+            <p id="t-saida" className="font-semibold">
+              {sync?.estado.pendentes === 1 ? '1 registro ainda não foi enviado.' : `${sync?.estado.pendentes} registros ainda não foram enviados.`}
+            </p>
+            <p className="max-w-prose">
+              Eles continuam guardados neste aparelho e serão enviados quando você entrar de novo. Sem entrar, ficam
+              parados aqui.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Botao variante="perigo" onClick={() => void sair()}>Sair mesmo assim</Botao>
+              <Botao variante="secundario" onClick={() => setConfirmandoSaida(false)}>Continuar conectado</Botao>
+            </div>
+          </div>
+        )}
         <Outlet />
       </main>
+    </div>
+  )
+}
+
+/**
+ * Faixa de situação logo abaixo da barra: o motorista precisa saber, de relance, se o que registrou já chegou
+ * ao escritório. Amarela quando há algo esperando; cinza quando está tudo enviado.
+ */
+function Indicador({ estado: e, sincronizarAgora }: { estado: EstadoSincronizacao; sincronizarAgora: () => void }) {
+  const frase = !e.online
+    ? 'Sem conexão. Você pode continuar registrando normalmente.'
+    : e.sincronizando
+      ? (e.lento ? 'O servidor está acordando. Isso pode levar até um minuto.' : 'Enviando e atualizando…')
+      : e.erro
+        ? `A última tentativa falhou: ${e.erro}`
+        : e.pendentes > 0 ? 'Há registros esperando envio.' : 'Tudo enviado.'
+  const esperando = e.pendentes > 0 || !e.online || Boolean(e.erro)
+  return (
+    <div role="status" aria-live="polite"
+      className={`border-b-2 ${esperando ? 'border-faixa bg-faixa-clara' : 'border-linha bg-concreto'}`}>
+      <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-2">
+        <div className="flex flex-col">
+          <p className="font-semibold">{frase}</p>
+          <p className="text-sm text-asfalto-suave">
+            {e.pendentes > 0 && <>{e.pendentes === 1 ? '1 registro aguardando envio. ' : `${e.pendentes} registros aguardando envio. `}</>}
+            {e.ultimaSincronizacao ? `Atualizado em ${formatarDataHora(e.ultimaSincronizacao)}.` : 'Ainda não sincronizado neste aparelho.'}
+          </p>
+          {e.pendenteAntiga && (
+            <p className="text-sm font-semibold text-sinal">
+              Há registros esperando há mais de um dia. Conecte-se à internet para enviá-los.
+            </p>
+          )}
+        </div>
+        {!e.sincronizando && (
+          <button type="button" onClick={sincronizarAgora}
+            className="min-h-12 px-2 font-semibold underline underline-offset-4">
+            Sincronizar agora
+          </button>
+        )}
+      </div>
     </div>
   )
 }

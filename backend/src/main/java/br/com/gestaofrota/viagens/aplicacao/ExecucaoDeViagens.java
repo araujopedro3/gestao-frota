@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -60,6 +61,13 @@ public class ExecucaoDeViagens {
     @Transactional
     public Resultado<?> iniciar(UsuarioAutenticado ator, UUID viagemId, Transicao t) {
         Viagem v = bloquearComPermissao(ator, viagemId, t.justificativa());
+        if (v.getStatus() != Viagem.Status.PLANEJADA) {
+            // Já iniciada (pelo gestor em nome, ou um reenvio): com os MESMOS valores, é o mesmo fato e nada muda.
+            if (Objects.equals(v.getKmInicial(), t.km()) && Objects.equals(v.getDataSaida(), t.data())) {
+                return new Resultado<>(consulta.paraQuem(ator, v), List.of());
+            }
+            throw jaFeita(v, "iniciada", v.getKmInicial(), v.getDataSaida());
+        }
         Instant agora = relogio.instant();
         List<String> avisos = new ArrayList<>();
 
@@ -94,6 +102,13 @@ public class ExecucaoDeViagens {
     @Transactional
     public Resultado<?> finalizar(UsuarioAutenticado ator, UUID viagemId, Transicao t) {
         Viagem v = bloquearComPermissao(ator, viagemId, t.justificativa());
+        if (v.getStatus() == Viagem.Status.CONCLUIDA || v.getStatus() == Viagem.Status.CANCELADA) {
+            if (v.getStatus() == Viagem.Status.CONCLUIDA && Objects.equals(v.getKmFinal(), t.km())
+                && Objects.equals(v.getDataChegada(), t.data())) {
+                return new Resultado<>(consulta.paraQuem(ator, v), List.of());
+            }
+            throw jaFeita(v, "finalizada", v.getKmFinal(), v.getDataChegada());
+        }
         Instant agora = relogio.instant();
 
         v.finalizar(t.km(), t.data(), ator.usuarioId(), agora, t.noAparelho());
@@ -127,6 +142,24 @@ public class ExecucaoDeViagens {
                 "Ao operar em nome do motorista, informe a justificativa (pelo menos 5 caracteres).");
         }
         return v;
+    }
+
+    /**
+     * O pedido chegou depois de outra pessoa já ter feito a transição com valores diferentes (ex.: o motorista
+     * finalizou offline com KM 82.250, mas o gestor já tinha finalizado com 82.300). Fase 5: vira pendência para
+     * o motorista, com os valores registrados; na Fase 6 passa a ser conflito para o gestor resolver.
+     */
+    private static ErroAplicacao jaFeita(Viagem v, String transicao, Integer km, java.time.LocalDate data) {
+        if (v.getStatus() == Viagem.Status.CANCELADA) {
+            return ErroAplicacao.regra("VIAGEM_CANCELADA", "A viagem foi cancelada pelo gestor.");
+        }
+        String codigo = transicao.equals("iniciada") ? "VIAGEM_JA_INICIADA" : "VIAGEM_JA_FINALIZADA";
+        if (km == null || data == null) {
+            return ErroAplicacao.regra(codigo, "A viagem já foi " + transicao + ".");
+        }
+        return ErroAplicacao.regra(codigo, "A viagem já foi " + transicao + " com KM "
+            + String.format(java.util.Locale.forLanguageTag("pt-BR"), "%,d", km) + " em "
+            + data.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) + ".");
     }
 
     /** V8/V9 na aplicação, com mensagem clara. O índice único do banco segura o caso de duas gravações simultâneas. */

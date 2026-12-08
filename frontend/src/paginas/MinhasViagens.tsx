@@ -1,26 +1,28 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router'
+import { SeloPendente } from '../componentes/Lancamentos.tsx'
 import { Placa } from '../componentes/Placa.tsx'
-import { Aviso } from '../componentes/ui.tsx'
-import { api } from '../servicos/api.ts'
+import { useLocal, useSincronizacao } from '../dados-locais/contexto.ts'
+import { ehAtual, viagemComFila } from '../dados-locais/visao.ts'
 import { formatarData } from '../servicos/formato.ts'
-import { COR_STATUS, NOME_STATUS, type ViagemMotorista } from '../servicos/operacao.ts'
+import { COR_STATUS, NOME_STATUS } from '../servicos/operacao.ts'
 
 type Situacao = 'ATUAIS' | 'HISTORICO'
 
-/** Lista do motorista: só as viagens dele, sem nenhum valor em dinheiro (o servidor nem envia). */
+/**
+ * Lista do motorista, lida do aparelho: abre na hora, com ou sem internet. Só as viagens dele e sem nenhum
+ * valor em dinheiro (o servidor nem envia).
+ */
 export default function MinhasViagens() {
+  const { banco, estado } = useSincronizacao()
   const [situacao, setSituacao] = useState<Situacao>('ATUAIS')
-  const [lista, setLista] = useState<ViagemMotorista[] | null>(null)
-  const [erro, setErro] = useState<string | null>(null)
-
-  useEffect(() => {
-    let atual = true
-    api<ViagemMotorista[]>('GET', `/motorista/viagens?situacao=${situacao}`)
-      .then((l) => { if (atual) { setLista(l); setErro(null) } })
-      .catch((e: unknown) => { if (atual) setErro(e instanceof Error ? e.message : 'Não foi possível carregar.') })
-    return () => { atual = false }
-  }, [situacao])
+  const lista = useLocal(async () => {
+    const [viagens, fila] = await Promise.all([banco.viagens.toArray(), banco.fila.orderBy('ordem').toArray()])
+    return viagens.map((v) => viagemComFila(v, fila))
+      .filter((v) => (situacao === 'ATUAIS') === ehAtual(v))
+      .sort((a, b) => (b.dataSaida ?? '9999').localeCompare(a.dataSaida ?? '9999'))
+  }, [banco, situacao])
+  const nuncaSincronizou = estado.ultimaSincronizacao === null
 
   return (
     <>
@@ -34,9 +36,15 @@ export default function MinhasViagens() {
           </button>
         ))}
       </div>
-      {erro && <Aviso tipo="erro">{erro}</Aviso>}
-      {lista === null && !erro && <p className="text-asfalto-suave">Carregando…</p>}
-      {lista?.length === 0 && (
+      {(lista === undefined || (lista.length === 0 && nuncaSincronizou && estado.sincronizando)) && (
+        <p className="text-asfalto-suave">Carregando…</p>
+      )}
+      {lista?.length === 0 && nuncaSincronizou && !estado.sincronizando && (
+        <p className="text-asfalto-suave">
+          Suas viagens ainda não foram baixadas para este aparelho. Conecte-se à internet uma vez para baixá-las.
+        </p>
+      )}
+      {lista?.length === 0 && !nuncaSincronizou && (
         <p className="text-asfalto-suave">
           {situacao === 'ATUAIS' ? 'Nenhuma viagem programada para você agora.' : 'Nenhuma viagem anterior.'}
         </p>
@@ -54,6 +62,7 @@ export default function MinhasViagens() {
                 <Placa placa={v.caminhao.placa} />
                 {v.carga && <span>{v.carga}</span>}
                 {v.dataSaida && <span>Saída {formatarData(v.dataSaida)}</span>}
+                {v.pendente && <SeloPendente />}
               </div>
             </Link>
           </li>

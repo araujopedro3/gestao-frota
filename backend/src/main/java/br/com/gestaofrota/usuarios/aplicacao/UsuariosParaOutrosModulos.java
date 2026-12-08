@@ -19,9 +19,23 @@ public class UsuariosParaOutrosModulos {
     }
 
     private final UsuarioRepositorio usuarios;
+    private final br.com.gestaofrota.usuarios.dominio.DispositivoRepositorio dispositivos;
 
-    UsuariosParaOutrosModulos(UsuarioRepositorio usuarios) {
+    UsuariosParaOutrosModulos(UsuarioRepositorio usuarios,
+                              br.com.gestaofrota.usuarios.dominio.DispositivoRepositorio dispositivos) {
         this.usuarios = usuarios;
+        this.dispositivos = dispositivos;
+    }
+
+    /**
+     * O identificador que o APLICATIVO gerou para o aparelho da sessão (o mesmo de {@code frota.aparelho}). É ele
+     * que vai nas operações offline, porque o aplicativo não conhece o ID interno da tabela {@code dispositivos}.
+     */
+    @Transactional(readOnly = true)
+    public UUID identificadorDoAparelho(UUID dispositivoId) {
+        return dispositivos.findById(dispositivoId)
+            .map(br.com.gestaofrota.usuarios.dominio.Dispositivo::getIdentificadorDispositivo)
+            .orElseThrow(() -> ErroAplicacao.naoEncontrado("Aparelho não encontrado."));
     }
 
     /** V7: viagem nova (ou troca de motorista) só com motorista ativo. */

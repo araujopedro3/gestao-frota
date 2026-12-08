@@ -155,6 +155,11 @@
 
 Retenção: **sem apagar**. Se uma linha `ACEITA` fosse removida, um reenvio tardio da mesma operação seria processado de novo e **duplicaria** o efeito. Pela estimativa da §4, o volume é pequeno.
 
+**Implementado na Fase 5** (`V3__sincronizacao.sql`), com estas definições:
+- `dispositivo_id` é o `id` interno do aparelho da sessão (FK para `dispositivos`); na operação enviada pelo aparelho vai o identificador do aplicativo (D-026).
+- `resultado` é `NOT NULL` (toda linha guarda a resposta devolvida). `CHECK`: `hash_operacao` com 32 bytes; `dados` só quando a operação **não** foi aceita.
+- Gatilho `proibir_alteracao()` em `UPDATE` e `DELETE`: nesta fase ninguém altera a linha. As colunas `tratada_*` ainda **não** existem; a Fase 6 as cria e troca o gatilho por um que libere só elas.
+
 ### 2.16 `conflitos` (§9.5)
 `id`, `entidade`, `entidade_id`, `campo`, `valor_base JSONB`, `valor_servidor JSONB`, `valor_proposto JSONB`, `operacao_id`, `proposto_por`, `dispositivo_id`, `servidor_alterado_por`, `situacao` (`ABERTO`, `RESOLVIDO`), `resolucao` (`MANTER_SERVIDOR`, `APLICAR_PROPOSTO`, `VALOR_MANUAL`), `valor_final JSONB`, `resolvido_por`, `resolvido_em`, `justificativa`, `criado_em`.
 

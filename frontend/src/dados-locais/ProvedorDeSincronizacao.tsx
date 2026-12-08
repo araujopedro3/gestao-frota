@@ -1,0 +1,143 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { ApiErro } from '../servicos/api.ts'
+import { dadosDoAparelho } from '../servicos/aparelho.ts'
+import { bancoDo, lembrarPerfil } from './banco.ts'
+import { ContextoSincronizacao, useLocal, type EstadoSincronizacao, type ResultadoRegistro } from './contexto.ts'
+import { enfileirar, type Pedido } from './operacoes.ts'
+import { sincronizar, type Chamada, type Relatorio } from './sincronizacao.ts'
+
+const A_CADA_MS = 5 * 60_000
+const ESPERA_MAXIMA_MS = 5 * 60_000
+const AVISO_DE_LENTIDAO_MS = 5_000
+/** Quanto a tela espera a confirmação do servidor antes de dizer "guardado no aparelho". */
+const ESPERA_DA_TELA_MS = 4_000
+const UM_DIA_MS = 86_400_000
+
+/**
+ * Sincronização do motorista. Só uma rodada por vez, inclusive entre abas (trava do navegador por usuário).
+ * Depois de uma falha, espera 2 s, 4 s, 8 s… até 5 min, com um pouco de sorteio para que vários aparelhos
+ * voltando juntos não batam no servidor no mesmo instante.
+ */
+export function ProvedorDeSincronizacao({ usuario, chamar, children }: {
+  usuario: { id: string; nome: string }; chamar?: Chamada; children: ReactNode
+}) {
+  const banco = useMemo(() => bancoDo(usuario.id), [usuario.id])
+  const [online, setOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine))
+  const [sincronizando, setSincronizando] = useState(false)
+  const [lento, setLento] = useState(false)
+  const [erro, setErro] = useState<string | null>(null)
+
+  const emAndamento = useRef<Promise<Relatorio | null> | null>(null)
+  const deNovo = useRef(false)
+  const falhas = useRef(0)
+  const proxima = useRef<ReturnType<typeof setTimeout> | null>(null)
+  /** A rodada agenda a próxima rodada; a referência evita que a função capture a si mesma. */
+  const rodadaAtual = useRef<() => Promise<Relatorio | null>>(async () => null)
+
+  const contagem = useLocal(async () => {
+    const fila = await banco.fila.toArray()
+    return {
+      pendentes: fila.length,
+      recusadas: await banco.pendencias.count(),
+      pendenteAntiga: fila.some((o) => Date.now() - Date.parse(o.criadoEmDispositivo) > UM_DIA_MS),
+      ultima: (await banco.meta.get('ultimaSincronizacao'))?.valor ?? null,
+    }
+  }, [banco])
+
+  const agendar = useCallback((ms: number, rodar: () => void) => {
+    if (proxima.current) clearTimeout(proxima.current)
+    proxima.current = setTimeout(rodar, ms)
+  }, [])
+
+  const rodada = useCallback((): Promise<Relatorio | null> => {
+    if (emAndamento.current) {
+      // Já tem uma rodada: pede outra logo depois (a operação nova pode ter chegado depois do envio).
+      deNovo.current = true
+      return emAndamento.current
+    }
+    const executar = async (): Promise<Relatorio | null> => {
+      setSincronizando(true)
+      const relogio = setTimeout(() => setLento(true), AVISO_DE_LENTIDAO_MS)
+      try {
+        const r = await sincronizar(banco, chamar)
+        falhas.current = 0
+        setErro(null)
+        setOnline(true)
+        if (r.perfil) await lembrarPerfil({ id: r.perfil.id, nome: r.perfil.nome, papel: 'MOTORISTA' })
+        agendar(A_CADA_MS, () => void rodadaAtual.current())
+        return r
+      } catch (e) {
+        falhas.current++
+        const semRede = e instanceof ApiErro && e.status === 0
+        if (semRede) setOnline(false)
+        setErro(semRede ? null : e instanceof Error ? e.message : 'A sincronização falhou.')
+        const espera = Math.min(ESPERA_MAXIMA_MS, 2_000 * 2 ** (falhas.current - 1))
+        agendar(espera * (0.8 + Math.random() * 0.4), () => void rodadaAtual.current())
+        return null
+      } finally {
+        clearTimeout(relogio)
+        setLento(false)
+        setSincronizando(false)
+      }
+    }
+    const trava = typeof navigator !== 'undefined' && navigator.locks
+      ? navigator.locks.request(`frota-sync-${usuario.id}`, executar)
+      : executar()
+    emAndamento.current = trava.finally(() => {
+      emAndamento.current = null
+      if (deNovo.current) {
+        deNovo.current = false
+        void rodadaAtual.current()
+      }
+    })
+    return emAndamento.current
+  }, [agendar, banco, chamar, usuario.id])
+
+  useEffect(() => { rodadaAtual.current = rodada }, [rodada])
+
+  // Gatilhos: abrir, voltar a internet, voltar para o aplicativo.
+  useEffect(() => {
+    void rodada()
+    const aoVoltarRede = () => { setOnline(true); falhas.current = 0; void rodada() }
+    const aoCairRede = () => setOnline(false)
+    const aoAparecer = () => { if (document.visibilityState === 'visible') void rodada() }
+    window.addEventListener('online', aoVoltarRede)
+    window.addEventListener('offline', aoCairRede)
+    document.addEventListener('visibilitychange', aoAparecer)
+    return () => {
+      window.removeEventListener('online', aoVoltarRede)
+      window.removeEventListener('offline', aoCairRede)
+      document.removeEventListener('visibilitychange', aoAparecer)
+      if (proxima.current) clearTimeout(proxima.current)
+    }
+  }, [rodada])
+
+  const registrar = useCallback(async (pedido: Pedido): Promise<ResultadoRegistro> => {
+    const op = await enfileirar(banco, pedido, { usuarioId: usuario.id, dispositivoId: dadosDoAparelho().identificador })
+    const relatorio = await Promise.race([
+      rodada(),
+      new Promise<null>((ok) => setTimeout(() => ok(null), ESPERA_DA_TELA_MS)),
+    ])
+    const recusa = await banco.pendencias.get(op.id)
+    if (recusa) {
+      return { enviada: false, avisos: [], recusa: { mensagem: recusa.resultado.mensagem ?? 'O servidor recusou.',
+        sugestao: recusa.resultado.sugestao } }
+    }
+    const confirmada = await banco.confirmadas.get(op.id)
+    return { enviada: Boolean(confirmada), avisos: relatorio?.avisos[op.id] ?? confirmada?.resultado.avisos ?? [],
+      recusa: null }
+  }, [banco, rodada, usuario.id])
+
+  const estado: EstadoSincronizacao = {
+    online, sincronizando, lento, erro,
+    pendentes: contagem?.pendentes ?? 0,
+    recusadas: contagem?.recusadas ?? 0,
+    pendenteAntiga: contagem?.pendenteAntiga ?? false,
+    ultimaSincronizacao: contagem?.ultima ?? null,
+  }
+  const valor = useMemo(() => ({ banco, estado, sincronizarAgora: () => { falhas.current = 0; void rodada() }, registrar }),
+    // O estado entra pelas partes que mudam (online, sincronizando…), não pelo objeto montado a cada render.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+    [banco, registrar, rodada, online, sincronizando, lento, erro, contagem])
+  return <ContextoSincronizacao.Provider value={valor}>{children}</ContextoSincronizacao.Provider>
+}

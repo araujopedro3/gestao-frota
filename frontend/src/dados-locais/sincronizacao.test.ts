@@ -1,0 +1,144 @@
+import 'fake-indexeddb/auto'
+import { afterEach, describe, expect, it } from 'vitest'
+import { ApiErro } from '../servicos/api.ts'
+import { BancoDoUsuario, bancoDo, fecharTodos } from './banco.ts'
+import { enfileirar, type Operacao, type Pedido, type ResultadoOperacao } from './operacoes.ts'
+import { sincronizar, type Chamada } from './sincronizacao.ts'
+
+/** Servidor de mentira: decide o resultado de cada operação e entrega páginas de pull pré-montadas. */
+function servidor(opcoes: {
+  decidir?: (op: Operacao) => Partial<ResultadoOperacao>
+  paginas?: { cursor: string; temMais: boolean; alteracoes: unknown[] }[]
+  pullFalha?: ApiErro
+}) {
+  const enviados: Operacao[][] = []
+  const cursores: (string | null)[] = []
+  let pagina = 0
+  let falhou = false
+  const chamar: Chamada = async <T,>(metodo: string, caminho: string, corpo?: unknown): Promise<T> => {
+    if (metodo === 'POST' && caminho === '/sync/push') {
+      const ops = (corpo as { operacoes: Operacao[] }).operacoes
+      enviados.push(ops)
+      return { resultados: ops.map((op) => ({ id: op.id, situacao: 'ACEITA', ...opcoes.decidir?.(op) })) } as T
+    }
+    const m = /cursor=([^&]+)/.exec(caminho)
+    cursores.push(m ? decodeURIComponent(m[1]) : null)
+    if (opcoes.pullFalha && !falhou) {
+      falhou = true
+      throw opcoes.pullFalha
+    }
+    const p = opcoes.paginas?.[pagina++]
+    return (p ?? { cursor: 'fim', temMais: false, alteracoes: [] }) as T
+  }
+  return { chamar, enviados, cursores }
+}
+
+const autor = (b: BancoDoUsuario) => ({ usuarioId: b.usuarioId, dispositivoId: 'aparelho-1' })
+const iniciar = (viagemId = 'v1'): Pedido => ({ tipo: 'INICIAR_VIAGEM', viagemId, km: 81000, data: '2026-12-08' })
+const despesa = (valor: string): Pedido => ({ tipo: 'REGISTRAR_DESPESA', viagemId: 'v1', categoria: 'PEDAGIO', valor,
+  litros: null, data: '2026-12-08', descricao: null })
+
+let n = 0
+const novoBanco = () => bancoDo(`teste-${Date.now()}-${++n}`)
+
+describe('ciclo de sincronização', () => {
+  afterEach(() => fecharTodos())
+
+  it('envia a fila na ordem, guarda as aceitas e manda as recusadas para Pendências', async () => {
+    const b = novoBanco()
+    const a = await enfileirar(b, iniciar(), autor(b))
+    const d1 = await enfileirar(b, despesa('10.00'), autor(b))
+    const d2 = await enfileirar(b, despesa('20.00'), autor(b))
+    const s = servidor({ decidir: (op) => (op.id === d2.id
+      ? { situacao: 'REJEITADA', codigo: 'VIAGEM_CANCELADA', mensagem: 'A viagem foi cancelada pelo gestor.' }
+      : op.id === a.id ? { avisos: ['KM_DIVERGENTE'] } : {}) })
+
+    const r = await sincronizar(b, s.chamar)
+
+    expect(s.enviados[0].map((o) => o.id)).toEqual([a.id, d1.id, d2.id])
+    // Só os campos do formato vão para o servidor (nada de ordem, tentativas, viagemId local).
+    expect(Object.keys(s.enviados[0][0]).sort()).toEqual(['criadoEmDispositivo', 'dados', 'dependeDe', 'dispositivoId',
+      'entidade', 'entidadeId', 'id', 'tipo', 'usuarioId', 'versaoFormato'])
+    expect(r).toMatchObject({ enviadas: 2, recusadas: 1, avisos: { [a.id]: ['KM_DIVERGENTE'] } })
+    expect(await b.fila.count()).toBe(0)
+    expect((await b.confirmadas.toArray()).map((c) => c.id).sort()).toEqual([a.id, d1.id].sort())
+    expect((await b.pendencias.get(d2.id))?.resultado.mensagem).toBe('A viagem foi cancelada pelo gestor.')
+  })
+
+  it('adiada continua na fila, e a rodada não fica em laço reenviando', async () => {
+    const b = novoBanco()
+    const d = await enfileirar(b, despesa('10.00'), autor(b))
+    const s = servidor({ decidir: () => ({ situacao: 'ADIADA', codigo: 'DEPENDENCIA_PENDENTE' }) })
+    const r = await sincronizar(b, s.chamar)
+    expect(r.adiadas).toBe(1)
+    expect(s.enviados).toHaveLength(1)
+    expect((await b.fila.toArray()).map((o) => [o.id, o.tentativas])).toEqual([[d.id, 1]])
+  })
+
+  it('sem conexão, nada sai da fila (o erro sobe para a espera crescente)', async () => {
+    const b = novoBanco()
+    await enfileirar(b, iniciar(), autor(b))
+    const chamar: Chamada = async () => { throw new ApiErro(0, 'SEM_CONEXAO', 'Sem conexão') }
+    await expect(sincronizar(b, chamar)).rejects.toThrow('Sem conexão')
+    expect(await b.fila.count()).toBe(1)
+  })
+
+  it('pull aplica página por página, guarda o cursor e tira da visão o que foi removido', async () => {
+    const b = novoBanco()
+    await b.viagens.put({ id: 'velha', versao: 0, status: 'PLANEJADA', caminhao: { placa: 'X', modelo: 'Y' }, cliente: null,
+      origem: 'A', destino: 'B', carga: null, pesoKg: null, kmInicial: null, kmFinal: null, dataSaida: null,
+      dataChegada: null, observacoes: null })
+    await b.despesas.put({ id: 'dv', versao: 0, viagemId: 'velha', categoria: 'PEDAGIO', valor: '1.00', litros: null,
+      data: '2026-12-01', descricao: null, cancelada: false, motivoCancelamento: null })
+    const viagem = { id: 'v1', versao: 2, status: 'EM_ANDAMENTO', caminhao: { placa: 'ABC1D23', modelo: 'Scania' } }
+    const s = servidor({ paginas: [
+      { cursor: 'c1', temMais: true, alteracoes: [{ entidade: 'VIAGEM', id: 'v1', tipo: 'ATUALIZADA', dados: viagem }] },
+      { cursor: 'c2', temMais: false, alteracoes: [{ entidade: 'VIAGEM', id: 'velha', tipo: 'REMOVIDA' },
+        { entidade: 'USUARIO', id: b.usuarioId, tipo: 'ATUALIZADA', dados: { id: b.usuarioId, nome: 'Zé da Silva' } }] },
+    ] })
+
+    const r = await sincronizar(b, s.chamar)
+
+    expect(s.cursores).toEqual([null, 'c1'])
+    expect((await b.meta.get('cursor'))?.valor).toBe('c2')
+    expect((await b.viagens.toArray()).map((v) => v.id)).toEqual(['v1'])
+    expect(await b.despesas.count()).toBe(0)
+    expect(r.perfil?.nome).toBe('Zé da Silva')
+    expect(await b.meta.get('ultimaSincronizacao')).toBeTruthy()
+  })
+
+  it('época alterada (banco do servidor restaurado): reenvia as confirmadas e baixa tudo de novo', async () => {
+    const b = novoBanco()
+    const a = await enfileirar(b, iniciar(), autor(b))
+    await sincronizar(b, servidor({}).chamar)
+    await b.meta.put({ chave: 'cursor', valor: 'antigo' })
+    await b.viagens.put({ id: 'sobra', versao: 0, status: 'PLANEJADA', caminhao: { placa: 'X', modelo: 'Y' }, cliente: null,
+      origem: 'A', destino: 'B', carga: null, pesoKg: null, kmInicial: null, kmFinal: null, dataSaida: null,
+      dataChegada: null, observacoes: null })
+
+    const s = servidor({ pullFalha: new ApiErro(410, 'EPOCA_ALTERADA', 'Restaurado') })
+    await sincronizar(b, s.chamar)
+
+    expect(s.enviados.flat().map((o) => o.id)).toEqual([a.id])
+    expect(s.cursores).toEqual(['antigo', null])
+    expect(await b.viagens.count()).toBe(0)
+  })
+
+  it('cada usuário tem o próprio banco: a fila de um não aparece para o outro', async () => {
+    const ze = novoBanco()
+    const ana = novoBanco()
+    await enfileirar(ze, iniciar(), autor(ze))
+    expect(await ze.fila.count()).toBe(1)
+    expect(await ana.fila.count()).toBe(0)
+    expect(ze.name).not.toBe(ana.name)
+  })
+
+  it('a fila sobrevive a fechar e abrir o aplicativo de novo', async () => {
+    const b = novoBanco()
+    const op = await enfileirar(b, iniciar(), autor(b))
+    const nome = b.usuarioId
+    fecharTodos()
+    const reaberto = bancoDo(nome)
+    expect((await reaberto.fila.toArray()).map((o) => o.id)).toEqual([op.id])
+  })
+})

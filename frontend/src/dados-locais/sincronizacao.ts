@@ -1,0 +1,164 @@
+import { ApiErro, api } from '../servicos/api.ts'
+import type { Despesa, ViagemMotorista } from '../servicos/operacao.ts'
+import type { BancoDoUsuario, EventoLocal } from './banco.ts'
+import { paraEnvio, type Operacao, type ResultadoOperacao } from './operacoes.ts'
+
+/**
+ * Um ciclo de sincronização (docs/SINCRONIZACAO.md §5): primeiro ENVIA a fila, depois RECEBE o que mudou.
+ * Nessa ordem, o pull já traz o resultado das operações que acabaram de ser aceitas.
+ */
+export type Chamada = <T>(metodo: 'GET' | 'POST', caminho: string, corpo?: unknown, limiteMs?: number) => Promise<T>
+
+/** O Render gratuito pode levar mais de 30 s para acordar; a sincronização espera até 90 s. */
+export const LIMITE_MS = 90_000
+const TAMANHO_DO_LOTE = 100
+const DIAS_DE_CONFIRMADAS = 7
+
+interface Alteracao {
+  entidade: 'VIAGEM' | 'DESPESA' | 'HISTORICO_VIAGEM' | 'USUARIO'
+  id: string
+  tipo: 'ATUALIZADA' | 'REMOVIDA'
+  dados?: unknown
+}
+
+interface Pagina {
+  cursor: string
+  temMais: boolean
+  alteracoes: Alteracao[]
+}
+
+export interface Relatorio {
+  enviadas: number
+  recusadas: number
+  adiadas: number
+  recebidas: number
+  /** Avisos que o servidor devolveu, por operação (ex.: KM_DIVERGENTE no início da viagem). */
+  avisos: Record<string, string[]>
+  perfil?: { id: string; nome: string }
+}
+
+export async function sincronizar(banco: BancoDoUsuario, chamar: Chamada = api): Promise<Relatorio> {
+  const r: Relatorio = { enviadas: 0, recusadas: 0, adiadas: 0, recebidas: 0, avisos: {} }
+  await enviarFila(banco, chamar, r)
+  try {
+    await receber(banco, chamar, r)
+  } catch (e) {
+    if (!(e instanceof ApiErro) || e.status !== 410) throw e
+    // 410: o cursor não serve mais. Se o banco do servidor foi restaurado de um backup, as operações dos últimos
+    // dias podem ter se perdido lá: reenvia as confirmadas (o servidor reconhece as que ainda tem) antes de
+    // baixar tudo de novo.
+    if (e.codigo === 'EPOCA_ALTERADA') {
+      await reenviarConfirmadas(banco, chamar, r)
+    }
+    await banco.transaction('rw', [banco.viagens, banco.despesas, banco.historico, banco.meta], async () => {
+      await Promise.all([banco.viagens.clear(), banco.despesas.clear(), banco.historico.clear(),
+        banco.meta.delete('cursor')])
+    })
+    await receber(banco, chamar, r)
+  }
+  const limite = new Date(Date.now() - DIAS_DE_CONFIRMADAS * 86_400_000).toISOString()
+  await banco.confirmadas.where('confirmadaEm').below(limite).delete()
+  await banco.meta.put({ chave: 'ultimaSincronizacao', valor: new Date().toISOString() })
+  return r
+}
+
+// ------------------------------------------------------------------ envio
+
+async function enviarFila(banco: BancoDoUsuario, chamar: Chamada, r: Relatorio): Promise<void> {
+  // Lotes até a fila acabar. As ADIADAS ficam para a próxima rodada: se um lote só tiver adiadas, para aqui.
+  const jaTentadas = new Set<string>()
+  for (;;) {
+    const lote = (await banco.fila.orderBy('ordem').toArray()).filter((o) => !jaTentadas.has(o.id))
+      .slice(0, TAMANHO_DO_LOTE)
+    if (lote.length === 0) return
+    const resposta = await chamar<{ resultados: ResultadoOperacao[] }>('POST', '/sync/push',
+      { operacoes: lote.map(paraEnvio) }, LIMITE_MS)
+    const porId = new Map(resposta.resultados.map((x) => [x.id, x]))
+    const agora = new Date().toISOString()
+    await banco.transaction('rw', [banco.fila, banco.confirmadas, banco.pendencias], async () => {
+      for (const op of lote) {
+        jaTentadas.add(op.id)
+        const res = porId.get(op.id)
+        if (!res || res.situacao === 'ADIADA') {
+          r.adiadas++
+          await banco.fila.update(op.ordem!, { tentativas: op.tentativas + 1 })
+          continue
+        }
+        await banco.fila.delete(op.ordem!)
+        if (res.situacao === 'ACEITA') {
+          r.enviadas++
+          if (res.avisos?.length) r.avisos[op.id] = res.avisos
+          await banco.confirmadas.put({ id: op.id, operacao: paraEnvio(op), resultado: res, confirmadaEm: agora })
+        } else {
+          r.recusadas++
+          await banco.pendencias.put({ id: op.id, operacao: op, resultado: res, recebidaEm: agora })
+        }
+      }
+    })
+  }
+}
+
+async function reenviarConfirmadas(banco: BancoDoUsuario, chamar: Chamada, r: Relatorio): Promise<void> {
+  const confirmadas = await banco.confirmadas.orderBy('confirmadaEm').toArray()
+  for (let i = 0; i < confirmadas.length; i += TAMANHO_DO_LOTE) {
+    const lote: Operacao[] = confirmadas.slice(i, i + TAMANHO_DO_LOTE).map((c) => c.operacao)
+    const resposta = await chamar<{ resultados: ResultadoOperacao[] }>('POST', '/sync/push', { operacoes: lote },
+      LIMITE_MS)
+    for (const res of resposta.resultados) {
+      if (res.situacao === 'REJEITADA' || res.situacao === 'CONFLITO') {
+        const c = confirmadas.find((x) => x.id === res.id)!
+        r.recusadas++
+        await banco.pendencias.put({ id: res.id, resultado: res, recebidaEm: new Date().toISOString(),
+          operacao: { ...c.operacao, viagemId: viagemDe(c.operacao), tentativas: 0 } })
+      }
+    }
+  }
+}
+
+function viagemDe(op: Operacao): string {
+  return op.entidade === 'VIAGEM' ? op.entidadeId : String(op.dados.viagemId ?? '')
+}
+
+// ------------------------------------------------------------------ recebimento
+
+async function receber(banco: BancoDoUsuario, chamar: Chamada, r: Relatorio): Promise<void> {
+  for (;;) {
+    const cursor = (await banco.meta.get('cursor'))?.valor
+    const pagina = await chamar<Pagina>('GET', `/sync/pull${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`,
+      undefined, LIMITE_MS)
+    // Página e cursor na MESMA transação: se o aplicativo fechar no meio, a próxima rodada recomeça desta página.
+    await banco.transaction('rw', [banco.viagens, banco.despesas, banco.historico, banco.meta], async () => {
+      for (const a of pagina.alteracoes) {
+        r.recebidas++
+        await aplicar(banco, a, r)
+      }
+      await banco.meta.put({ chave: 'cursor', valor: pagina.cursor })
+    })
+    if (!pagina.temMais) return
+  }
+}
+
+async function aplicar(banco: BancoDoUsuario, a: Alteracao, r: Relatorio): Promise<void> {
+  switch (a.entidade) {
+    case 'VIAGEM':
+      if (a.tipo === 'REMOVIDA') {
+        // "Saiu da sua visão" (ex.: passada a outro motorista): some daqui com o que estava pendurado nela.
+        await banco.viagens.delete(a.id)
+        await banco.despesas.where('viagemId').equals(a.id).delete()
+        await banco.historico.where('viagemId').equals(a.id).delete()
+      } else {
+        await banco.viagens.put(a.dados as ViagemMotorista)
+      }
+      return
+    case 'DESPESA':
+      if (a.tipo === 'REMOVIDA') await banco.despesas.delete(a.id)
+      else await banco.despesas.put(a.dados as Despesa)
+      return
+    case 'HISTORICO_VIAGEM':
+      if (a.tipo === 'REMOVIDA') await banco.historico.delete(a.id)
+      else await banco.historico.put(a.dados as EventoLocal)
+      return
+    case 'USUARIO':
+      if (a.tipo === 'ATUALIZADA') r.perfil = a.dados as { id: string; nome: string }
+  }
+}

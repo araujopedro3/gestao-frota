@@ -148,7 +148,7 @@ public class ConsultaDeViagens {
         }).toList();
     }
 
-    private static ViagemParaMotorista paraMotorista(Viagem v, CaminhoesParaViagens.CaminhaoDaViagem c) {
+    static ViagemParaMotorista paraMotorista(Viagem v, CaminhoesParaViagens.CaminhaoDaViagem c) {
         return new ViagemParaMotorista(v.getId(), v.getVersao(), v.getStatus(),
             new CaminhaoDoMotorista(c.placa(), c.modelo()), v.getCliente(), v.getOrigem(), v.getDestino(),
             v.getCarga(), v.getPesoKg(), v.getKmInicial(), v.getKmFinal(), v.getDataSaida(), v.getDataChegada(),

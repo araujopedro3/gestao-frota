@@ -1,50 +1,60 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { FormDespesa, ListaDespesas } from '../componentes/Lancamentos.tsx'
+import { FormDespesa, ListaDespesas, SeloPendente } from '../componentes/Lancamentos.tsx'
 import { Placa } from '../componentes/Placa.tsx'
 import { Aviso, Avisos, Botao, Campo, Dado } from '../componentes/ui.tsx'
 import { useExecucao } from '../componentes/useExecucao.ts'
-import { api } from '../servicos/api.ts'
+import { useLocal, useSincronizacao, type ResultadoRegistro } from '../dados-locais/contexto.ts'
+import { despesasComFila, historicoComFila, viagemComFila, type ViagemLocal } from '../dados-locais/visao.ts'
 import { formatarData, formatarDataHora, formatarDecimal } from '../servicos/formato.ts'
-import {
-  COR_STATUS, NOME_EVENTO, NOME_STATUS, TEXTO_AVISO, hojeIso, type Acao, type Despesa, type ItemHistorico,
-  type ViagemMotorista,
-} from '../servicos/operacao.ts'
+import { COR_STATUS, NOME_EVENTO, NOME_STATUS, TEXTO_AVISO, hojeIso } from '../servicos/operacao.ts'
+
+/** Mensagem curta depois de uma ação: confirmada pelo servidor, guardada no aparelho ou recusada. */
+interface Retorno {
+  avisos: string[]
+  guardada: boolean
+  recusa: ResultadoRegistro['recusa']
+}
 
 /**
  * Tela do motorista na estrada: o essencial grande e no topo (rota, placa, botão de iniciar/finalizar),
- * despesas logo abaixo. Nenhum valor de frete existe aqui.
+ * despesas logo abaixo. Tudo é lido do aparelho e toda ação vai primeiro para a fila: funciona sem sinal.
+ * Nenhum valor de frete existe aqui.
  */
 export default function ViagemDoMotorista() {
-  const { id } = useParams()
-  const [v, setV] = useState<ViagemMotorista | null>(null)
-  const [despesas, setDespesas] = useState<Despesa[]>([])
-  const [historico, setHistorico] = useState<ItemHistorico[]>([])
-  const [avisos, setAvisos] = useState<string[]>([])
-  const [erro, setErro] = useState<string | null>(null)
+  const { id = '' } = useParams()
+  const { banco, registrar } = useSincronizacao()
+  const [retorno, setRetorno] = useState<Retorno | null>(null)
   const [lancando, setLancando] = useState(false)
-  const [versao, setVersao] = useState(0)
 
-  useEffect(() => {
-    let atual = true
-    Promise.all([
-      api<ViagemMotorista>('GET', `/motorista/viagens/${id}`),
-      api<Despesa[]>('GET', `/motorista/viagens/${id}/despesas`),
-      api<ItemHistorico[]>('GET', `/motorista/viagens/${id}/historico`),
-    ]).then(([viagem, d, h]) => {
-      if (!atual) return
-      setV(viagem); setDespesas(d); setHistorico(h); setErro(null)
-    }).catch((e: unknown) => { if (atual) setErro(e instanceof Error ? e.message : 'Não foi possível carregar.') })
-    return () => { atual = false }
-  }, [id, versao])
+  const dados = useLocal(async () => {
+    const [viagem, despesas, historico, fila] = await Promise.all([
+      banco.viagens.get(id), banco.despesas.where('viagemId').equals(id).toArray(),
+      banco.historico.where('viagemId').equals(id).toArray(), banco.fila.orderBy('ordem').toArray(),
+    ])
+    if (!viagem) return null
+    return {
+      v: viagemComFila(viagem, fila),
+      despesas: despesasComFila(id, despesas, fila),
+      historico: historicoComFila(id, historico, fila),
+    }
+  }, [banco, id])
 
-  const concluir = useCallback((novos: string[] = []) => {
+  const concluir = useCallback((r: ResultadoRegistro) => {
     setLancando(false)
-    setAvisos(novos)
-    setVersao((x) => x + 1)
+    setRetorno({ avisos: r.avisos, guardada: !r.enviada && !r.recusa, recusa: r.recusa })
   }, [])
 
-  if (!v) return erro ? <Aviso tipo="erro">{erro}</Aviso> : <p className="text-asfalto-suave">Carregando…</p>
+  if (dados === undefined) return <p className="text-asfalto-suave">Carregando…</p>
+  if (dados === null) {
+    return (
+      <>
+        <Link to="/" className="font-semibold underline underline-offset-4">Voltar às minhas viagens</Link>
+        <Aviso tipo="erro">Esta viagem não está mais com você. Se precisar dela, fale com o gestor.</Aviso>
+      </>
+    )
+  }
+  const { v, despesas, historico } = dados
 
   return (
     <>
@@ -57,13 +67,22 @@ export default function ViagemDoMotorista() {
         <div className="flex flex-wrap items-center gap-3">
           <Placa placa={v.caminhao.placa} />
           <span className="text-lg">{v.caminhao.modelo}</span>
+          {v.pendente && <SeloPendente />}
         </div>
       </header>
-      {erro && <Aviso tipo="erro">{erro}</Aviso>}
-      <Avisos avisos={avisos} textos={TEXTO_AVISO} />
+      {retorno?.recusa && (
+        <Aviso tipo="erro">
+          <p>{retorno.recusa.mensagem}</p>
+          {retorno.recusa.sugestao && <p>{retorno.recusa.sugestao}</p>}
+        </Aviso>
+      )}
+      {retorno?.guardada && (
+        <Aviso tipo="sucesso">Guardado neste aparelho. Será enviado sozinho assim que houver conexão.</Aviso>
+      )}
+      <Avisos avisos={retorno?.avisos ?? []} textos={TEXTO_AVISO} />
 
       {(v.status === 'PLANEJADA' || v.status === 'EM_ANDAMENTO') && (
-        <Transicao viagem={v} aoConcluir={concluir} />
+        <Transicao key={v.status} viagem={v} aoConcluir={concluir} />
       )}
 
       <section aria-labelledby="t-dados" className="bg-white p-4">
@@ -86,10 +105,17 @@ export default function ViagemDoMotorista() {
         </div>
         {v.status === 'PLANEJADA' && <p className="text-asfalto-suave">Inicie a viagem para lançar despesas.</p>}
         {lancando && (
-          <FormDespesa url={`/motorista/viagens/${v.id}/despesas`} aoConcluir={concluir} aoFechar={() => setLancando(false)} />
+          <FormDespesa aoFechar={() => setLancando(false)} aoConcluir={() => undefined}
+            aoSalvar={async (d) => {
+              const r = await registrar({ tipo: 'REGISTRAR_DESPESA', viagemId: v.id, ...d })
+              concluir(r)
+              return r.avisos
+            }} />
         )}
-        <ListaDespesas despesas={despesas} urlCancelar={(d) => `/motorista/despesas/${d.id}/cancelar`}
-          podeCancelar={() => v.status === 'EM_ANDAMENTO'} aoMudar={() => concluir()} />
+        <ListaDespesas despesas={despesas} podeCancelar={() => v.status === 'EM_ANDAMENTO'} aoMudar={() => undefined}
+          cancelar={async (d, motivo) => {
+            concluir(await registrar({ tipo: 'CANCELAR_DESPESA', viagemId: v.id, despesaId: d.id, motivo }))
+          }} />
       </section>
 
       <section aria-labelledby="t-historico" className="flex flex-col gap-3">
@@ -99,6 +125,7 @@ export default function ViagemDoMotorista() {
             <li key={h.id}>
               <span className="font-semibold">{NOME_EVENTO[h.evento] ?? h.evento}</span>
               <span className="text-asfalto-suave">, {formatarDataHora(h.ocorridoEm)}</span>
+              {h.pendente && <span className="text-asfalto-suave"> (aguardando envio)</span>}
             </li>
           ))}
         </ol>
@@ -107,7 +134,8 @@ export default function ViagemDoMotorista() {
   )
 }
 
-function Transicao({ viagem: v, aoConcluir }: { viagem: ViagemMotorista; aoConcluir: (avisos: string[]) => void }) {
+function Transicao({ viagem: v, aoConcluir }: { viagem: ViagemLocal; aoConcluir: (r: ResultadoRegistro) => void }) {
+  const { registrar } = useSincronizacao()
   const iniciar = v.status === 'PLANEJADA'
   const [km, setKm] = useState('')
   const [data, setData] = useState(hojeIso())
@@ -115,13 +143,13 @@ function Transicao({ viagem: v, aoConcluir }: { viagem: ViagemMotorista; aoConcl
   return (
     <form className="flex flex-col gap-4 border-l-8 border-faixa bg-white p-4" onSubmit={(e) => {
       e.preventDefault()
+      const numero = Number(km.replace(/\D/g, ''))
       void executar(async () => {
-        const corpo = iniciar
-          ? { kmInicial: Number(km.replace(/\D/g, '')), dataSaida: data, ocorridoEm: new Date().toISOString() }
-          : { kmFinal: Number(km.replace(/\D/g, '')), dataChegada: data, ocorridoEm: new Date().toISOString() }
-        const r = await api<Acao<ViagemMotorista>>('POST', `/motorista/viagens/${v.id}/${iniciar ? 'iniciar' : 'finalizar'}`, corpo)
-        setKm('')
-        aoConcluir(r.avisos)
+        if (!numero) throw new Error('Informe o KM do painel.')
+        if (!iniciar && v.kmInicial !== null && numero < v.kmInicial) {
+          throw new Error(`O KM da chegada não pode ser menor que o da saída (${formatarDecimal(String(v.kmInicial), 0)}).`)
+        }
+        aoConcluir(await registrar({ tipo: iniciar ? 'INICIAR_VIAGEM' : 'FINALIZAR_VIAGEM', viagemId: v.id, km: numero, data }))
       })
     }}>
       <h2 className="text-2xl font-semibold">{iniciar ? 'Começar a viagem' : 'Cheguei ao destino'}</h2>

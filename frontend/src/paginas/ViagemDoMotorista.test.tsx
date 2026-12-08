@@ -1,53 +1,95 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import 'fake-indexeddb/auto'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import { bancoDo, fecharTodos } from '../dados-locais/banco.ts'
+import type { Operacao } from '../dados-locais/operacoes.ts'
+import { ProvedorDeSincronizacao } from '../dados-locais/ProvedorDeSincronizacao.tsx'
+import type { Chamada } from '../dados-locais/sincronizacao.ts'
+import { ApiErro } from '../servicos/api.ts'
 import type { ViagemMotorista } from '../servicos/operacao.ts'
 import ViagemDoMotorista from './ViagemDoMotorista.tsx'
 
-const chamadas: { metodo: string; caminho: string; corpo?: unknown }[] = []
-let viagem: ViagemMotorista
+const planejada: ViagemMotorista = {
+  id: 'v1', versao: 0, status: 'PLANEJADA', caminhao: { placa: 'ABC1D23', modelo: 'Scania R450' },
+  cliente: 'Cooperativa', origem: 'Rio Verde/GO', destino: 'Santos/SP', carga: 'Soja', pesoKg: '24000.00',
+  kmInicial: null, kmFinal: null, dataSaida: null, dataChegada: null, observacoes: null,
+}
 
-vi.mock('../servicos/api.ts', () => ({
-  api: vi.fn(async (metodo: string, caminho: string, corpo?: unknown) => {
-    chamadas.push({ metodo, caminho, corpo })
-    if (metodo === 'POST' && caminho.endsWith('/iniciar')) {
-      viagem = { ...viagem, status: 'EM_ANDAMENTO', kmInicial: 100050 }
-      return { viagem, avisos: ['KM_DIVERGENTE'] }
-    }
-    if (caminho.endsWith('/despesas') || caminho.endsWith('/historico')) return []
-    return viagem
-  }),
-}))
+let n = 0
 
-function montar() {
+async function montar(chamar: Chamada) {
+  const usuario = { id: `motorista-${Date.now()}-${++n}`, nome: 'Zé' }
+  await bancoDo(usuario.id).viagens.put(planejada)
   render(
-    <MemoryRouter initialEntries={['/minhas-viagens/v1']}>
-      <Routes><Route path="/minhas-viagens/:id" element={<ViagemDoMotorista />} /></Routes>
-    </MemoryRouter>,
+    <ProvedorDeSincronizacao usuario={usuario} chamar={chamar}>
+      <MemoryRouter initialEntries={['/minhas-viagens/v1']}>
+        <Routes><Route path="/minhas-viagens/:id" element={<ViagemDoMotorista />} /></Routes>
+      </MemoryRouter>
+    </ProvedorDeSincronizacao>,
   )
+  return bancoDo(usuario.id)
 }
 
 describe('viagem do motorista', () => {
-  afterEach(() => { cleanup(); chamadas.length = 0 })
+  afterEach(() => { cleanup(); fecharTodos() })
 
-  it('inicia com o KM digitado (com ponto de milhar) e mostra o aviso de KM sem bloquear', async () => {
-    viagem = {
-      id: 'v1', versao: 0, status: 'PLANEJADA', caminhao: { placa: 'ABC1D23', modelo: 'Scania R450' },
-      cliente: 'Cooperativa', origem: 'Rio Verde/GO', destino: 'Santos/SP', carga: 'Soja', pesoKg: '24000.00',
-      kmInicial: null, kmFinal: null, dataSaida: null, dataChegada: null, observacoes: null,
+  it('online: inicia com o KM digitado (com ponto de milhar) e mostra o aviso de KM sem bloquear', async () => {
+    const enviados: Operacao[] = []
+    let noServidor = planejada
+    const chamar: Chamada = async <T,>(metodo: string, caminho: string, corpo?: unknown): Promise<T> => {
+      if (metodo === 'POST' && caminho === '/sync/push') {
+        const ops = (corpo as { operacoes: Operacao[] }).operacoes
+        enviados.push(...ops)
+        noServidor = { ...noServidor, status: 'EM_ANDAMENTO', kmInicial: 100050, dataSaida: '2026-12-08' }
+        return { resultados: ops.map((o) => ({ id: o.id, situacao: 'ACEITA', avisos: ['KM_DIVERGENTE'] })) } as T
+      }
+      return { cursor: 'c', temMais: false,
+        alteracoes: [{ entidade: 'VIAGEM', id: 'v1', tipo: 'ATUALIZADA', dados: noServidor }] } as T
     }
-    montar()
+    await montar(chamar)
+
     fireEvent.change(await screen.findByLabelText('KM do painel agora'), { target: { value: '100.050' } })
     fireEvent.click(screen.getByRole('button', { name: 'Iniciar viagem' }))
 
     expect(await screen.findByText(/diferente do último KM conhecido/)).toBeTruthy()
-    const inicio = chamadas.find((c) => c.caminho === '/motorista/viagens/v1/iniciar')
-    expect(inicio?.corpo).toMatchObject({ kmInicial: 100050 })
+    expect(enviados[0]).toMatchObject({ tipo: 'INICIAR_VIAGEM', entidadeId: 'v1', dados: { kmInicial: 100050 } })
     // Depois de iniciar, a tela passa a oferecer a finalização e o lançamento de despesas.
     expect(await screen.findByRole('button', { name: 'Finalizar viagem' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Lançar despesa' })).toBeTruthy()
+    expect(screen.queryByText('Aguardando envio')).toBeNull()
     // Nada de dinheiro do frete na tela do motorista.
     expect(document.body.textContent).not.toMatch(/frete|lucro|R\$/i)
+  })
+
+  it('sem conexão: inicia e lança despesa na hora, guardado no aparelho com o selo de pendente', async () => {
+    const chamar: Chamada = async () => { throw new ApiErro(0, 'SEM_CONEXAO', 'Sem conexão') }
+    const banco = await montar(chamar)
+
+    fireEvent.change(await screen.findByLabelText('KM do painel agora'), { target: { value: '100050' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Iniciar viagem' }))
+    expect(await screen.findByText(/Guardado neste aparelho/)).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Finalizar viagem' })).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lançar despesa' }))
+    fireEvent.change(screen.getByLabelText('Valor (R$)'), { target: { value: '87,30' } })
+    fireEvent.click(screen.getAllByRole('button', { name: 'Lançar despesa' }).at(-1)!)
+
+    await waitFor(async () => expect(await banco.fila.count()).toBe(2))
+    const [inicio, despesa] = await banco.fila.orderBy('ordem').toArray()
+    expect(despesa).toMatchObject({ tipo: 'REGISTRAR_DESPESA', dependeDe: [inicio.id], dados: { valor: '87.30' } })
+    await waitFor(() => expect(screen.getAllByText('Aguardando envio').length).toBeGreaterThanOrEqual(2))
+  })
+
+  it('KM de chegada menor que o da saída é barrado no aparelho', async () => {
+    const chamar: Chamada = async () => { throw new ApiErro(0, 'SEM_CONEXAO', 'Sem conexão') }
+    const banco = await montar(chamar)
+    await banco.viagens.put({ ...planejada, status: 'EM_ANDAMENTO', kmInicial: 100000, dataSaida: '2026-12-08' })
+
+    fireEvent.change(await screen.findByLabelText('KM do painel na chegada'), { target: { value: '99000' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Finalizar viagem' }))
+    expect(await screen.findByText(/não pode ser menor que o da saída/)).toBeTruthy()
+    expect(await banco.fila.count()).toBe(0)
   })
 })

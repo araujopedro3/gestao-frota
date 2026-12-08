@@ -44,6 +44,15 @@ class ArquiteturaTest {
     @ArchTest
     static final ArchRule financeiroSoPelaAplicacao = soPelaAplicacao("financeiro");
 
+    @ArchTest
+    static final ArchRule sincronizacaoSoPelaAplicacao = soPelaAplicacao("sincronizacao");
+
+    /** Ninguém depende da sincronização: ela é a ponta, que chama os casos de uso dos outros módulos. */
+    @ArchTest
+    static final ArchRule ninguemDependeDaSincronizacao = noClasses()
+        .that().resideOutsideOfPackage("br.com.gestaofrota.sincronizacao..")
+        .should().dependOnClassesThat().resideInAPackage("br.com.gestaofrota.sincronizacao..");
+
     /** Sentido único: frota ◄ viagens ◄ financeiro. A volta é feita por interfaces (ex.: CaminhaoEmUso). */
     @ArchTest
     static final ArchRule frotaNaoConheceViagensNemFinanceiro = noClasses()

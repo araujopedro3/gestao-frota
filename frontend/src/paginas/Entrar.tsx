@@ -6,7 +6,7 @@ import { ApiErro } from '../servicos/api.ts'
 import { useSessao } from '../sessao/contexto.ts'
 
 export default function Entrar() {
-  const { entrar } = useSessao()
+  const { entrar, aviso } = useSessao()
   const navegar = useNavigate()
   const [email, setEmail] = useState('')
   const [senha, setSenha] = useState('')
@@ -34,6 +34,7 @@ export default function Entrar() {
   return (
     <TelaAvulsa titulo="Entrar">
       <form onSubmit={enviar} className="flex flex-col gap-5" noValidate>
+        {aviso && !erro && <Aviso tipo="atencao">{aviso}</Aviso>}
         {erro && <Aviso tipo="erro">{erro}</Aviso>}
         <Campo rotulo="E-mail" type="email" autoComplete="username" inputMode="email" required
           value={email} onChange={(e) => setEmail(e.target.value)} />

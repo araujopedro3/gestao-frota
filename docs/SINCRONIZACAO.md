@@ -1,6 +1,6 @@
 # Sincronização offline-first
 
-> Especificação da Fase 2. Situação: **planejado**. A implementação acontece nas Fases 5 (motorista) e 6 (gestor e conflitos). Fonte: [PROMPT-MASTER.md](PROMPT-MASTER.md) §9; decisões D-012 a D-016 e D-021 em [DECISOES.md](DECISOES.md).
+> Especificação da Fase 2. Situação: **implementado para o motorista na Fase 5** (push com as 5 operações do motorista, pull do motorista, fila e banco local, Service Worker); **planejado para a Fase 6** o offline do gestor, o resultado `CONFLITO` e a lista "Pendências da frota". O que a implementação definiu além desta especificação está no §12. Fonte: [PROMPT-MASTER.md](PROMPT-MASTER.md) §9; decisões D-012 a D-016 e D-021 em [DECISOES.md](DECISOES.md).
 
 ## 1. Visão geral
 
@@ -293,3 +293,28 @@ Continua em todas as entidades. Ele protege contra duas **transações do servid
 | K. Cursor inválido | 410 → nova carga mantendo a fila | 4.4 |
 
 Os testes de cada cenário estão em [TESTES.md](TESTES.md).
+
+---
+
+## 12. O que a Fase 5 implementou e definiu
+
+**Servidor** (`sincronizacao/aplicacao`: `EnvioDeOperacoes`, `ConsultaDeAlteracoes`, `HashDeOperacao`; migração `V3__sincronizacao.sql`).
+- Operações aceitas no push: `INICIAR_VIAGEM`, `FINALIZAR_VIAGEM`, `REGISTRAR_DESPESA`, `CORRIGIR_DESPESA`, `CANCELAR_DESPESA`. Qualquer outro tipo volta `REJEITADA` com `TIPO_NAO_SUPORTADO` (o gestor continua usando as rotas online até a Fase 6).
+- Cada operação chama **o mesmo caso de uso** da tela online (`ExecucaoDeViagens`, `Despesas`): as regras valem igual com ou sem internet.
+- `dispositivoId` na operação é o **identificador gerado pelo aplicativo** (`frota.aparelho`), o único que o aparelho conhece; o servidor compara com o aparelho da sessão (D-026).
+- Transição repetida (D-027): iniciar/finalizar uma viagem que já está nesse estado **com os mesmos KM e data** é aceito sem efeito; com valores diferentes é recusado com `VIAGEM_JA_INICIADA`/`VIAGEM_JA_FINALIZADA` e a mensagem traz o que ficou registrado ("A viagem já foi finalizada com KM 100.800 em 08/12/2026."). Cancelar despesa já cancelada é aceito sem efeito.
+- `CORRIGIR_DESPESA` leva `{"campos": {"valor": {"base": "300.00", "novo": "320.00"}}}`. Campo com o valor-base → aplica; já com o valor novo → nada a fazer; com um terceiro valor → `REJEITADA` com `DESPESA_ALTERADA` (D-028; na Fase 6 vira `CONFLITO`).
+- Recusas guardam `dados` em `operacoes_processadas` para a lista do gestor (Fase 6).
+- Pull só para o motorista nesta fase (o gestor recebe 403 `SINCRONIZACAO_SO_MOTORISTA`). Itens: `{entidade, id, tipo: ATUALIZADA|REMOVIDA, dados}`; `dados` some quando `REMOVIDA`. Formatos idênticos aos da API online do motorista (o teste compara um com o outro).
+- Cursor: base64url de `v1|<época>|S|<seq>` (incremental) ou `v1|<época>|I|<seqAnotado>|<posição>` (primeira carga em páginas de 200). Época diferente → 410 `EPOCA_ALTERADA`; cursor malformado ou à frente do servidor → 410 `CURSOR_INVALIDO`.
+- **Não implementado:** o limite de 256 KB por lote (só o de 100 operações); fica para a Fase 9 (endurecimento).
+
+**Aparelho** (`frontend/src/dados-locais/`).
+- `banco.ts`: Dexie 4, um banco `frota-u-<id>` por usuário com `viagens`, `despesas`, `historico`, `fila`, `confirmadas`, `pendencias`, `meta`; `frota-global` só com perfis (id, nome, papel).
+- `operacoes.ts`: monta as operações e o `dependeDe` (despesa depende do início pendente; fim depende de tudo da viagem; correção/cancelamento dependem do lançamento). Operação criada nunca é alterada.
+- `visao.ts`: visão combinada pura (servidor + fila) com o selo "Aguardando envio".
+- `sincronizacao.ts`: envia em lotes de 100, recebe página a página gravando o cursor na mesma transação, trata 410 (com reenvio das confirmadas dos últimos 7 dias quando a época muda).
+- `ProvedorDeSincronizacao.tsx`: gatilhos (abrir, `online`, voltar ao aplicativo, botão, depois de cada registro, a cada 5 min), uma rodada por vez (trava do navegador por usuário), espera crescente de 2 s a 5 min com sorteio, aviso "servidor acordando" depois de 5 s.
+- Sessão: sem conexão na abertura, entra o último motorista que não tocou em "Sair" (perfil local). Sessão expirada volta à tela de entrada **sem apagar a fila**. "Sair" com registros pendentes pede confirmação. No login, `navigator.storage.persist()`.
+- Service Worker (`frontend/sw/sw.js`, gerado no build com a lista de arquivos): navegação tenta a rede por até 3 s e depois usa a cópia guardada (D-029); arquivos do build vêm do cache; `/api` nunca passa por ele; versão nova só assume quando a pessoa toca em "Atualizar agora".
+- **Ainda não há version(2)** do banco local; o teste cobre a fila sobrevivendo a fechar e reabrir o banco. O teste de migração real entra junto com a primeira mudança de formato.

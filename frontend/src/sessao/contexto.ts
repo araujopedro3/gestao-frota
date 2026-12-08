@@ -5,6 +5,8 @@ export interface Sessao {
   /** true enquanto confere, na abertura do aplicativo, se ainda existe uma sessão válida (cookie). */
   verificando: boolean
   usuario: UsuarioLogado | null
+  /** Recado para a tela de entrada (ex.: sessão expirada com dados ainda guardados no aparelho). */
+  aviso: string | null
   entrar: (email: string, senha: string) => Promise<void>
   sair: () => Promise<void>
 }

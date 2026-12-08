@@ -162,3 +162,19 @@ Critérios: peso, funcionamento offline, licença livre, manutenção ativa. **L
 
 ### D-025 — Lucro e margem por viagem já na Fase 4
 **Decisão:** as fórmulas de REGRAS-NEGOCIO.md §9.2 são implementadas em TypeScript, com centavos em `BigInt` (D-013), e exibidas na ficha da viagem do gestor. Totais por período, motorista e caminhão, gráficos e exportações ficam na Fase 7.
+
+### D-026 — `dispositivoId` da operação é o identificador do aplicativo
+**Decisão:** na operação offline, `dispositivoId` é o UUID que o próprio aplicativo sorteou na instalação (`frota.aparelho`), não o `id` interno da tabela `dispositivos`. O servidor busca o identificador do aparelho da sessão e compara.
+**Motivo:** o aparelho nunca recebe o `id` interno, e criar mais um dado só para isso seria redundante. Em `operacoes_processadas.dispositivo_id` continua gravado o `id` interno (chave estrangeira).
+
+### D-027 — Transição repetida com os mesmos valores é aceita sem efeito
+**Decisão:** iniciar ou finalizar uma viagem que já está nesse estado, com os mesmos KM e data, devolve sucesso sem gravar nada; com valores diferentes, recusa com `VIAGEM_JA_INICIADA`/`VIAGEM_JA_FINALIZADA` mostrando o que ficou registrado. Vale também para as rotas online.
+**Motivo:** decisão 1 do plano da Fase 5. É o caso típico de o gestor ter registrado em nome do motorista enquanto ele estava sem sinal: o mesmo fato não é erro, e um fato diferente precisa de explicação, não de "transição inválida".
+
+### D-028 — Na Fase 5, correção de despesa que bate com outra alteração vira recusa
+**Decisão:** `CORRIGIR_DESPESA` compara campo a campo com o valor-base. Campo mudado por outra pessoa para um terceiro valor → `REJEITADA` (`DESPESA_ALTERADA`), e a pendência fica com o motorista. Na Fase 6 isso passa a `CONFLITO`, resolvido pelo gestor.
+**Motivo:** a tela de conflitos do gestor é da Fase 6; recusar com mensagem clara é seguro e não perde nada (os dados da operação ficam guardados).
+
+### D-029 — Navegação do Service Worker: rede por até 3 s, depois a cópia guardada
+**Decisão:** ao abrir uma página, o Service Worker tenta o servidor por até 3 s; sem resposta (ou sem internet), usa o `index.html` guardado daquela versão.
+**Motivo:** "rede primeiro" puro deixaria o motorista 30 a 50 s numa tela branca quando o Render está dormindo. A cópia guardada é da mesma versão do código já instalado, e a versão nova continua chegando pelo aviso "Nova versão disponível".

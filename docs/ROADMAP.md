@@ -8,7 +8,7 @@ Cada fase depende da aprovação da anterior. Legenda: ✅ concluída · 🟡 pa
 | 2 | Arquitetura e especificação | ✅ | Aprovada em 07/12/2026, com todas as decisões propostas: [regras](REGRAS-NEGOCIO.md), [dados](MODELO-DADOS.md), [sincronização](SINCRONIZACAO.md), [segurança](SEGURANCA.md), [API](API.md), [testes](TESTES.md), [decisões](DECISOES.md) |
 | 3 | Fundação técnica e autenticação | ✅ | Aprovada em 07/12/2026. Publicada no Render (42 testes no back-end, 15 no front-end; subida 31,7 s). [Relatório](fase3-relatorio.md) |
 | 4 | Gestão da frota e financeiro | ✅ | Aprovada em 08/12/2026, depois de testada pelo usuário em produção (66 testes no back-end, 24 no front-end). [Relatório](fase4-relatorio.md) |
-| 5 | Offline do motorista | ⏳ | |
+| 5 | Offline do motorista | 🟡 | Pronta localmente em 08/12/2026, aguardando publicação e aprovação (81 testes no back-end, 39 no front-end; roteiro com rede cortada no Chromium). [Relatório](fase5-relatorio.md) |
 | 6 | Offline do gestor e conflitos | ⏳ | |
 | 7 | Painel e relatórios | ⏳ | |
 | 8 | Backup e recuperação | ⏳ | |

@@ -15,7 +15,9 @@ public class ErroAplicacao extends RuntimeException {
         NAO_ENCONTRADO,
         CONFLITO,
         REGRA_VIOLADA,
-        MUITAS_TENTATIVAS
+        MUITAS_TENTATIVAS,
+        /** O recurso pedido deixou de existir de vez (ex.: cursor de sincronização antigo demais). HTTP 410. */
+        EXPIRADO
     }
 
     private final Categoria categoria;

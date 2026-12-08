@@ -47,6 +47,7 @@ public class TratadorDeErros {
             case CONFLITO -> HttpStatus.CONFLICT;
             case REGRA_VIOLADA -> HttpStatus.UNPROCESSABLE_CONTENT;
             case MUITAS_TENTATIVAS -> HttpStatus.TOO_MANY_REQUESTS;
+            case EXPIRADO -> HttpStatus.GONE;
         };
     }
 

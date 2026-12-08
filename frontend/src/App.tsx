@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
+import { AvisoDeVersao } from './componentes/AvisoDeVersao.tsx'
 import AlertasKm from './paginas/AlertasKm.tsx'
 import Aguardando from './paginas/Aguardando.tsx'
 import Caminhoes from './paginas/Caminhoes.tsx'
@@ -9,6 +10,7 @@ import Entrar from './paginas/Entrar.tsx'
 import FichaViagem from './paginas/FichaViagem.tsx'
 import MinhaConta from './paginas/MinhaConta.tsx'
 import MinhasViagens from './paginas/MinhasViagens.tsx'
+import Pendencias from './paginas/Pendencias.tsx'
 import RecuperarSenha from './paginas/RecuperarSenha.tsx'
 import Usuarios from './paginas/Usuarios.tsx'
 import ViagemDoMotorista from './paginas/ViagemDoMotorista.tsx'
@@ -40,6 +42,7 @@ function Rotas() {
       <Route element={logado(<Casca />)}>
         <Route index element={gestor ? <Navigate to="/viagens" replace /> : <MinhasViagens />} />
         <Route path="minhas-viagens/:id" element={soMotorista(<ViagemDoMotorista />)} />
+        <Route path="pendencias" element={soMotorista(<Pendencias />)} />
         <Route path="viagens" element={soGestor(<Viagens />)} />
         <Route path="viagens/:id" element={soGestor(<FichaViagem />)} />
         <Route path="caminhoes" element={soGestor(<Caminhoes />)} />
@@ -57,6 +60,7 @@ export default function App() {
     <BrowserRouter>
       <ProvedorDeSessao>
         <Rotas />
+        <AvisoDeVersao />
       </ProvedorDeSessao>
     </BrowserRouter>
   )
