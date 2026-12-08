@@ -148,3 +148,17 @@ Critérios: peso, funcionamento offline, licença livre, manutenção ativa. **L
 ### D-022 — Limpeza do banco de produção antes da primeira migração real
 **Contexto:** a POC da Fase 1 aplicou `V1__poc_registro.sql` na branch `production` do Neon.
 **Decisão:** no início da Fase 3, antes de qualquer migração real, apagar a tabela `poc_registro` e a `flyway_schema_history` da branch `production`, depois de conferir que só há dados da POC. Isso será feito com a autorização do usuário.
+
+## Decisões aprovadas no início da Fase 4 (07/12/2026)
+
+### D-023 — Viagem concluída não pode ser cancelada
+**Decisão:** o cancelamento vale só para `PLANEJADA` e `EM_ANDAMENTO`, como no §8.6. Uma viagem concluída lançada por engano é corrigida com justificativa, e o histórico mostra o que mudou.
+**Motivo:** uma viagem concluída já gerou faturamento, despesas e KM. Cancelá-la tiraria tudo isso dos indicadores de uma vez, sem rastro do porquê de cada número.
+
+### D-024 — A tabela `alteracoes` é alimentada desde a Fase 4
+**Decisão:** toda gravação de caminhão, viagem, despesa, recebimento, histórico e usuário registra uma linha em `alteracoes` (D-014) na mesma transação. As rotas `/api/sync` continuam na Fase 5.
+**Motivo:** sem isso, os dados criados na Fase 4 não entrariam no pull incremental, e a Fase 5 precisaria de uma migração para reconstruir esse histórico.
+**Cuidado:** o bloqueio que ordena a sequência (D-014) é pego **no fim** do caso de uso, logo antes do commit, para segurar a fila o menor tempo possível.
+
+### D-025 — Lucro e margem por viagem já na Fase 4
+**Decisão:** as fórmulas de REGRAS-NEGOCIO.md §9.2 são implementadas em TypeScript, com centavos em `BigInt` (D-013), e exibidas na ficha da viagem do gestor. Totais por período, motorista e caminhão, gráficos e exportações ficam na Fase 7.

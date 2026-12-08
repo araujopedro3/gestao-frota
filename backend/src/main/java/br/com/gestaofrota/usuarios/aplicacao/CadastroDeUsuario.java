@@ -1,6 +1,7 @@
 package br.com.gestaofrota.usuarios.aplicacao;
 
 import br.com.gestaofrota.auditoria.aplicacao.Auditoria;
+import br.com.gestaofrota.compartilhado.aplicacao.RegistroDeAlteracoes;
 import br.com.gestaofrota.compartilhado.dominio.ErroAplicacao;
 import br.com.gestaofrota.usuarios.dominio.Email;
 import br.com.gestaofrota.usuarios.dominio.PoliticaDeSenha;
@@ -36,18 +37,20 @@ public class CadastroDeUsuario {
     private final LimiteDeTentativas limite;
     private final PasswordEncoder senhas;
     private final Auditoria auditoria;
+    private final RegistroDeAlteracoes alteracoes;
     private final JdbcClient jdbc;
     private final TransactionTemplate transacao;
     private final Clock relogio;
 
     CadastroDeUsuario(UsuarioRepositorio usuarios, CodigosDeRedefinicao codigos, LimiteDeTentativas limite,
-                      PasswordEncoder senhas, Auditoria auditoria, JdbcClient jdbc, TransactionTemplate transacao,
-                      Clock relogio) {
+                      PasswordEncoder senhas, Auditoria auditoria, RegistroDeAlteracoes alteracoes, JdbcClient jdbc,
+                      TransactionTemplate transacao, Clock relogio) {
         this.usuarios = usuarios;
         this.codigos = codigos;
         this.limite = limite;
         this.senhas = senhas;
         this.auditoria = auditoria;
+        this.alteracoes = alteracoes;
         this.jdbc = jdbc;
         this.transacao = transacao;
         this.relogio = relogio;
@@ -95,6 +98,7 @@ public class CadastroDeUsuario {
         }
         auditoria.registrar(Auditoria.Registro.de(usuario.getId(), null, "USUARIO", usuario.getId(), "CADASTRO")
             .comAntesEDepois(null, Map.of("papel", usuario.getPapel().name(), "ativo", usuario.isAtivo())));
+        alteracoes.registrar(RegistroDeAlteracoes.Entidade.USUARIO, usuario.getId(), usuario.getId());
         return new Resultado(usuario.getId(), usuario.situacao(), codigosEmergencia);
     }
 

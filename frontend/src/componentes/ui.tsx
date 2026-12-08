@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react'
+import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react'
 import { useId } from 'react'
 
 /** Botões com 48 px de altura: dá para acertar com o dedo grosso, de luva, com o caminhão parado no acostamento. */
@@ -37,6 +37,53 @@ export function Campo({ rotulo, erro, ajuda, ...props }:
       />
       {erro && <p id={`${id}-erro`} className="text-sm text-sinal">{erro}</p>}
       {!erro && ajuda && <p id={`${id}-ajuda`} className="text-sm text-asfalto-suave">{ajuda}</p>}
+    </div>
+  )
+}
+
+export function Selecao({ rotulo, children, ...props }:
+  SelectHTMLAttributes<HTMLSelectElement> & { rotulo: string }) {
+  const id = useId()
+  return (
+    <div className="flex flex-col gap-1">
+      <label htmlFor={id} className="font-semibold">{rotulo}</label>
+      <select id={id} {...props}
+        className="min-h-12 rounded-md border-2 border-linha bg-white px-3 text-lg focus:border-asfalto">
+        {children}
+      </select>
+    </div>
+  )
+}
+
+export function Texto({ rotulo, ajuda, ...props }:
+  TextareaHTMLAttributes<HTMLTextAreaElement> & { rotulo: string; ajuda?: string }) {
+  const id = useId()
+  return (
+    <div className="flex flex-col gap-1">
+      <label htmlFor={id} className="font-semibold">{rotulo}</label>
+      <textarea id={id} rows={2} {...props} aria-describedby={ajuda ? `${id}-ajuda` : undefined}
+        className="rounded-md border-2 border-linha bg-white px-3 py-2 text-lg focus:border-asfalto" />
+      {ajuda && <p id={`${id}-ajuda`} className="text-sm text-asfalto-suave">{ajuda}</p>}
+    </div>
+  )
+}
+
+/** Lista dos avisos que vieram com a resposta de uma ação. */
+export function Avisos({ avisos, textos }: { avisos: string[]; textos: Record<string, string> }) {
+  if (avisos.length === 0) return null
+  return (
+    <Aviso tipo="atencao">
+      <ul className="flex flex-col gap-1">{avisos.map((a) => <li key={a}>{textos[a] ?? a}</li>)}</ul>
+    </Aviso>
+  )
+}
+
+/** Par rótulo/valor das fichas. */
+export function Dado({ rotulo, children }: { rotulo: string; children: ReactNode }) {
+  return (
+    <div>
+      <dt className="text-sm text-asfalto-suave">{rotulo}</dt>
+      <dd className="text-lg font-semibold tabular-nums">{children}</dd>
     </div>
   )
 }

@@ -40,7 +40,7 @@ export function aoExpirarSessao(callback: (() => void) | null): void {
   aoPerderSessao = callback
 }
 
-type Metodo = 'GET' | 'POST' | 'DELETE'
+type Metodo = 'GET' | 'POST' | 'PATCH' | 'DELETE'
 
 async function enviar(metodo: Metodo, caminho: string, corpo: unknown, limiteMs: number,
                       extras: Record<string, string> = {}): Promise<Response> {

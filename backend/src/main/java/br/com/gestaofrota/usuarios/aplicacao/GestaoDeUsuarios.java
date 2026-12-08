@@ -1,6 +1,7 @@
 package br.com.gestaofrota.usuarios.aplicacao;
 
 import br.com.gestaofrota.auditoria.aplicacao.Auditoria;
+import br.com.gestaofrota.compartilhado.aplicacao.RegistroDeAlteracoes;
 import br.com.gestaofrota.compartilhado.dominio.ErroAplicacao;
 import br.com.gestaofrota.usuarios.dominio.Dispositivo;
 import br.com.gestaofrota.usuarios.dominio.DispositivoRepositorio;
@@ -43,16 +44,19 @@ public class GestaoDeUsuarios {
     private final CodigosDeRedefinicao codigos;
     private final PasswordEncoder senhas;
     private final Auditoria auditoria;
+    private final RegistroDeAlteracoes alteracoes;
     private final Clock relogio;
 
     GestaoDeUsuarios(UsuarioRepositorio usuarios, DispositivoRepositorio dispositivos, Sessoes sessoes,
-                     CodigosDeRedefinicao codigos, PasswordEncoder senhas, Auditoria auditoria, Clock relogio) {
+                     CodigosDeRedefinicao codigos, PasswordEncoder senhas, Auditoria auditoria,
+                     RegistroDeAlteracoes alteracoes, Clock relogio) {
         this.usuarios = usuarios;
         this.dispositivos = dispositivos;
         this.sessoes = sessoes;
         this.codigos = codigos;
         this.senhas = senhas;
         this.auditoria = auditoria;
+        this.alteracoes = alteracoes;
         this.relogio = relogio;
     }
 
@@ -72,6 +76,7 @@ public class GestaoDeUsuarios {
         Usuario.Situacao antes = u.situacao();
         u.aprovar(ator.usuarioId(), relogio.instant());
         registrar(ator, u, "APROVACAO", Map.of("situacao", antes), Map.of("situacao", u.situacao()));
+        alteracoes.registrar(RegistroDeAlteracoes.Entidade.USUARIO, u.getId(), u.getId());
         return UsuarioResumo.de(u);
     }
 
@@ -83,6 +88,7 @@ public class GestaoDeUsuarios {
         u.desativar(ator.usuarioId(), relogio.instant());
         sessoes.revogarTodasDoUsuario(u.getId(), Sessao.MotivoRevogacao.USUARIO_DESATIVADO, null);
         registrar(ator, u, "DESATIVACAO", Map.of("situacao", Usuario.Situacao.ATIVO), Map.of("situacao", u.situacao()));
+        alteracoes.registrar(RegistroDeAlteracoes.Entidade.USUARIO, u.getId(), u.getId());
         return UsuarioResumo.de(u);
     }
 
@@ -95,6 +101,7 @@ public class GestaoDeUsuarios {
         Papel antes = u.getPapel();
         u.promoverAGestor(ator.usuarioId(), relogio.instant());
         registrar(ator, u, "PROMOCAO_A_GESTOR", Map.of("papel", antes), Map.of("papel", u.getPapel()));
+        alteracoes.registrar(RegistroDeAlteracoes.Entidade.USUARIO, u.getId(), u.getId());
         return UsuarioResumo.de(u);
     }
 

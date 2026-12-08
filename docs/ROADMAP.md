@@ -7,7 +7,7 @@ Cada fase depende da aprovação da anterior. Legenda: ✅ concluída · 🟡 pa
 | 1 | Teste de viabilidade e análise do projeto anterior | ✅ | Aprovada em 07/12/2026. Render (Virginia) + Neon (us-east-1) viáveis. [Relatório](fase1-viabilidade.md) |
 | 2 | Arquitetura e especificação | ✅ | Aprovada em 07/12/2026, com todas as decisões propostas: [regras](REGRAS-NEGOCIO.md), [dados](MODELO-DADOS.md), [sincronização](SINCRONIZACAO.md), [segurança](SEGURANCA.md), [API](API.md), [testes](TESTES.md), [decisões](DECISOES.md) |
 | 3 | Fundação técnica e autenticação | ✅ | Aprovada em 07/12/2026. Publicada no Render (42 testes no back-end, 15 no front-end; subida 31,7 s). [Relatório](fase3-relatorio.md) |
-| 4 | Gestão da frota e financeiro | ⏳ | |
+| 4 | Gestão da frota e financeiro | 🟡 | Implementada e testada localmente em 08/12/2026 (66 testes no back-end, 24 no front-end). Falta publicar e aprovar. [Relatório](fase4-relatorio.md) |
 | 5 | Offline do motorista | ⏳ | |
 | 6 | Offline do gestor e conflitos | ⏳ | |
 | 7 | Painel e relatórios | ⏳ | |

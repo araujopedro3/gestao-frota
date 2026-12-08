@@ -33,11 +33,36 @@ class ArquiteturaTest {
 
     /** Um módulo usa o outro só pela camada de aplicação (nunca pelo domínio, repositórios ou controllers dele). */
     @ArchTest
-    static final ArchRule modulosSoSeFalamPelaAplicacao = noClasses()
-        .that().resideOutsideOfPackage("br.com.gestaofrota.usuarios..")
-        .should().dependOnClassesThat().resideInAnyPackage("br.com.gestaofrota.usuarios.dominio..",
-            "br.com.gestaofrota.usuarios.api..", "br.com.gestaofrota.usuarios.infraestrutura..")
-        .allowEmptyShould(true);
+    static final ArchRule usuariosSoPelaAplicacao = soPelaAplicacao("usuarios");
+
+    @ArchTest
+    static final ArchRule frotaSoPelaAplicacao = soPelaAplicacao("frota");
+
+    @ArchTest
+    static final ArchRule viagensSoPelaAplicacao = soPelaAplicacao("viagens");
+
+    @ArchTest
+    static final ArchRule financeiroSoPelaAplicacao = soPelaAplicacao("financeiro");
+
+    /** Sentido único: frota ◄ viagens ◄ financeiro. A volta é feita por interfaces (ex.: CaminhaoEmUso). */
+    @ArchTest
+    static final ArchRule frotaNaoConheceViagensNemFinanceiro = noClasses()
+        .that().resideInAPackage("br.com.gestaofrota.frota..")
+        .should().dependOnClassesThat().resideInAnyPackage("br.com.gestaofrota.viagens..",
+            "br.com.gestaofrota.financeiro..");
+
+    @ArchTest
+    static final ArchRule viagensNaoConheceFinanceiro = noClasses()
+        .that().resideInAPackage("br.com.gestaofrota.viagens..")
+        .should().dependOnClassesThat().resideInAPackage("br.com.gestaofrota.financeiro..");
+
+    private static ArchRule soPelaAplicacao(String modulo) {
+        String base = "br.com.gestaofrota." + modulo;
+        return noClasses().that().resideOutsideOfPackage(base + "..")
+            .should().dependOnClassesThat().resideInAnyPackage(base + ".dominio..", base + ".api..",
+                base + ".infraestrutura..")
+            .allowEmptyShould(true);
+    }
 
     @ArchTest
     static final ArchRule compartilhadoNaoDependeDeModulos = noClasses()

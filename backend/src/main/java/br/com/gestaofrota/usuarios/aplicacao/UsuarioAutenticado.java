@@ -12,6 +12,14 @@ import java.util.UUID;
  */
 public record UsuarioAutenticado(UUID usuarioId, Papel papel, UUID sessaoId, UUID dispositivoId) {
 
+    public boolean ehGestor() {
+        return papel == Papel.GESTOR;
+    }
+
+    public boolean ehMotorista() {
+        return papel == Papel.MOTORISTA;
+    }
+
     /** Defesa em profundidade: as rotas do gestor já exigem o papel, e o caso de uso confere de novo. */
     public void exigirGestor() {
         if (papel != Papel.GESTOR) {

@@ -5,8 +5,10 @@ import { useSessao } from '../sessao/contexto.ts'
 export default function Casca() {
   const { usuario, sair } = useSessao()
   const abas = usuario?.papel === 'GESTOR'
-    ? [{ para: '/', rotulo: 'Início' }, { para: '/usuarios', rotulo: 'Usuários' }, { para: '/conta', rotulo: 'Minha conta' }]
-    : [{ para: '/', rotulo: 'Início' }, { para: '/conta', rotulo: 'Minha conta' }]
+    ? [{ para: '/viagens', rotulo: 'Viagens' }, { para: '/caminhoes', rotulo: 'Caminhões' },
+        { para: '/alertas-km', rotulo: 'Alertas de KM' }, { para: '/usuarios', rotulo: 'Usuários' },
+        { para: '/conta', rotulo: 'Minha conta' }]
+    : [{ para: '/', rotulo: 'Minhas viagens' }, { para: '/conta', rotulo: 'Minha conta' }]
 
   return (
     <div className="min-h-dvh">
@@ -22,8 +24,8 @@ export default function Casca() {
           <ul className="flex gap-1">
             {abas.map((a) => (
               <li key={a.para}>
-                <NavLink to={a.para} end
-                  className={({ isActive }) => `inline-flex min-h-12 items-center border-b-[6px] px-3 font-semibold ${
+                <NavLink to={a.para} end={a.para === '/'}
+                  className={({ isActive }) => `inline-flex min-h-12 items-center whitespace-nowrap border-b-[6px] px-3 font-semibold ${
                     isActive ? 'border-faixa text-white' : 'border-transparent text-white/80 hover:text-white'}`}>
                   {a.rotulo}
                 </NavLink>

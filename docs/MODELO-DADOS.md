@@ -110,7 +110,7 @@
 `CHECK` por estado (V13): `EM_ANDAMENTO` ⇒ `km_inicial` e `data_saida` preenchidos; `CONCLUIDA` ⇒ também `km_final` e `data_chegada`; `CANCELADA` ⇒ motivo, responsável e data do cancelamento.
 
 ### 2.9 `registros_km` (§8.2)
-`id`, `caminhao_id`, `viagem_id NULL`, `tipo` (`INICIAL`, `FINAL`, `CORRECAO`), `km`, `km_esperado NULL`, `divergencia INTEGER NULL` (km − esperado), `situacao_alerta` (`SEM_ALERTA`, `ABERTO`, `ACEITO`, `CORRIGIDO`), `justificativa NULL`, `registrado_por`, `dispositivo_id NULL`, `registrado_em`.
+`id`, `caminhao_id`, `viagem_id NULL`, `tipo` (`INICIAL`, `FINAL`, `CORRECAO`), `km`, `km_esperado NULL`, `divergencia INTEGER NULL` (km − esperado), `situacao_alerta` (`SEM_ALERTA`, `ABERTO`, `ACEITO`, `CORRIGIDO`), `justificativa NULL`, `registrado_por`, `dispositivo_id NULL`, `registrado_em`, `resolvido_por NULL`, `resolvido_em NULL` (quem aceitou ou corrigiu o alerta, e quando; acrescentados na implementação, Fase 4).
 
 ### 2.10 `despesas` (§7.4)
 `id`, `viagem_id FK`, `categoria` (DS2), `valor NUMERIC(15,2) CHECK (> 0)`, `litros NUMERIC(10,3) NULL` (DS3: `CHECK (litros IS NULL OR (categoria = 'COMBUSTIVEL' AND litros > 0))`), `data DATE`, `descricao VARCHAR(500) NULL`, `ocorrido_em` (aparelho), `criado_em`, `criado_por`, `atualizado_em`, `atualizado_por`, `cancelado_em`, `cancelado_por`, `motivo_cancelamento`, `versao`.

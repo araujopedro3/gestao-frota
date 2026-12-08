@@ -1,0 +1,410 @@
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { Link, useLocation, useParams } from 'react-router'
+import { FormDespesa, FormMotivo, LinhaFinanceira, ListaDespesas, type Concluir } from '../componentes/Lancamentos.tsx'
+import { Placa } from '../componentes/Placa.tsx'
+import { Aviso, Avisos, Botao, Campo, Dado, Selecao, Texto } from '../componentes/ui.tsx'
+import { useExecucao } from '../componentes/useExecucao.ts'
+import { api } from '../servicos/api.ts'
+import { indicadores, somar } from '../servicos/financas.ts'
+import { formatarData, formatarDataHora, formatarDecimal, formatarMoeda } from '../servicos/formato.ts'
+import {
+  COR_STATUS, NOME_EVENTO, NOME_FORMA, NOME_STATUS, TEXTO_AVISO, hojeIso, paraDecimalDaApi,
+  type Acao, type Caminhao, type Despesa, type Forma, type ItemHistorico, type Recebimento, type ViagemGestor,
+} from '../servicos/operacao.ts'
+import type { UsuarioResumo } from './Usuarios.tsx'
+
+/** Nome curto dos avisos no histórico do gestor (o motorista não recebe os detalhes). */
+const NOME_AVISO: Record<string, string> = {
+  KM_DIVERGENTE: 'KM diferente do esperado', PESO_ACIMA_DA_CAPACIDADE: 'peso acima da capacidade',
+}
+
+type Painel = null | 'iniciar' | 'finalizar' | 'editar' | 'cancelar' | 'corrigirKm' | 'despesa' | 'recebimento'
+
+/** Ficha completa da viagem para o gestor (§6: só o gestor vê frete, recebimentos e resultado). */
+export default function FichaViagem() {
+  const { id } = useParams()
+  const local = useLocation()
+  const [v, setV] = useState<ViagemGestor | null>(null)
+  const [despesas, setDespesas] = useState<Despesa[]>([])
+  const [recebimentos, setRecebimentos] = useState<Recebimento[]>([])
+  const [historico, setHistorico] = useState<ItemHistorico[]>([])
+  const [avisos, setAvisos] = useState<string[]>((local.state as { avisos?: string[] } | null)?.avisos ?? [])
+  const [erro, setErro] = useState<string | null>(null)
+  const [painel, setPainel] = useState<Painel>(null)
+  const [versao, setVersao] = useState(0)
+
+  useEffect(() => {
+    let atual = true
+    Promise.all([
+      api<ViagemGestor>('GET', `/gestor/viagens/${id}`),
+      api<Despesa[]>('GET', `/gestor/viagens/${id}/despesas`),
+      api<Recebimento[]>('GET', `/gestor/viagens/${id}/recebimentos`),
+      api<ItemHistorico[]>('GET', `/gestor/viagens/${id}/historico`),
+    ]).then(([viagem, d, r, h]) => {
+      if (!atual) return
+      setV(viagem); setDespesas(d); setRecebimentos(r); setHistorico(h); setErro(null)
+    }).catch((e: unknown) => { if (atual) setErro(e instanceof Error ? e.message : 'Não foi possível carregar.') })
+    return () => { atual = false }
+  }, [id, versao])
+
+  /** Depois de cada ação: fecha o painel, guarda os avisos e busca tudo de novo (totais e histórico mudam). */
+  const concluir = useCallback((novosAvisos: string[] = []) => {
+    setPainel(null)
+    setAvisos(novosAvisos)
+    setVersao((x) => x + 1)
+  }, [])
+
+  if (!v) {
+    return erro ? <Aviso tipo="erro">{erro}</Aviso> : <p className="text-asfalto-suave">Carregando…</p>
+  }
+
+  const encerrada = v.status === 'CONCLUIDA' || v.status === 'CANCELADA'
+  const km = v.kmInicial !== null && v.kmFinal !== null ? v.kmFinal - v.kmInicial : null
+  const litros = despesas.filter((d) => !d.cancelada && d.litros).map((d) => d.litros as string)
+  const ind = indicadores(v.valorFrete, v.totalDespesas, km, v.pesoKg, litros.length ? somar(litros, 3) : null)
+  const aReceber = indicadores(v.valorFrete, v.totalRecebido, null, null, null).lucro
+  const abrir = (p: Painel) => setPainel(painel === p ? null : p)
+
+  return (
+    <>
+      <Link to="/viagens" className="font-semibold underline underline-offset-4">Voltar às viagens</Link>
+      <header className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <h1 className="text-3xl font-bold">{v.origem} → {v.destino}</h1>
+          <span className={`rounded px-2 py-1 font-semibold ${COR_STATUS[v.status]}`}>{NOME_STATUS[v.status]}</span>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <Placa placa={v.caminhao.placa} />
+          <span className="text-lg">{v.motorista.nome}</span>
+        </div>
+      </header>
+      {erro && <Aviso tipo="erro">{erro}</Aviso>}
+      <Avisos avisos={avisos} textos={TEXTO_AVISO} />
+      {v.motivoCancelamento && <Aviso tipo="atencao">Cancelada: {v.motivoCancelamento}</Aviso>}
+
+      <section aria-labelledby="t-resultado" className="bg-asfalto p-4 text-white">
+        <h2 id="t-resultado" className="sr-only">Resultado financeiro</h2>
+        <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3 [&_dt]:text-white/75">
+          <Dado rotulo="Frete">{formatarMoeda(v.valorFrete)}</Dado>
+          <Dado rotulo="Despesas">{formatarMoeda(v.totalDespesas)}</Dado>
+          <Dado rotulo={ind.lucro.startsWith('-') ? 'Prejuízo' : 'Lucro'}>
+            <span className={ind.lucro.startsWith('-') ? 'text-sinal-claro' : 'text-faixa'}>{formatarMoeda(ind.lucro)}</span>
+          </Dado>
+          <Dado rotulo="Margem">{ind.margemPercentual ? `${formatarDecimal(ind.margemPercentual, 2)}%` : '—'}</Dado>
+          <Dado rotulo="Recebido">{formatarMoeda(v.totalRecebido)}</Dado>
+          <Dado rotulo="A receber">{formatarMoeda(aReceber)}</Dado>
+          <Dado rotulo="Frete por km">{ind.fretePorKm ? formatarMoeda(ind.fretePorKm) : '—'}</Dado>
+          <Dado rotulo="Custo por km">{ind.custoPorKm ? formatarMoeda(ind.custoPorKm) : '—'}</Dado>
+          <Dado rotulo="Frete por tonelada">{ind.fretePorTonelada ? formatarMoeda(ind.fretePorTonelada) : '—'}</Dado>
+          <Dado rotulo="Consumo">{ind.consumoKmPorLitro ? `${formatarDecimal(ind.consumoKmPorLitro, 2)} km/L` : '—'}</Dado>
+        </dl>
+      </section>
+
+      <section aria-labelledby="t-dados" className="bg-white p-4">
+        <h2 id="t-dados" className="mb-3 text-xl font-semibold">Dados da viagem</h2>
+        <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+          <Dado rotulo="Cliente">{v.cliente ?? '—'}</Dado>
+          <Dado rotulo="Carga">{v.carga ?? '—'}</Dado>
+          <Dado rotulo="Peso">{v.pesoKg ? `${formatarDecimal(v.pesoKg, 0)} kg` : '—'}</Dado>
+          <Dado rotulo="Saída">{v.dataSaida ? formatarData(v.dataSaida) : '—'}</Dado>
+          <Dado rotulo="Chegada">{v.dataChegada ? formatarData(v.dataChegada) : '—'}</Dado>
+          <Dado rotulo="Km rodados">{km !== null ? formatarDecimal(String(km), 0) : '—'}</Dado>
+          <Dado rotulo="KM inicial">{v.kmInicial !== null ? formatarDecimal(String(v.kmInicial), 0) : '—'}</Dado>
+          <Dado rotulo="KM final">{v.kmFinal !== null ? formatarDecimal(String(v.kmFinal), 0) : '—'}</Dado>
+        </dl>
+        {v.observacoes && <p className="mt-3 max-w-prose">{v.observacoes}</p>}
+      </section>
+
+      {v.alertas.map((a) => (
+        <Aviso key={a.id} tipo="atencao">
+          <p>
+            KM informado {formatarDecimal(String(a.kmInformado), 0)}, esperado{' '}
+            {a.kmEsperado !== null ? formatarDecimal(String(a.kmEsperado), 0) : 'sem referência'}.
+          </p>
+          <AceitarAlerta registroId={a.id} aoConcluir={() => concluir()} />
+        </Aviso>
+      ))}
+
+      <div className="flex flex-wrap gap-2">
+        {v.status === 'PLANEJADA' && <Botao onClick={() => abrir('iniciar')}>Iniciar pelo motorista</Botao>}
+        {v.status === 'EM_ANDAMENTO' && <Botao onClick={() => abrir('finalizar')}>Finalizar pelo motorista</Botao>}
+        {v.status !== 'CANCELADA' && <Botao variante="secundario" onClick={() => abrir('editar')}>Editar</Botao>}
+        {v.kmInicial !== null && <Botao variante="secundario" onClick={() => abrir('corrigirKm')}>Corrigir KM</Botao>}
+        {!encerrada && <Botao variante="perigo" onClick={() => abrir('cancelar')}>Cancelar viagem</Botao>}
+      </div>
+
+      {(painel === 'iniciar' || painel === 'finalizar') && (
+        <FormTransicao viagem={v} tipo={painel} aoConcluir={concluir} aoFechar={() => setPainel(null)} />
+      )}
+      {painel === 'editar' && <FormEditar viagem={v} aoConcluir={concluir} aoFechar={() => setPainel(null)} />}
+      {painel === 'corrigirKm' && <FormCorrigirKm viagem={v} aoConcluir={concluir} aoFechar={() => setPainel(null)} />}
+      {painel === 'cancelar' && (
+        <FormMotivo titulo="Cancelar viagem" ajuda="As despesas e recebimentos já lançados continuam registrados."
+          botao="Cancelar viagem" perigo url={`/gestor/viagens/${v.id}/cancelar`}
+          aoConcluir={() => concluir()} aoFechar={() => setPainel(null)} />
+      )}
+
+      <section aria-labelledby="t-despesas" className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="t-despesas" className="text-2xl font-semibold">Despesas</h2>
+          {v.status !== 'PLANEJADA' && <Botao variante="secundario" onClick={() => abrir('despesa')}>Lançar despesa</Botao>}
+        </div>
+        {painel === 'despesa' && (
+          <FormDespesa url={`/gestor/viagens/${v.id}/despesas`} pedirJustificativa={encerrada}
+            aoConcluir={concluir} aoFechar={() => setPainel(null)} />
+        )}
+        <ListaDespesas despesas={despesas} urlCancelar={(d) => `/gestor/despesas/${d.id}/cancelar`}
+          aoMudar={() => concluir()} />
+      </section>
+
+      <section aria-labelledby="t-recebimentos" className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="t-recebimentos" className="text-2xl font-semibold">Recebimentos</h2>
+          {v.status !== 'CANCELADA' && (
+            <Botao variante="secundario" onClick={() => abrir('recebimento')}>Registrar recebimento</Botao>
+          )}
+        </div>
+        {painel === 'recebimento' && (
+          <FormRecebimento viagemId={v.id} aoConcluir={() => concluir()} aoFechar={() => setPainel(null)} />
+        )}
+        {recebimentos.length === 0 && <p className="text-asfalto-suave">Nada recebido ainda.</p>}
+        <ul className="flex flex-col gap-2">
+          {recebimentos.map((r) => (
+            <LinhaFinanceira key={r.id} anulada={r.estornado} valor={r.valor}
+              titulo={`${NOME_FORMA[r.forma]}, ${formatarData(r.data)}`} descricao={r.descricao}
+              motivo={r.motivoEstorno ? `Estornado: ${r.motivoEstorno}` : null}>
+              {!r.estornado && (
+                <FormMotivo titulo="Estornar" botao="Estornar" perigo compacto url={`/gestor/recebimentos/${r.id}/estornar`}
+                  aoConcluir={() => concluir()} />
+              )}
+            </LinhaFinanceira>
+          ))}
+        </ul>
+      </section>
+
+      <section aria-labelledby="t-historico" className="flex flex-col gap-3">
+        <h2 id="t-historico" className="text-2xl font-semibold">Histórico</h2>
+        <ol className="flex flex-col gap-2 border-l-4 border-linha pl-4">
+          {historico.map((h) => (
+            <li key={h.id}>
+              <p className="font-semibold">
+                {NOME_EVENTO[h.evento] ?? h.evento}
+                {h.evento === 'AVISO' && typeof h.detalhes?.aviso === 'string' && `: ${NOME_AVISO[h.detalhes.aviso] ?? h.detalhes.aviso}`}
+              </p>
+              <p className="text-sm text-asfalto-suave">
+                {h.usuario?.nome}, {formatarDataHora(h.ocorridoEm)}
+                {typeof h.detalhes?.justificativa === 'string' && `. ${h.detalhes.justificativa}`}
+                {typeof h.detalhes?.motivo === 'string' && `. ${h.detalhes.motivo}`}
+              </p>
+            </li>
+          ))}
+        </ol>
+      </section>
+    </>
+  )
+}
+
+// ---------------------------------------------------------------- formulários só do gestor
+
+function AceitarAlerta({ registroId, aoConcluir }: { registroId: string; aoConcluir: () => void }) {
+  return (
+    <FormMotivo titulo="Aceitar divergência" botao="Aceitar divergência" compacto campo="justificativa"
+      ajuda="Ex.: painel do caminhão trocado. O KM não muda." url={`/gestor/registros-km/${registroId}/aceitar`}
+      aoConcluir={aoConcluir} />
+  )
+}
+
+function FormTransicao({ viagem, tipo, aoConcluir, aoFechar }: {
+  viagem: ViagemGestor; tipo: 'iniciar' | 'finalizar'; aoConcluir: Concluir; aoFechar: () => void
+}) {
+  const [km, setKm] = useState('')
+  const [data, setData] = useState(hojeIso())
+  const [justificativa, setJustificativa] = useState('')
+  const { erro, ocupado, executar } = useExecucao()
+  return (
+    <form className="flex flex-col gap-4 bg-white p-4" onSubmit={(e) => {
+      e.preventDefault()
+      void executar(async () => {
+        const r = await api<Acao<ViagemGestor>>('POST', `/gestor/viagens/${viagem.id}/${tipo}`,
+          { km: Number(km.replace(/\D/g, '')), data, justificativa, ocorridoEm: new Date().toISOString() })
+        aoConcluir(r.avisos)
+      })
+    }}>
+      <h3 className="text-xl font-semibold">{tipo === 'iniciar' ? 'Iniciar' : 'Finalizar'} em nome de {viagem.motorista.nome}</h3>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Campo rotulo={tipo === 'iniciar' ? 'KM na saída' : 'KM na chegada'} inputMode="numeric" value={km}
+          onChange={(e) => setKm(e.target.value)} required />
+        <Campo rotulo={tipo === 'iniciar' ? 'Data de saída' : 'Data de chegada'} type="date" value={data}
+          onChange={(e) => setData(e.target.value)} required />
+      </div>
+      <Texto rotulo="Justificativa" value={justificativa} required minLength={5}
+        onChange={(e) => setJustificativa(e.target.value)} ajuda="Ex.: motorista ligou da estrada, sem internet." />
+      {erro && <Aviso tipo="erro">{erro}</Aviso>}
+      <div className="flex flex-wrap gap-2">
+        <Botao type="submit" disabled={ocupado}>{tipo === 'iniciar' ? 'Iniciar viagem' : 'Finalizar viagem'}</Botao>
+        <Botao variante="secundario" onClick={aoFechar}>Voltar</Botao>
+      </div>
+    </form>
+  )
+}
+
+function FormCorrigirKm({ viagem, aoConcluir, aoFechar }: { viagem: ViagemGestor; aoConcluir: Concluir; aoFechar: () => void }) {
+  const [inicial, setInicial] = useState(String(viagem.kmInicial ?? ''))
+  const [final, setFinal] = useState(String(viagem.kmFinal ?? ''))
+  const [justificativa, setJustificativa] = useState('')
+  const { erro, ocupado, executar } = useExecucao()
+  const numero = (t: string) => (t ? Number(t.replace(/\D/g, '')) : null)
+  return (
+    <form className="flex flex-col gap-4 bg-white p-4" onSubmit={(e) => {
+      e.preventDefault()
+      const ki = numero(inicial)
+      const kf = numero(final)
+      void executar(async () => {
+        await api('POST', `/gestor/viagens/${viagem.id}/corrigir-km`, {
+          kmInicial: ki !== viagem.kmInicial ? ki : null, kmFinal: kf !== viagem.kmFinal ? kf : null, justificativa,
+        })
+        aoConcluir()
+      })
+    }}>
+      <h3 className="text-xl font-semibold">Corrigir KM</h3>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Campo rotulo="KM inicial" inputMode="numeric" value={inicial} onChange={(e) => setInicial(e.target.value)} />
+        {viagem.kmFinal !== null && (
+          <Campo rotulo="KM final" inputMode="numeric" value={final} onChange={(e) => setFinal(e.target.value)} />
+        )}
+      </div>
+      <Texto rotulo="Justificativa" value={justificativa} required minLength={5}
+        onChange={(e) => setJustificativa(e.target.value)} ajuda="Fica registrada. Os alertas de KM desta viagem são fechados." />
+      {erro && <Aviso tipo="erro">{erro}</Aviso>}
+      <div className="flex flex-wrap gap-2">
+        <Botao type="submit" disabled={ocupado}>Corrigir KM</Botao>
+        <Botao variante="secundario" onClick={aoFechar}>Voltar</Botao>
+      </div>
+    </form>
+  )
+}
+
+function FormEditar({ viagem: v, aoConcluir, aoFechar }: { viagem: ViagemGestor; aoConcluir: Concluir; aoFechar: () => void }) {
+  const [f, setF] = useState({
+    cliente: v.cliente ?? '', origem: v.origem, destino: v.destino, carga: v.carga ?? '',
+    pesoKg: v.pesoKg ? formatarDecimal(v.pesoKg, 2).replace(/,00$/, '') : '', observacoes: v.observacoes ?? '',
+    valorFrete: formatarDecimal(v.valorFrete, 2), motoristaId: v.motorista.id, caminhaoId: v.caminhao.id,
+    justificativa: '',
+  })
+  const [motoristas, setMotoristas] = useState<UsuarioResumo[]>([])
+  const [caminhoes, setCaminhoes] = useState<Caminhao[]>([])
+  const { erro, ocupado, executar } = useExecucao()
+  const [erroLocal, setErroLocal] = useState<string | null>(null)
+  const concluida = v.status === 'CONCLUIDA'
+
+  useEffect(() => {
+    let atual = true
+    Promise.all([api<UsuarioResumo[]>('GET', '/gestor/usuarios?situacao=ATIVO'), api<Caminhao[]>('GET', '/gestor/caminhoes')])
+      .then(([u, c]) => {
+        if (!atual) return
+        setMotoristas(u.filter((x) => x.papel === 'MOTORISTA'))
+        setCaminhoes(c.filter((x) => x.ativo || x.id === v.caminhao.id))
+      })
+      .catch(() => { /* sem as listas, a troca de motorista/caminhão só não aparece */ })
+    return () => { atual = false }
+  }, [v.caminhao.id])
+
+  const campo = (nome: keyof typeof f) => ({
+    value: f[nome],
+    onChange: (e: { target: { value: string } }) => setF((x) => ({ ...x, [nome]: e.target.value })),
+  })
+  const trocaPessoaOuCaminhao = f.motoristaId !== v.motorista.id || f.caminhaoId !== v.caminhao.id
+
+  function salvar(e: FormEvent) {
+    e.preventDefault()
+    const valorFrete = paraDecimalDaApi(f.valorFrete)
+    const pesoKg = f.pesoKg ? paraDecimalDaApi(f.pesoKg) : null
+    if (!valorFrete || (f.pesoKg && !pesoKg)) { setErroLocal('Confira o frete e o peso.'); return }
+    setErroLocal(null)
+    void executar(async () => {
+      const r = await api<Acao<ViagemGestor>>('PATCH', `/gestor/viagens/${v.id}`, {
+        versao: v.versao,
+        // Vazio vai como null: o servidor compara com o que está gravado, e "" ≠ null contaria como alteração.
+        dados: { cliente: f.cliente.trim() || null, origem: f.origem.trim(), destino: f.destino.trim(),
+          carga: f.carga.trim() || null, pesoKg, observacoes: f.observacoes.trim() || null },
+        valorFrete,
+        motoristaId: f.motoristaId !== v.motorista.id ? f.motoristaId : null,
+        caminhaoId: f.caminhaoId !== v.caminhao.id ? f.caminhaoId : null,
+        justificativa: f.justificativa || null,
+      })
+      aoConcluir(r.avisos)
+    })
+  }
+
+  return (
+    <form onSubmit={salvar} className="flex flex-col gap-4 bg-white p-4">
+      <h3 className="text-xl font-semibold">Editar viagem</h3>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Campo rotulo="Origem" required {...campo('origem')} />
+        <Campo rotulo="Destino" required {...campo('destino')} />
+        <Campo rotulo="Cliente" {...campo('cliente')} />
+        <Campo rotulo="Carga" {...campo('carga')} />
+        <Campo rotulo="Peso (kg)" inputMode="decimal" {...campo('pesoKg')} />
+        <Campo rotulo="Frete (R$)" inputMode="decimal" required {...campo('valorFrete')}
+          ajuda="Não pode ficar abaixo do que já foi recebido." />
+        {!concluida && (
+          <>
+            <Selecao rotulo="Motorista" {...campo('motoristaId')}>
+              <option value={v.motorista.id}>{v.motorista.nome}</option>
+              {motoristas.filter((m) => m.id !== v.motorista.id).map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}
+            </Selecao>
+            <Selecao rotulo="Caminhão" {...campo('caminhaoId')}>
+              {caminhoes.map((c) => <option key={c.id} value={c.id}>{c.placa}, {c.modelo}</option>)}
+            </Selecao>
+          </>
+        )}
+      </div>
+      <Texto rotulo="Observações" {...campo('observacoes')} />
+      {(trocaPessoaOuCaminhao || concluida) && (
+        <Texto rotulo="Justificativa" {...campo('justificativa')} required={v.status === 'EM_ANDAMENTO' && trocaPessoaOuCaminhao}
+          ajuda={v.status === 'EM_ANDAMENTO' ? 'Obrigatória para trocar motorista ou caminhão com a viagem em andamento.' : 'Opcional.'} />
+      )}
+      {(erroLocal ?? erro) && <Aviso tipo="erro">{erroLocal ?? erro}</Aviso>}
+      <div className="flex flex-wrap gap-2">
+        <Botao type="submit" disabled={ocupado}>Salvar alterações</Botao>
+        <Botao variante="secundario" onClick={aoFechar}>Voltar</Botao>
+      </div>
+    </form>
+  )
+}
+
+function FormRecebimento({ viagemId, aoConcluir, aoFechar }: { viagemId: string; aoConcluir: () => void; aoFechar: () => void }) {
+  const [valor, setValor] = useState('')
+  const [forma, setForma] = useState<Forma>('PIX')
+  const [data, setData] = useState(hojeIso())
+  const [descricao, setDescricao] = useState('')
+  const { erro, ocupado, executar } = useExecucao()
+  const [erroLocal, setErroLocal] = useState<string | null>(null)
+  return (
+    <form className="flex flex-col gap-4 bg-white p-4" onSubmit={(e) => {
+      e.preventDefault()
+      const v = paraDecimalDaApi(valor)
+      if (!v) { setErroLocal('Valor: informe em reais, por exemplo 5.000,00.'); return }
+      setErroLocal(null)
+      void executar(async () => {
+        await api('POST', `/gestor/viagens/${viagemId}/recebimentos`,
+          { id: crypto.randomUUID(), valor: v, forma, data, descricao: descricao || null })
+        aoConcluir()
+      })
+    }}>
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Campo rotulo="Valor (R$)" inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} required />
+        <Selecao rotulo="Forma" value={forma} onChange={(e) => setForma(e.target.value as Forma)}>
+          {(Object.keys(NOME_FORMA) as Forma[]).map((x) => <option key={x} value={x}>{NOME_FORMA[x]}</option>)}
+        </Selecao>
+        <Campo rotulo="Data" type="date" value={data} onChange={(e) => setData(e.target.value)} required />
+      </div>
+      <Campo rotulo="Descrição" value={descricao} onChange={(e) => setDescricao(e.target.value)} ajuda="Opcional. Ex.: adiantamento." />
+      {(erroLocal ?? erro) && <Aviso tipo="erro">{erroLocal ?? erro}</Aviso>}
+      <div className="flex flex-wrap gap-2">
+        <Botao type="submit" disabled={ocupado}>Registrar recebimento</Botao>
+        <Botao variante="secundario" onClick={aoFechar}>Voltar</Botao>
+      </div>
+    </form>
+  )
+}

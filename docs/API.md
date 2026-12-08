@@ -12,7 +12,7 @@
 | Data de negócio | ISO `aaaa-mm-dd`. A tela converte para dd/mm/aaaa | `"dataSaida": "2026-12-10"` |
 | Instante | ISO-8601 com fuso | `"criadoEm": "2026-12-11T07:00:12-03:00"` |
 | IDs | UUID em texto | |
-| Avisos (não bloqueiam) | Campo `avisos` na resposta de sucesso | `["PESO_ACIMA_DA_CAPACIDADE"]` |
+| Avisos (não bloqueiam) | Ações sobre viagem respondem `{viagem, avisos}`; lançamento de despesa responde `{despesa, avisos}`. Os avisos ficam **fora** do DTO para não mudar a lista exata de chaves do motorista (§5.2) | `{"viagem": {…}, "avisos": ["PESO_ACIMA_DA_CAPACIDADE"]}` |
 | Erros | **Problem Details (RFC 9457)**, suportado nativamente pelo Spring, com o campo extra `codigo` | ver §1.1 |
 
 **Por que dinheiro em texto:** `10000.10 + 0.20` em ponto flutuante dá `10000.300000000001`. Em texto, o valor chega exato e vira `BigDecimal` no Java e centavos `BigInt` no TypeScript (D-013).
@@ -75,11 +75,11 @@ Paginação com `?pagina=0&tamanho=50` (máximo de 200). Filtros de período com
 | Rota | Observação |
 |---|---|
 | `GET /viagens?de&ate&status&motoristaId&caminhaoId` | Lista resumida |
-| `POST /viagens` | `id` opcional (gerado no aparelho, se vier) |
+| `POST /viagens` | `id` opcional (gerado no aparelho, se vier) → 201 `{viagem, avisos}` |
 | `GET /viagens/{id}` | `ViagemGestorDto` completo (§5.1) |
-| `PATCH /viagens/{id}` | Campos editáveis conforme o estado (REGRAS-NEGOCIO.md §4.3) + `versao` |
-| `POST /viagens/{id}/cancelar` | `{motivo}` |
-| `POST /viagens/{id}/iniciar`, `/finalizar` | Em nome do motorista: `{km, data, justificativa}` (D-011) |
+| `PATCH /viagens/{id}` | `{versao, dados?: {cliente, origem, destino, carga, pesoKg, observacoes}, valorFrete?, motoristaId?, caminhaoId?, dataSaida?, dataChegada?, justificativa?}`. Grupo ausente não muda. Versão antiga → 409 `VERSAO_DESATUALIZADA`; frete abaixo do recebido → 422 `FRETE_ABAIXO_DO_RECEBIDO` |
+| `POST /viagens/{id}/cancelar` | `{motivo}`. Viagem concluída não pode ser cancelada (D-023): 422 `TRANSICAO_INVALIDA` |
+| `POST /viagens/{id}/iniciar`, `/finalizar` | Em nome do motorista: `{km, data, justificativa, ocorridoEm?}` (D-011). Caminhão ou motorista já em viagem → 409 `CAMINHAO_EM_USO` / `MOTORISTA_EM_VIAGEM` |
 | `POST /viagens/{id}/corrigir-km` | `{kmInicial?, kmFinal?, justificativa}` |
 | `GET /viagens/{id}/historico` | Todos os eventos |
 | `GET /viagens/{id}/despesas`, `POST /viagens/{id}/despesas` | |
@@ -103,12 +103,12 @@ Todas as consultas são filtradas pelo motorista logado. Um ID de outro motorist
 |---|---|
 | `GET /viagens?situacao=ATUAIS\|HISTORICO` | Só as próprias |
 | `GET /viagens/{id}` | `ViagemMotoristaDto` (§5.2) |
-| `POST /viagens/{id}/iniciar` | `{kmInicial, dataSaida}` → 200 + `avisos` (ex.: `KM_DIVERGENTE`) |
-| `POST /viagens/{id}/finalizar` | `{kmFinal, dataChegada}` |
+| `POST /viagens/{id}/iniciar` | `{kmInicial, dataSaida, ocorridoEm?}` → 200 `{viagem, avisos}` (ex.: `KM_DIVERGENTE`) |
+| `POST /viagens/{id}/finalizar` | `{kmFinal, dataChegada, ocorridoEm?}` → 200 `{viagem, avisos}` |
 | `GET /viagens/{id}/despesas` | Só as que ele lançou |
 | `POST /viagens/{id}/despesas` | Só com a viagem `EM_ANDAMENTO` |
 | `PATCH /despesas/{id}`, `POST /despesas/{id}/cancelar` | Só as próprias, com a viagem em andamento |
-| `GET /viagens/{id}/historico` | Só eventos operacionais |
+| `GET /viagens/{id}/historico` | Só eventos operacionais, no formato `{id, evento, ocorridoEm}` (sem `detalhes` nem autor) |
 
 ---
 
@@ -152,7 +152,10 @@ O teste de contrato (TESTES.md §3) compara as chaves **recursivamente** com est
 - Numa viagem cancelada, o motorista vê `status: "CANCELADA"`, mas **não** o motivo, que é administrativo.
 
 ### 5.3 `DespesaDto` (os dois papéis veem o mesmo formato)
-`{id, versao, viagemId, categoria, valor, litros, data, descricao, ocorridoEm, cancelada, motivoCancelamento}`. O motorista só recebe as despesas **que ele mesmo lançou** (SINCRONIZACAO.md §4.3).
+`{id, versao, viagemId, categoria, valor, litros, data, descricao, ocorridoEm, cancelada, motivoCancelamento}`. O motorista só recebe as despesas **que ele mesmo lançou** (SINCRONIZACAO.md §4.3). `litros` é texto com até 3 casas (`"480.5"`). Lançar responde `{despesa, avisos}` (ex.: `DATA_FORA_DO_PERIODO`).
+
+### 5.4 `RecebimentoDto` (só gestor)
+`{id, versao, viagemId, valor, data, forma, descricao, estornado, motivoEstorno, criadoEm}`. Recebido acima do frete → 422 `RECEBIDO_ACIMA_DO_FRETE`; viagem cancelada → 422 `VIAGEM_CANCELADA` (estorno continua permitido).
 
 ---
 

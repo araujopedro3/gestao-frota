@@ -85,6 +85,12 @@ public class ClienteApi {
         return mvc.perform(r);
     }
 
+    public ResultActions patchCom(String token, String url, Object corpo) throws Exception {
+        return mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch(url)
+            .header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
+            .content(json.writeValueAsString(corpo)));
+    }
+
     public JsonNode ler(ResultActions resultado) throws Exception {
         return lerTexto(resultado.andReturn().getResponse().getContentAsString());
     }

@@ -1,0 +1,168 @@
+/**
+ * Tipos das respostas de caminhões, viagens e financeiro (docs/API.md §3–§5). Dinheiro, peso e litros chegam
+ * como TEXTO decimal. O tipo do motorista é outro, sem nenhum campo financeiro: o servidor nem os envia.
+ */
+
+export type StatusViagem = 'PLANEJADA' | 'EM_ANDAMENTO' | 'CONCLUIDA' | 'CANCELADA'
+
+export const NOME_STATUS: Record<StatusViagem, string> = {
+  PLANEJADA: 'Planejada', EM_ANDAMENTO: 'Em andamento', CONCLUIDA: 'Concluída', CANCELADA: 'Cancelada',
+}
+
+export const COR_STATUS: Record<StatusViagem, string> = {
+  PLANEJADA: 'bg-white text-asfalto border-2 border-asfalto',
+  EM_ANDAMENTO: 'bg-faixa text-asfalto',
+  CONCLUIDA: 'bg-placa text-white',
+  CANCELADA: 'bg-linha text-asfalto',
+}
+
+export interface Caminhao {
+  id: string
+  versao: number
+  placa: string
+  modelo: string
+  ano: number
+  capacidadeKg: string
+  ativo: boolean
+  ultimaKmConhecida: number | null
+}
+
+export interface ViagemGestor {
+  id: string
+  versao: number
+  status: StatusViagem
+  motorista: { id: string; nome: string }
+  caminhao: { id: string; placa: string; modelo: string }
+  cliente: string | null
+  origem: string
+  destino: string
+  carga: string | null
+  pesoKg: string | null
+  kmInicial: number | null
+  kmFinal: number | null
+  dataSaida: string | null
+  dataChegada: string | null
+  valorFrete: string
+  totalDespesas: string
+  totalRecebido: string
+  observacoes: string | null
+  motivoCancelamento: string | null
+  alertas: { id: string; kmInformado: number; kmEsperado: number | null; diferenca: number | null }[]
+}
+
+export interface ViagemMotorista {
+  id: string
+  versao: number
+  status: StatusViagem
+  caminhao: { placa: string; modelo: string }
+  cliente: string | null
+  origem: string
+  destino: string
+  carga: string | null
+  pesoKg: string | null
+  kmInicial: number | null
+  kmFinal: number | null
+  dataSaida: string | null
+  dataChegada: string | null
+  observacoes: string | null
+}
+
+/** Resposta das ações: a viagem atualizada e os avisos que não impediram a operação. */
+export interface Acao<V> {
+  viagem: V
+  avisos: string[]
+}
+
+export type Categoria = 'COMBUSTIVEL' | 'PEDAGIO' | 'ALIMENTACAO' | 'HOSPEDAGEM' | 'MANUTENCAO' | 'CHAPA' | 'MULTA' | 'OUTROS'
+
+export const NOME_CATEGORIA: Record<Categoria, string> = {
+  COMBUSTIVEL: 'Combustível', PEDAGIO: 'Pedágio', ALIMENTACAO: 'Alimentação', HOSPEDAGEM: 'Hospedagem',
+  MANUTENCAO: 'Manutenção', CHAPA: 'Chapa (carga e descarga)', MULTA: 'Multa', OUTROS: 'Outros',
+}
+
+export interface Despesa {
+  id: string
+  versao: number
+  viagemId: string
+  categoria: Categoria
+  valor: string
+  litros: string | null
+  data: string
+  descricao: string | null
+  cancelada: boolean
+  motivoCancelamento: string | null
+}
+
+export type Forma = 'PIX' | 'DINHEIRO' | 'TRANSFERENCIA' | 'BOLETO' | 'CHEQUE' | 'CARTAO' | 'OUTRO'
+
+export const NOME_FORMA: Record<Forma, string> = {
+  PIX: 'Pix', DINHEIRO: 'Dinheiro', TRANSFERENCIA: 'Transferência', BOLETO: 'Boleto', CHEQUE: 'Cheque',
+  CARTAO: 'Cartão', OUTRO: 'Outro',
+}
+
+export interface Recebimento {
+  id: string
+  valor: string
+  data: string
+  forma: Forma
+  descricao: string | null
+  estornado: boolean
+  motivoEstorno: string | null
+}
+
+export interface ItemHistorico {
+  id: string
+  evento: string
+  detalhes?: Record<string, unknown> | null
+  usuario?: { id: string; nome: string }
+  ocorridoEm: string
+}
+
+export const NOME_EVENTO: Record<string, string> = {
+  CRIADA: 'Viagem criada', INICIADA: 'Viagem iniciada', FINALIZADA: 'Viagem finalizada',
+  CANCELADA: 'Viagem cancelada', MOTORISTA_ALTERADO: 'Motorista trocado', CAMINHAO_ALTERADO: 'Caminhão trocado',
+  KM_CORRIGIDO: 'KM corrigido', FRETE_ALTERADO: 'Frete alterado', DADOS_ALTERADOS: 'Dados alterados', AVISO: 'Aviso',
+}
+
+export interface LeituraKm {
+  id: string
+  caminhaoId: string
+  placa: string
+  viagemId: string | null
+  tipo: 'INICIAL' | 'FINAL' | 'CORRECAO'
+  km: number
+  kmEsperado: number | null
+  diferenca: number | null
+  situacao: 'SEM_ALERTA' | 'ABERTO' | 'ACEITO' | 'CORRIGIDO' | null
+  justificativa: string | null
+  registradoPor: string
+  registradoEm: string
+}
+
+/** Textos dos avisos que o servidor devolve junto com a ação (não bloqueiam nada). */
+export const TEXTO_AVISO: Record<string, string> = {
+  KM_DIVERGENTE: 'O KM informado é diferente do último KM conhecido do caminhão. O gestor vai conferir.',
+  PESO_ACIMA_DA_CAPACIDADE: 'O peso da carga passa da capacidade cadastrada do caminhão.',
+  DATA_FORA_DO_PERIODO: 'A data da despesa está fora do período da viagem.',
+}
+
+/** Hoje em São Paulo, no formato aaaa-mm-dd que o campo de data e a API usam. */
+export function hojeIso(): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date())
+}
+
+/**
+ * Converte o que a pessoa digitou ("1.234,50", "1234,5", "1234.50") para o texto decimal da API ("1234.50").
+ * Devolve null se não for um número com no máximo `casas` casas decimais.
+ */
+export function paraDecimalDaApi(digitado: string, casas = 2): string | null {
+  let t = digitado.trim().replace(/^R\$\s*/, '')
+  if (t === '') return null
+  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.')
+  // Sem vírgula, "10.000" ou "1.250.000" é separador de milhar (como se escreve no Brasil), não decimal.
+  else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '')
+  const m = /^(\d+)(?:\.(\d+))?$/.exec(t)
+  if (!m || (m[2] ?? '').length > casas) return null
+  const inteiro = m[1].replace(/^0+(?=\d)/, '')
+  return casas === 0 ? inteiro : `${inteiro}.${(m[2] ?? '').padEnd(casas, '0')}`
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatarData, formatarDataHora, formatarMoeda } from './formato.ts'
+import { formatarData, formatarDataHora, formatarDecimal, formatarMoeda } from './formato.ts'
 
 const semEspacoEspecial = (s: string) => s.replace(/ /g, ' ')
 
@@ -7,6 +7,13 @@ describe('formatarMoeda', () => {
   it('formata em reais com separadores brasileiros', () => {
     expect(semEspacoEspecial(formatarMoeda('1234.5'))).toBe('R$ 1.234,50')
     expect(semEspacoEspecial(formatarMoeda('0.01'))).toBe('R$ 0,01')
+  })
+  it('não perde centavos em valores grandes nem negativos', () => {
+    expect(formatarMoeda('9999999999999.99')).toBe('R$ 9.999.999.999.999,99')
+    expect(formatarMoeda('-100.00')).toBe('R$ -100,00')
+    expect(formatarDecimal('2.085', 2)).toBe('2,09')
+    expect(formatarDecimal('25000.00', 0)).toBe('25.000')
+    expect(formatarDecimal('9.995', 2)).toBe('10,00')
   })
   it('recusa texto que não é decimal', () => {
     expect(() => formatarMoeda('1,50')).toThrow()
