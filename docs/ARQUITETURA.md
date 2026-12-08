@@ -39,7 +39,7 @@
 | `viagens` | Viagens, estados, histórico | 4 |
 | `financeiro` | Despesas, recebimentos, estornos, invariantes financeiras | 4 |
 | `sincronizacao` | Push (idempotência, ordem, dependências), pull (sequência, cursor, filtro por papel), conflitos, pendências da frota, log | 5–6 |
-| ~~`relatorios`~~ | **Não será usado**: os indicadores são calculados no aparelho (D-013). O pacote vazio do esqueleto será removido na Fase 3 | — |
+| ~~`relatorios`~~ | **Não será usado**: os indicadores são calculados no aparelho (D-013). O pacote vazio do esqueleto foi removido na Fase 3 | — |
 
 ### 2.2 Camadas dentro de cada módulo
 

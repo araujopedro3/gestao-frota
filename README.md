@@ -8,7 +8,7 @@ Sistema para controlar viagens, motoristas, caminhões, despesas, recebimentos e
 
 | Camada | Tecnologia |
 |---|---|
-| Back-end | Java 21, Spring Boot 3.5 (migração para 4.x aprovada para o início da Fase 3, [D-003](docs/DECISOES.md)), Spring Security, Spring Data JPA/Hibernate, Flyway, Bean Validation |
+| Back-end | Java 21, Spring Boot 4.2 ([D-003](docs/DECISOES.md)), Spring Security, Spring Data JPA/Hibernate, Flyway, Bean Validation |
 | Front-end | React 19, TypeScript, Vite, PWA (Service Worker + IndexedDB, a partir da Fase 5) |
 | Banco | PostgreSQL 17 (Neon no plano gratuito) |
 | Testes | JUnit 5, Mockito, Testcontainers (PostgreSQL real), Vitest |
@@ -26,8 +26,7 @@ gestao-frota/
 │       ├── viagens/         viagens e histórico
 │       ├── financeiro/      despesas, recebimentos, cálculos
 │       ├── sincronizacao/   push/pull offline, idempotência, conflitos
-│       ├── auditoria/       trilha de auditoria
-│       └── relatorios/      painel, indicadores, exportações
+│       └── auditoria/       trilha de auditoria
 ├── frontend/                React + TypeScript + Vite (PWA)
 ├── docs/                    documentação técnica, decisões e relatórios de fase
 ├── poc/fase1-viabilidade/   prova de conceito DESCARTÁVEL da Fase 1 (medições)

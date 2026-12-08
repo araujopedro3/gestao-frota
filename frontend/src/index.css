@@ -1,14 +1,41 @@
-:root {
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  color: #1b2430;
-  background: #ffffff;
-  -webkit-text-size-adjust: 100%;
+@import "tailwindcss";
+
+/*
+ * Linguagem visual: sinalização de rodovia. Verde de placa para a ação principal, amarelo de faixa para
+ * atenção, asfalto e concreto como base. Sem fontes externas (a CSP só permite arquivos do próprio site):
+ * Bahnschrift é a DIN que vem no Windows, a mesma família de desenho das placas.
+ */
+@theme {
+  --color-asfalto: #23282d;
+  --color-asfalto-suave: #4c545c;
+  --color-concreto: #e9ecee;
+  --color-linha: #c9ced3;
+  --color-placa: #0a6b45;
+  --color-placa-escura: #08573a;
+  --color-faixa: #f2b705;
+  --color-faixa-clara: #fdf3cf;
+  --color-sinal: #b3261e;
+  --color-sinal-claro: #fbe9e7;
+
+  --font-sans: "Bahnschrift", "DIN Alternate", "DIN Next", "Roboto Condensed", "Arial Narrow", system-ui, sans-serif;
 }
 
-body { margin: 0; }
-
-.esqueleto { padding: 1.5rem; max-width: 40rem; margin: 0 auto; }
-.status { font-weight: 600; }
-.status-online { color: #1d7a3a; }
-.status-offline { color: #b42318; }
-.status-verificando { color: #5b6573; }
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    background: var(--color-concreto);
+    color: var(--color-asfalto);
+  }
+  body {
+    font-family: var(--font-sans);
+    line-height: 1.45;
+    min-height: 100dvh;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-faixa);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; }
+  }
+}

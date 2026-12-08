@@ -27,16 +27,15 @@
 | Renovar | `POST /api/auth/renovar` | Exige o cookie e passa pela proteção do §2. **Rotaciona**: emite um par novo e invalida o anterior |
 | Sair | `POST /api/auth/sair` | Revoga a sessão e apaga o cookie |
 | Redefinir senha | `POST /api/auth/redefinir` | E-mail, código e nova senha. O código vale uma vez; todas as sessões do usuário são revogadas |
-| Sessões e aparelhos | `GET /api/sessoes`, `DELETE /api/sessoes/{id}` | O usuário vê e encerra as próprias sessões; o gestor vê as de todos e pode revogar aparelhos (§11, "controle de sessões e de dispositivos") |
+| Sessões e aparelhos | `GET /api/eu/sessoes`, `DELETE /api/eu/sessoes/{id}` | O usuário vê e encerra as próprias sessões; o gestor vê as de todos e pode revogar aparelhos (§11, "controle de sessões e de dispositivos") |
 
 ### 1.3 Validação a cada requisição
 Um filtro do Spring Security calcula o hash do token e faz **uma** consulta que junta a sessão, o usuário e o aparelho. A requisição é recusada (**401**) se acontecer qualquer uma destas:
 - a sessão está expirada ou revogada;
 - o usuário está **inativo** (U4);
 - o aparelho foi revogado;
-- a sessão foi criada antes de `senha_alterada_em`.
 
-É por isso que desativar um usuário corta o acesso **na hora**. Com um JWT puro, o acesso continuaria até o token expirar.
+Trocar ou redefinir a senha, desativar o usuário e revogar o aparelho **revogam as sessões explicitamente** na mesma transação (implementado na Fase 3; substitui a comparação com `senha_alterada_em` prevista antes, que exigiria mais uma coluna na consulta de cada requisição). É por isso que desativar um usuário corta o acesso **na hora**. Com um JWT puro, o acesso continuaria até o token expirar.
 
 ### 1.4 Detecção de reuso do token de renovação
 - O servidor guarda o hash do token **atual** e do **anterior**.
@@ -45,14 +44,15 @@ Um filtro do Spring Security calcula o hash do token e faz **uma** consulta que 
 - No aparelho, a renovação roda sob `navigator.locks`, para que duas abas não renovem ao mesmo tempo.
 
 ### 1.5 Senhas (D-019, U7)
-- BCrypt com custo ≥ 10. O valor final será escolhido pela **medição** no Render na Fase 3: com 0,1 CPU, cada hash pode levar centenas de milissegundos.
+- BCrypt com **custo 10** (variável `BCRYPT_CUSTO`). Medido na Fase 3 com 0,1 CPU: custo 10 ≈ 0,8 s, 11 ≈ 1,5 s, 12 ≈ 2,8 s por verificação. O hash é calculado **fora** da transação, para não prender uma das 3 conexões do banco.
 - Login com e-mail inexistente também calcula um BCrypt contra um hash fictício, para que o tempo de resposta não revele quais e-mails estão cadastrados. A técnica vem do `AutenticacaoService` do projeto anterior.
 - A mensagem de erro do login é sempre "e-mail ou senha inválidos". O aviso "aguardando aprovação" só aparece **depois** de a senha conferir.
 
 ### 1.6 Recuperação de senha sem e-mail (D-007)
-- **Motorista:** o gestor gera, online, um código de 8 caracteres válido por 24 h e de uso único (`codigos_redefinicao`, guardado só o hash), e repassa por um canal de confiança.
-- **Gestor:** se houver mais de um gestor, um gera o código para o outro. Se for o único, usa um dos 10 **códigos de emergência** recebidos no cadastro. Cada código vale uma vez, e o gestor pode gerar uma lista nova, o que invalida a anterior.
+- **Motorista:** o gestor gera, online, um código de **12 caracteres** (`XXXX-XXXX-XXXX`, alfabeto Base32 de Crockford, 60 bits) válido por 24 h e de uso único (`codigos_redefinicao`, guardado só o hash), e repassa por um canal de confiança.
+- **Gestor:** se houver mais de um gestor, um gera o código para o outro. Se for o único, usa um dos 10 **códigos de emergência** (16 caracteres, 80 bits, sem prazo) recebidos no cadastro. Cada código vale uma vez, e o gestor pode gerar uma lista nova, o que invalida a anterior.
 - A tela "Recuperação de senha" (§10.1) explica os dois caminhos.
+- Na digitação, maiúsculas/minúsculas, espaços e hífens não importam, e `O`, `I` e `L` são lidos como `0`, `1` e `1`. A tentativa passa pelo limite de tentativas (5 falhas por e-mail e IP em 15 min), então adivinhar 60 bits é inviável.
 
 ---
 

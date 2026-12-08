@@ -65,10 +65,10 @@
 **Por que guardar o hash, e não o token:** se o banco vazar (por exemplo, num backup), o atacante não consegue se passar pelos usuários. É o mesmo princípio da senha, mas com SHA-256: o token já é aleatório e longo, então dispensa o BCrypt.
 
 ### 2.4 `tentativas_login` (D-020)
-`id`, `email` (normalizado), `ip_prefixo` (IPv4 completo ou IPv6 /64), `sucesso`, `ocorrido_em`. Índices em `(email, ocorrido_em)` e `(ip_prefixo, ocorrido_em)`. Registros com mais de 24 h são apagados (não é dado de negócio).
+`id`, `tipo` (`LOGIN`, `REDEFINICAO`, `CADASTRO`), `email` (normalizado; nulo no cadastro), `ip_prefixo` (IPv4 completo ou IPv6 /64), `sucesso`, `ocorrido_em`. Índices em `(email, ocorrido_em)` e `(ip_prefixo, ocorrido_em)`. Registros com mais de 24 h são apagados (não é dado de negócio).
 
 ### 2.5 `codigos_redefinicao` (D-007)
-`id`, `usuario_id`, `codigo_hash`, `tipo` (`REDEFINICAO` gerado por um gestor, `EMERGENCIA` do gestor), `expira_em` (nulo nos de emergência), `usado_em`, `criado_por`, `criado_em`.
+`id`, `usuario_id`, `codigo_hash`, `tipo` (`REDEFINICAO` gerado por um gestor, `EMERGENCIA` do gestor), `expira_em` (nulo nos de emergência), `usado_em`, `invalidado_em` (quando um código novo substitui o anterior), `criado_por`, `criado_em`.
 
 ### 2.6 `dispositivos` (§7.6)
 | Coluna | Tipo | Regra |
@@ -76,7 +76,7 @@
 | id | UUID PK | |
 | usuario_id | UUID FK | |
 | identificador_dispositivo | UUID NOT NULL | **Gerado pelo aplicativo** na instalação. Não é IMEI nem número de série (§7.6: "sem identificadores sensíveis") |
-| nome | VARCHAR(60) | Ex.: "Android · Chrome", derivado do navegador e editável |
+| nome | VARCHAR(60) | Ex.: "Android (Chrome)", derivado do navegador e editável |
 | plataforma | VARCHAR(10) | `ANDROID`, `IOS`, `DESKTOP`, `OUTRA` |
 | ultima_sincronizacao | TIMESTAMPTZ NULL | |
 | ativo | BOOLEAN | `false` = revogado pelo gestor |

@@ -135,7 +135,7 @@ Critérios: peso, funcionamento offline, licença livre, manutenção ativa. **L
 
 ### D-019 — BCrypt para senhas
 **Decisão:** BCrypt, que já vem no Spring Security. O Argon2 exigiria a biblioteca BouncyCastle e usa muita memória por tentativa, o que é arriscado com 512 MB.
-**Ponto a medir na Fase 3:** com 0,1 CPU, um hash de custo 10 pode levar centenas de milissegundos. O custo final será escolhido pela medição real, sem baixar de 10.
+**Medido na Fase 3** (container com 0,1 CPU, mediana de 5): custo 10 = 795 ms, 11 = 1.496 ms, 12 = 2.805 ms. **Escolhido: 10.** O custo 11 dobraria a espera de todo login, e três logins simultâneos já fariam o último esperar ~4,5 s. Contra força bruta online, quem protege é o limite de tentativas (D-020); o BCrypt protege o caso de vazamento do banco. Ajustável por `BCRYPT_CUSTO` sem recompilar (hashes antigos continuam válidos, porque o custo fica gravado no próprio hash).
 
 ### D-020 — Limite de tentativas de login guardado no PostgreSQL
 **Decisão:** as tentativas ficam numa tabela, e não em memória como no projeto anterior.
