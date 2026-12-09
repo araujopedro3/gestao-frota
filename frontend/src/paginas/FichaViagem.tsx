@@ -4,6 +4,8 @@ import {
   FormDespesa, FormMotivo, LinhaFinanceira, ListaDespesas, SeloPendente, type Concluir,
 } from '../componentes/Lancamentos.tsx'
 import { LembreteDeFinalizacao } from '../componentes/LembreteDeFinalizacao.tsx'
+import { CamposDeDetalhes, DetalhesNaFicha } from '../componentes/DetalhesDaViagem.tsx'
+import { detalhesIniciais, detalhesParaApi, type FormDetalhes } from '../servicos/detalhesViagem.ts'
 import { Placa } from '../componentes/Placa.tsx'
 import { CampoCidade } from '../componentes/CampoCidade.tsx'
 import { Aviso, Avisos, Botao, Campo, CampoNumero, Dado, Selecao, Texto } from '../componentes/ui.tsx'
@@ -123,6 +125,7 @@ export default function FichaViagem() {
           <Dado rotulo="KM inicial">{v.kmInicial !== null ? formatarDecimal(String(v.kmInicial), 0) : '—'}</Dado>
           <Dado rotulo="KM final">{v.kmFinal !== null ? formatarDecimal(String(v.kmFinal), 0) : '—'}</Dado>
         </dl>
+        <DetalhesNaFicha d={v} valores={v} />
         {v.observacoes && <p className="mt-3 max-w-prose">{v.observacoes}</p>}
         {v.observacoesFinalizacao && (
           <p className="mt-3 max-w-prose"><span className="font-semibold">Na chegada: </span>{v.observacoesFinalizacao}</p>
@@ -317,6 +320,7 @@ function FormEditar({ viagem: v, aoConcluir, aoFechar }: { viagem: ViagemGestorL
     valorFrete: formatarDecimal(v.valorFrete, 2), motoristaId: v.motorista.id, caminhaoId: v.caminhao.id,
     justificativa: '',
   })
+  const [detalhes, setDetalhes] = useState<FormDetalhes>(() => detalhesIniciais(v))
   const frota = useFrota()
   const enviar = useEnviar()
   const motoristas = (frota?.usuarios ?? []).filter((x) => x.papel === 'MOTORISTA' && x.situacao === 'ATIVO')
@@ -337,6 +341,8 @@ function FormEditar({ viagem: v, aoConcluir, aoFechar }: { viagem: ViagemGestorL
     const valorFrete = paraDecimalDaApi(f.valorFrete)
     const pesoKg = f.pesoKg ? paraDecimalDaApi(f.pesoKg) : null
     if (!valorFrete || (f.pesoKg && !pesoKg)) { setErroLocal('Confira o frete e o peso.'); return }
+    const extras = detalhesParaApi(detalhes)
+    if ('erro' in extras) { setErroLocal(extras.erro); return }
     setErroLocal(null)
     // Só os campos mudados, cada um com o valor que estava na tela (base): se outro aparelho mudou OUTRO campo
     // enquanto este estava sem conexão, as duas mudanças ficam; no MESMO campo, vira conflito para decidir.
@@ -344,7 +350,7 @@ function FormEditar({ viagem: v, aoConcluir, aoFechar }: { viagem: ViagemGestorL
     const campos = camposAlterados(camposDaViagem(v), {
       cliente: f.cliente.trim() || null, origem: f.origem.trim(), destino: f.destino.trim(),
       carga: f.carga.trim() || null, pesoKg, observacoes: f.observacoes.trim() || null, valorFrete,
-      motoristaId: f.motoristaId, caminhaoId: f.caminhaoId,
+      motoristaId: f.motoristaId, caminhaoId: f.caminhaoId, ...extras.campos,
     })
     void executar(async () => {
       if (Object.keys(campos).length === 0) { aoConcluir(); return }
@@ -375,6 +381,7 @@ function FormEditar({ viagem: v, aoConcluir, aoFechar }: { viagem: ViagemGestorL
           </>
         )}
       </div>
+      <CamposDeDetalhes f={detalhes} mudar={(nome, valor) => setDetalhes((x) => ({ ...x, [nome]: valor }))} />
       <Texto rotulo="Observações" opcional {...campo('observacoes')} />
       {(trocaPessoaOuCaminhao || concluida) && (
         <Texto rotulo="Justificativa" {...campo('justificativa')} required={v.status === 'EM_ANDAMENTO' && trocaPessoaOuCaminhao}

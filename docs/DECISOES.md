@@ -292,3 +292,11 @@ Critérios: peso, funcionamento offline, licença livre, manutenção ativa. **L
 - **Responsável:** coluna `despesas.responsavel_id` (V7), um usuário já cadastrado, sem tabela de funcionários. Opcional (as multas antigas não têm) e só em multa (`CHECK`). Só o gestor define, online ou offline pela fila; ele escolhe entre ativos e desativados, porque um ex-motorista continua respondendo pela multa que tomou.
 - **Visibilidade (decisão do dono):** o motorista só vê o responsável quando é ele mesmo, e nesse caso a multa entra nas despesas dele, mesmo lançada pelo gestor. Quando quem lançou foi o gestor, o motorista não corrige nem cancela essa multa (DS5). Se o gestor aponta outra pessoa numa multa que o próprio motorista lançou, ele continua vendo a despesa, sem o nome. A filtragem é feita no servidor (API e pull).
 - **Volta atrás:** só é simples antes de alguém usar as categorias novas; depois, só correção para a frente.
+
+### D-050 — Coleta e entrega detalhadas e valores da carga (Fase 10, etapa 10.3)
+- **Colunas novas e opcionais (V8)**, em vez de separar cidade e UF: `origem` e `destino` continuam "Cidade/UF". Separar exigiria adivinhar cidade e UF no texto livre das viagens antigas e mudar o Painel e o Excel. Nenhuma linha foi alterada.
+- **Data prevista:** é a de **entrega** (decisão do dono).
+- **Valores da carga e outros valores:** só o gestor vê (filtrado nos DTOs e no pull do motorista, com teste de contrato). São **informativos**, decisão do dono: não entram no lucro nem no "a receber".
+- **O motorista vê** local, endereço, informações e data prevista, porque precisa chegar ao lugar certo. Só o gestor edita.
+- **Volta atrás:** segura; a versão anterior ignora as colunas novas.
+

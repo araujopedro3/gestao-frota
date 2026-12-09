@@ -13,8 +13,8 @@ O pedido original, já filtrado, está em [fase10-atualizacao.md](fase10-atualiz
 | Etapa | Conteúdo | Situação |
 |---|---|---|
 | 10.1 | Menu sanduíche; observação e lembrete na finalização | ✅ Publicada e aprovada pelo usuário em 09/12/2026, depois de testada |
-| 10.2 | Categorias novas; multa com responsável | 🟡 Publicada em 09/12/2026 (CI 48329669053 verde); aguardando o teste do usuário |
-| 10.3 | Coleta e destino detalhados; valor da carga | ⏳ |
+| 10.2 | Categorias novas; multa com responsável | ✅ Publicada e aprovada pelo usuário em 09/12/2026 |
+| 10.3 | Coleta e destino detalhados; valor da carga | 🟡 Implementada e testada localmente; falta publicar |
 | 10.4 | Despesas visíveis ao motorista; consumo médio | ⏳ |
 | 10.5 | Identidade visual e logo | ⏳ |
 | 10.6 | Comprovante PDF e Excel da viagem | ⏳ |
@@ -149,4 +149,48 @@ Ver D-049. Os códigos são curtos para a coluna não precisar crescer, o respon
 
 ### 7. Pendências
 - Publicada em 09/12/2026: CI verde e produção servindo a versão nova (a V7 foi aplicada, porque o servidor sobe validando as colunas). Falta o teste do usuário no aparelho.
+
+---
+
+## Etapa 10.3 — Coleta e entrega detalhadas; valores da carga
+
+### 1. Feito
+- **Coleta e entrega**, com empresa ou local, endereço e informações adicionais, mais a **data prevista de entrega**. O gestor preenche ao criar ou editar a viagem, online ou offline.
+- **Valor da carga e outros valores (com descrição)**, só para o gestor. São informativos: não mudam o lucro nem o "a receber".
+- **Exibição:** a ficha do gestor mostra tudo. A tela do motorista mostra coleta, entrega e data prevista, sem os valores, que nem chegam ao aparelho dele.
+- **Viagens antigas:** continuam iguais; os blocos novos só aparecem quando há algo preenchido.
+
+### 2. Arquivos
+- **Migração:** `V8__coleta_entrega_e_valores_da_carga.sql`, aprovada antes da implementação.
+- **Back-end:** `Viagem` (registros `Detalhes` e `ValoresDaCarga`), `GestaoDeViagens` (`dadosDeTexto`, campos por texto), `ConsultaDeViagens`, `ViagemDtos`, `ViagensGestorController`, `ViagensParaSincronizacao`, `EnvioDeOperacoes`.
+- **Front-end:** novos `servicos/detalhesViagem.ts` e `componentes/DetalhesDaViagem.tsx`; alterados `operacao.ts`, `operacoes.ts`, `visaoGestor.ts`, `decisoes.ts`, `Viagens.tsx`, `FichaViagem.tsx`, `ViagemDoMotorista.tsx`.
+- **Testes novos:** `ViagemDetalhadaIntegracaoTest` (6), `detalhesViagem.test.ts` (4), `DetalhesDaViagem.test.tsx` (3), um caso em `visaoGestor.test.ts`. O teste de contrato do motorista (`ViagensIntegracaoTest`) foi ampliado: as chaves novas entram na lista exata, e `valorCarga`, `outrosValores` e `outrosValoresDescricao` entram na lista de proibidas.
+- **Docs:** API, SINCRONIZACAO, MODELO-DADOS, DECISOES (D-050).
+
+### 3. Decisões
+Ver D-050.
+
+### 4. Testes, com evidência
+- Back-end: `./mvnw verify` com **173 testes, 0 falhas, 0 pulados** (eram 167). Os testes rodam em PostgreSQL real e cobrem:
+  - o gestor vendo tudo e o motorista vendo os detalhes sem os valores, na API e no pull;
+  - a viagem sem detalhes;
+  - a recusa de valor negativo e de texto longo;
+  - a edição online, com auditoria;
+  - a criação e a alteração campo a campo pela fila;
+  - a recusa da edição pelo motorista.
+- Front-end: **120 testes** (eram 112); o build e o oxlint passaram sem erros.
+- **Navegador (Chromium, pilha local completa):**
+  - a ficha do gestor em 1280 px mostra coleta, entrega, data prevista e valores;
+  - a tela do motorista em 390 px mostra os detalhes, sem "350.000" e sem "Seguro";
+  - a resposta da API ao motorista não tem `valorCarga`;
+  - o formulário "Nova viagem" no celular foi conferido.
+
+### 5. Não testado
+- Aparelho real (iPhone e Android).
+
+### 6. Problemas e limitações
+- Nenhum encontrado.
+
+### 7. Pendências
+- Publicar e conferir em produção.
 

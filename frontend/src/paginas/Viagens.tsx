@@ -1,3 +1,5 @@
+import { CamposDeDetalhes } from '../componentes/DetalhesDaViagem.tsx'
+import { detalhesIniciais, detalhesParaApi, type FormDetalhes } from '../servicos/detalhesViagem.ts'
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { SeloPendente } from '../componentes/Lancamentos.tsx'
@@ -78,6 +80,7 @@ function FormNovaViagem({ aoCancelar, cidadesDaFrota }: { aoCancelar: () => void
   const caminhoes = caminhoesComFila(frota?.caminhoes ?? [], frota?.fila ?? []).filter((x) => x.ativo)
   const [f, setF] = useState({ motoristaId: '', caminhaoId: '', cliente: '', origem: '', destino: '', carga: '',
     pesoKg: '', valorFrete: '', observacoes: '' })
+  const [detalhes, setDetalhes] = useState<FormDetalhes>(detalhesIniciais())
   const [erro, setErro] = useState<string | null>(null)
   const [ocupado, setOcupado] = useState(false)
 
@@ -92,6 +95,8 @@ function FormNovaViagem({ aoCancelar, cidadesDaFrota }: { aoCancelar: () => void
     if (!valorFrete) { setErro('Frete: informe o valor em reais, por exemplo 10.000,00.'); return }
     const pesoKg = f.pesoKg ? paraDecimalDaApi(f.pesoKg) : null
     if (f.pesoKg && !pesoKg) { setErro('Peso: informe os quilos, por exemplo 24.000.'); return }
+    const extras = detalhesParaApi(detalhes)
+    if ('erro' in extras) { setErro(extras.erro); return }
     setErro(null)
     setOcupado(true)
     try {
@@ -100,7 +105,7 @@ function FormNovaViagem({ aoCancelar, cidadesDaFrota }: { aoCancelar: () => void
       const avisos = await enviar({ tipo: 'CRIAR_VIAGEM', viagemId: id, dados: {
         motoristaId: f.motoristaId, caminhaoId: f.caminhaoId, cliente: f.cliente.trim(), origem: f.origem.trim(),
         destino: f.destino.trim(), carga: f.carga.trim() || null, pesoKg, observacoes: f.observacoes.trim() || null,
-        valorFrete } })
+        valorFrete, ...extras.campos } })
       navegar(`/viagens/${id}`, { state: { avisos } })
     } catch (e) {
       setErro(e instanceof Error ? e.message : 'Não foi possível criar a viagem.')
@@ -130,6 +135,7 @@ function FormNovaViagem({ aoCancelar, cidadesDaFrota }: { aoCancelar: () => void
         <CampoNumero rotulo="Peso (kg)" casas={2} opcional {...campo('pesoKg')} />
         <CampoNumero rotulo="Frete (R$)" casas={2} required {...campo('valorFrete')} />
       </div>
+      <CamposDeDetalhes f={detalhes} mudar={(nome, valor) => setDetalhes((x) => ({ ...x, [nome]: valor }))} />
       <Texto rotulo="Observações" opcional {...campo('observacoes')} />
       {erro && <Aviso tipo="erro">{erro}</Aviso>}
       <div className="flex flex-wrap gap-2">

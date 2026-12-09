@@ -29,14 +29,19 @@ public class ViagensParaSincronizacao {
     public record ViagemDoMotorista(UUID id, long versao, String status, CaminhaoDoMotorista caminhao, String cliente,
                                     String origem, String destino, String carga, String pesoKg, Integer kmInicial,
                                     Integer kmFinal, java.time.LocalDate dataSaida, java.time.LocalDate dataChegada,
-                                    String observacoes, String observacoesFinalizacao) {
+                                    String observacoes, String observacoesFinalizacao, String coletaLocal,
+                                    String coletaEndereco, String coletaInfo, String entregaLocal,
+                                    String entregaEndereco, String entregaInfo,
+                                    java.time.LocalDate dataPrevistaEntrega) {
 
         static ViagemDoMotorista de(ConsultaDeViagens.ViagemParaMotorista v) {
+            var d = v.detalhes();
             return new ViagemDoMotorista(v.id(), v.versao(), v.status().name(),
                 new CaminhaoDoMotorista(v.caminhao().placa(), v.caminhao().modelo(), v.caminhao().ultimaKm()), v.cliente(), v.origem(),
                 v.destino(), v.carga(), br.com.gestaofrota.compartilhado.dominio.Dinheiro.texto(v.pesoKg()),
                 v.kmInicial(), v.kmFinal(), v.dataSaida(), v.dataChegada(), v.observacoes(),
-                v.observacoesFinalizacao());
+                v.observacoesFinalizacao(), d.coletaLocal(), d.coletaEndereco(), d.coletaInfo(), d.entregaLocal(), d.entregaEndereco(), d.entregaInfo(),
+                d.dataPrevistaEntrega());
         }
     }
 

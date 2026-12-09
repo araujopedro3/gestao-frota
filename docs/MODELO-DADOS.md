@@ -105,6 +105,12 @@
 | status | VARCHAR(12) | `PLANEJADA`, `EM_ANDAMENTO`, `CONCLUIDA`, `CANCELADA` |
 | observacoes | VARCHAR(1000) NULL | Do gestor (criação e edição; campo com conflito na sincronização) |
 | observacoes_finalizacao | VARCHAR(1000) NULL | **V6, Fase 10 (D-048).** Escrita por quem finaliza; não é editada depois |
+| coleta_local, entrega_local | VARCHAR(120) NULL | **V8, Fase 10 (D-050).** Empresa ou local. Origem e destino continuam "Cidade/UF" |
+| coleta_endereco, entrega_endereco | VARCHAR(200) NULL | V8 |
+| coleta_info, entrega_info | VARCHAR(500) NULL | V8. Informações adicionais |
+| data_prevista_entrega | DATE NULL | V8 |
+| valor_carga, outros_valores | NUMERIC(15,2) NULL, `CHECK (>= 0)` | V8. **Só o gestor**; informativos (fora do lucro e do "a receber") |
+| outros_valores_descricao | VARCHAR(500) NULL | V8. Só o gestor |
 | motivo_cancelamento, cancelado_por, cancelado_em | NULL | |
 | versao, criado_em, atualizado_em, criado_por, atualizado_por | | |
 

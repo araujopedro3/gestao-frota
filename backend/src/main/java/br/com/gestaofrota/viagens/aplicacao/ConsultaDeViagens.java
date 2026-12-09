@@ -42,7 +42,8 @@ public class ConsultaDeViagens {
                                    LocalDate dataSaida, LocalDate dataChegada, BigDecimal valorFrete,
                                    BigDecimal totalDespesas, BigDecimal totalRecebido, String observacoes,
                                    String motivoCancelamento, UUID iniciadoPor, UUID finalizadoPor,
-                                   List<AlertaKm> alertas, String observacoesFinalizacao) {
+                                   List<AlertaKm> alertas, String observacoesFinalizacao, Viagem.Detalhes detalhes,
+                                   Viagem.ValoresDaCarga valores) {
     }
 
     /** {@code ultimaKm}: último KM conhecido do painel, só como referência ao digitar o KM de saída. */
@@ -53,7 +54,7 @@ public class ConsultaDeViagens {
     public record ViagemParaMotorista(UUID id, long versao, Viagem.Status status, CaminhaoDoMotorista caminhao,
                                       String cliente, String origem, String destino, String carga, BigDecimal pesoKg,
                                       Integer kmInicial, Integer kmFinal, LocalDate dataSaida, LocalDate dataChegada,
-                                      String observacoes, String observacoesFinalizacao) {
+                                      String observacoes, String observacoesFinalizacao, Viagem.Detalhes detalhes) {
     }
 
     public enum SituacaoMotorista { ATUAIS, HISTORICO }
@@ -158,7 +159,8 @@ public class ConsultaDeViagens {
                 new CaminhaoResumido(c.id(), c.placa(), c.modelo(), c.ultimaKmConhecida()), v.getCliente(), v.getOrigem(), v.getDestino(),
                 v.getCarga(), v.getPesoKg(), v.getKmInicial(), v.getKmFinal(), v.getDataSaida(), v.getDataChegada(),
                 v.getValorFrete(), t.despesas(), t.recebido(), v.getObservacoes(), v.getMotivoCancelamento(),
-                v.getIniciadoPor(), v.getFinalizadoPor(), alertas, v.getObservacoesFinalizacao());
+                v.getIniciadoPor(), v.getFinalizadoPor(), alertas, v.getObservacoesFinalizacao(), v.getDetalhes(),
+                v.getValores());
         }).toList();
     }
 
@@ -166,7 +168,7 @@ public class ConsultaDeViagens {
         return new ViagemParaMotorista(v.getId(), v.getVersao(), v.getStatus(),
             new CaminhaoDoMotorista(c.placa(), c.modelo(), c.ultimaKmConhecida()), v.getCliente(), v.getOrigem(), v.getDestino(),
             v.getCarga(), v.getPesoKg(), v.getKmInicial(), v.getKmFinal(), v.getDataSaida(), v.getDataChegada(),
-            v.getObservacoes(), v.getObservacoesFinalizacao());
+            v.getObservacoes(), v.getObservacoesFinalizacao(), v.getDetalhes());
     }
 
     private Viagem encontrar(UUID id) {

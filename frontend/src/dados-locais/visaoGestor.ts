@@ -98,7 +98,7 @@ export function viagensDoGestor(f: Frota): ViagemGestorLocal[] {
   for (const op of f.fila) {
     if (op.tipo === 'CRIAR_VIAGEM' && !porId.has(op.entidadeId)) {
       const d = op.dados as unknown as DadosNovaViagem
-      porId.set(op.entidadeId, { id: op.entidadeId, versao: 0, status: 'PLANEJADA',
+      porId.set(op.entidadeId, { ...detalhesDe(d), id: op.entidadeId, versao: 0, status: 'PLANEJADA',
         motorista: { id: d.motoristaId, nome: nomes.get(d.motoristaId) ?? 'Motorista' },
         caminhao: caminhaoDaViagem(d.caminhaoId), cliente: d.cliente, origem: d.origem, destino: d.destino,
         carga: d.carga, pesoKg: d.pesoKg, kmInicial: null, kmFinal: null, dataSaida: null, dataChegada: null,
@@ -147,8 +147,22 @@ export function viagensDoGestor(f: Frota): ViagemGestorLocal[] {
 }
 
 /** Valor de cada campo da viagem como texto, no formato da API: a "base" das alterações por campo. */
+/** Campos da V8 de uma viagem nova da fila (ausente = null, como no servidor). */
+function detalhesDe(d: DadosNovaViagem) {
+  return {
+    coletaLocal: d.coletaLocal ?? null, coletaEndereco: d.coletaEndereco ?? null, coletaInfo: d.coletaInfo ?? null,
+    entregaLocal: d.entregaLocal ?? null, entregaEndereco: d.entregaEndereco ?? null, entregaInfo: d.entregaInfo ?? null,
+    dataPrevistaEntrega: d.dataPrevistaEntrega ?? null, valorCarga: d.valorCarga ?? null,
+    outrosValores: d.outrosValores ?? null, outrosValoresDescricao: d.outrosValoresDescricao ?? null,
+  }
+}
+
 export function camposDaViagem(v: ViagemGestor): Record<string, string | null> {
   return {
+    coletaLocal: v.coletaLocal ?? null, coletaEndereco: v.coletaEndereco ?? null, coletaInfo: v.coletaInfo ?? null,
+    entregaLocal: v.entregaLocal ?? null, entregaEndereco: v.entregaEndereco ?? null, entregaInfo: v.entregaInfo ?? null,
+    dataPrevistaEntrega: v.dataPrevistaEntrega ?? null, valorCarga: v.valorCarga ?? null,
+    outrosValores: v.outrosValores ?? null, outrosValoresDescricao: v.outrosValoresDescricao ?? null,
     cliente: v.cliente, origem: v.origem, destino: v.destino, carga: v.carga, pesoKg: v.pesoKg,
     observacoes: v.observacoes, valorFrete: v.valorFrete, motoristaId: v.motorista.id, caminhaoId: v.caminhao.id,
     dataSaida: v.dataSaida, dataChegada: v.dataChegada,

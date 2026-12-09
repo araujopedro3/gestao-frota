@@ -23,6 +23,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -103,8 +104,7 @@ public class GestaoDeViagens {
     @Transactional
     public Resultado<ConsultaDeViagens.ViagemParaGestor> criarDeTexto(UsuarioAutenticado ator, UUID id,
                                                                      Map<String, String> c) {
-        Viagem.DadosOperacionais dados = new Viagem.DadosOperacionais(c.get("cliente"), c.get("origem"),
-            c.get("destino"), c.get("carga"), Dinheiro.lerOpcional(c.get("pesoKg"), "peso"), c.get("observacoes"));
+        Viagem.DadosOperacionais dados = dadosDeTexto(c);
         String motorista = c.get("motoristaId");
         String caminhao = c.get("caminhaoId");
         if (motorista == null || caminhao == null) {
@@ -248,9 +248,27 @@ public class GestaoDeViagens {
     // ------------------------------------------------------------------ edição por campos (Fase 6, §6.1)
 
     /** Campos que o gestor pode mudar com valor-base (ALTERAR_VIAGEM e resolução de conflitos). */
-    public static final Set<String> CAMPOS = Set.of("cliente", "origem", "destino", "carga", "pesoKg", "observacoes",
-        "valorFrete", "motoristaId", "caminhaoId", "dataSaida", "dataChegada", "kmInicial", "kmFinal");
-    private static final Set<String> NUMERICOS = Set.of("pesoKg", "valorFrete", "kmInicial", "kmFinal");
+    /** Os campos de {@link Viagem.DadosOperacionais}, no formato de texto da API (Fase 10: detalhes e valores). */
+    private static final Set<String> CAMPOS_DOS_DADOS = Set.of("cliente", "origem", "destino", "carga", "pesoKg",
+        "observacoes", "coletaLocal", "coletaEndereco", "coletaInfo", "entregaLocal", "entregaEndereco", "entregaInfo",
+        "dataPrevistaEntrega", "valorCarga", "outrosValores", "outrosValoresDescricao");
+    public static final Set<String> CAMPOS = java.util.stream.Stream.concat(CAMPOS_DOS_DADOS.stream(),
+            Stream.of("valorFrete", "motoristaId", "caminhaoId", "dataSaida", "dataChegada", "kmInicial", "kmFinal"))
+        .collect(java.util.stream.Collectors.toUnmodifiableSet());
+    private static final Set<String> NUMERICOS = Set.of("pesoKg", "valorFrete", "kmInicial", "kmFinal", "valorCarga",
+        "outrosValores");
+
+    /** Texto (API e fila) → dados da viagem. Campo ausente = vazio. */
+    public static Viagem.DadosOperacionais dadosDeTexto(Map<String, String> c) {
+        String prevista = c.get("dataPrevistaEntrega");
+        return new Viagem.DadosOperacionais(c.get("cliente"), c.get("origem"), c.get("destino"), c.get("carga"),
+            Dinheiro.lerOpcional(c.get("pesoKg"), "peso"), c.get("observacoes"),
+            new Viagem.Detalhes(c.get("coletaLocal"), c.get("coletaEndereco"), c.get("coletaInfo"), c.get("entregaLocal"),
+                c.get("entregaEndereco"), c.get("entregaInfo"),
+                prevista == null || prevista.isBlank() ? null : dataDoCampo(prevista.strip())),
+            new Viagem.ValoresDaCarga(Dinheiro.lerOpcional(c.get("valorCarga"), "valor da carga"),
+                Dinheiro.lerOpcional(c.get("outrosValores"), "outros valores"), c.get("outrosValoresDescricao")));
+    }
 
     /**
      * "Origem → destino", ou vazio se a viagem não existe. Não lança erro de propósito: quem chama dentro de outra
@@ -293,13 +311,10 @@ public class GestaoDeViagens {
         Map<String, String> a = combinacao.aplicar();
         List<String> avisos = new ArrayList<>();
 
-        boolean mudaDados = a.keySet().stream().anyMatch(Set.of("cliente", "origem", "destino", "carga", "pesoKg",
-            "observacoes")::contains);
-        Viagem.DadosOperacionais dados = !mudaDados ? null : new Viagem.DadosOperacionais(
-            a.getOrDefault("cliente", v.getCliente()), a.getOrDefault("origem", v.getOrigem()),
-            a.getOrDefault("destino", v.getDestino()), a.getOrDefault("carga", v.getCarga()),
-            a.containsKey("pesoKg") ? Dinheiro.lerOpcional(a.get("pesoKg"), "peso") : v.getPesoKg(),
-            a.getOrDefault("observacoes", v.getObservacoes()));
+        boolean mudaDados = a.keySet().stream().anyMatch(CAMPOS_DOS_DADOS::contains);
+        Map<String, String> combinados = new LinkedHashMap<>(comoTexto(v));
+        combinados.putAll(a);
+        Viagem.DadosOperacionais dados = !mudaDados ? null : dadosDeTexto(combinados);
         BigDecimal frete = a.containsKey("valorFrete") ? Dinheiro.ler(a.get("valorFrete"), "frete") : null;
         UUID motorista = a.containsKey("motoristaId") ? uuidDoCampo(a.get("motoristaId"), "motoristaId") : null;
         UUID caminhao = a.containsKey("caminhaoId") ? uuidDoCampo(a.get("caminhaoId"), "caminhaoId") : null;
@@ -331,6 +346,7 @@ public class GestaoDeViagens {
         m.put("carga", v.getCarga());
         m.put("pesoKg", Dinheiro.texto(v.getPesoKg()));
         m.put("observacoes", v.getObservacoes());
+        detalhesComoTexto(v, m);
         m.put("valorFrete", Dinheiro.texto(v.getValorFrete()));
         m.put("motoristaId", v.getMotoristaId().toString());
         m.put("caminhaoId", v.getCaminhaoId().toString());
@@ -410,6 +426,22 @@ public class GestaoDeViagens {
         m.put("dataSaida", v.getDataSaida() == null ? null : v.getDataSaida().toString());
         m.put("dataChegada", v.getDataChegada() == null ? null : v.getDataChegada().toString());
         m.put("observacoes", v.getObservacoes());
+        detalhesComoTexto(v, m);
         return m;
+    }
+
+    private static void detalhesComoTexto(Viagem v, Map<String, ? super String> m) {
+        Viagem.Detalhes d = v.getDetalhes();
+        m.put("coletaLocal", d.coletaLocal());
+        m.put("coletaEndereco", d.coletaEndereco());
+        m.put("coletaInfo", d.coletaInfo());
+        m.put("entregaLocal", d.entregaLocal());
+        m.put("entregaEndereco", d.entregaEndereco());
+        m.put("entregaInfo", d.entregaInfo());
+        m.put("dataPrevistaEntrega", d.dataPrevistaEntrega() == null ? null : d.dataPrevistaEntrega().toString());
+        Viagem.ValoresDaCarga x = v.getValores();
+        m.put("valorCarga", Dinheiro.texto(x.valorCarga()));
+        m.put("outrosValores", Dinheiro.texto(x.outrosValores()));
+        m.put("outrosValoresDescricao", x.outrosValoresDescricao());
     }
 }

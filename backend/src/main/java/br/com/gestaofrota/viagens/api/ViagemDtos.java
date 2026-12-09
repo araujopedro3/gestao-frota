@@ -33,9 +33,12 @@ final class ViagemDtos {
                            Integer kmInicial, Integer kmFinal, LocalDate dataSaida, LocalDate dataChegada,
                            String valorFrete, String totalDespesas, String totalRecebido, String observacoes,
                            String motivoCancelamento, UUID iniciadoPor, UUID finalizadoPor,
-                           List<AlertaKmDto> alertas, String observacoesFinalizacao) {
+                           List<AlertaKmDto> alertas, String observacoesFinalizacao, String coletaLocal, String coletaEndereco, String coletaInfo,
+                           String entregaLocal, String entregaEndereco, String entregaInfo, LocalDate dataPrevistaEntrega,
+                           String valorCarga, String outrosValores, String outrosValoresDescricao) {
 
         static ViagemGestorDto de(ConsultaDeViagens.ViagemParaGestor v) {
+            var d = v.detalhes();
             return new ViagemGestorDto(v.id(), v.versao(), v.status(), new PessoaDto(v.motorista().id(),
                 v.motorista().nome()), new CaminhaoGestorDto(v.caminhao().id(), v.caminhao().placa(),
                 v.caminhao().modelo(), v.caminhao().ultimaKm()), v.cliente(), v.origem(), v.destino(), v.carga(), Dinheiro.texto(v.pesoKg()),
@@ -43,7 +46,9 @@ final class ViagemDtos {
                 Dinheiro.texto(v.totalDespesas()), Dinheiro.texto(v.totalRecebido()), v.observacoes(),
                 v.motivoCancelamento(), v.iniciadoPor(), v.finalizadoPor(),
                 v.alertas().stream().map(a -> new AlertaKmDto(a.id(), a.kmInformado(), a.kmEsperado(), a.diferenca()))
-                    .toList(), v.observacoesFinalizacao());
+                    .toList(), v.observacoesFinalizacao(), d.coletaLocal(), d.coletaEndereco(), d.coletaInfo(), d.entregaLocal(), d.entregaEndereco(), d.entregaInfo(),
+                d.dataPrevistaEntrega(), Dinheiro.texto(v.valores().valorCarga()),
+                Dinheiro.texto(v.valores().outrosValores()), v.valores().outrosValoresDescricao());
         }
     }
 
@@ -54,14 +59,17 @@ final class ViagemDtos {
     record ViagemMotoristaDto(UUID id, long versao, Viagem.Status status, CaminhaoMotoristaDto caminhao, String cliente,
                               String origem, String destino, String carga, String pesoKg, Integer kmInicial,
                               Integer kmFinal, LocalDate dataSaida, LocalDate dataChegada, String observacoes,
-                              String observacoesFinalizacao) {
+                              String observacoesFinalizacao, String coletaLocal, String coletaEndereco, String coletaInfo,
+                           String entregaLocal, String entregaEndereco, String entregaInfo, LocalDate dataPrevistaEntrega) {
 
         static ViagemMotoristaDto de(ConsultaDeViagens.ViagemParaMotorista v) {
+            var d = v.detalhes();
             return new ViagemMotoristaDto(v.id(), v.versao(), v.status(),
                 new CaminhaoMotoristaDto(v.caminhao().placa(), v.caminhao().modelo(),
                     v.caminhao().ultimaKm()), v.cliente(), v.origem(),
                 v.destino(), v.carga(), Dinheiro.texto(v.pesoKg()), v.kmInicial(), v.kmFinal(), v.dataSaida(),
-                v.dataChegada(), v.observacoes(), v.observacoesFinalizacao());
+                v.dataChegada(), v.observacoes(), v.observacoesFinalizacao(), d.coletaLocal(), d.coletaEndereco(), d.coletaInfo(), d.entregaLocal(), d.entregaEndereco(), d.entregaInfo(),
+                d.dataPrevistaEntrega());
         }
     }
 

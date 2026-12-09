@@ -70,6 +70,20 @@ describe('viagens do gestor no aparelho', () => {
     expect(f[1].dependeDe).toEqual([f[0].id])
   })
 
+  it('detalhes da viagem (10.3): aparecem na criação offline e mudam campo a campo', () => {
+    const f = fila(
+      { tipo: 'CRIAR_VIAGEM', viagemId: 'v8', dados: { motoristaId: 'm2', caminhaoId: 'c1', cliente: 'Usina',
+        origem: 'Jataí/GO', destino: 'Paranaguá/PR', carga: null, pesoKg: null, observacoes: null, valorFrete: '12000.00',
+        entregaLocal: 'Terminal XYZ', dataPrevistaEntrega: '2026-12-20', valorCarga: '350000.00' } },
+      { tipo: 'ALTERAR_VIAGEM', viagemId: 'v8', justificativa: null,
+        campos: { dataPrevistaEntrega: { base: '2026-12-20', novo: '2026-12-22' } } },
+    )
+    const v = viagensDoGestor(frota({ fila: f })).find((x) => x.id === 'v8')!
+    expect(v).toMatchObject({ entregaLocal: 'Terminal XYZ', coletaLocal: null, dataPrevistaEntrega: '2026-12-22',
+      valorCarga: '350000.00', outrosValores: null })
+    expect(camposDaViagem(v)).toMatchObject({ entregaLocal: 'Terminal XYZ', valorCarga: '350000.00', coletaInfo: null })
+  })
+
   it('alteração por campo: troca de motorista, frete e KM (que fecha os alertas)', () => {
     const f = fila({ tipo: 'ALTERAR_VIAGEM', viagemId: 'v1', justificativa: 'Motorista passou mal',
       campos: { motoristaId: { base: 'm1', novo: 'm2' }, valorFrete: { base: '9000.00', novo: '9500.00' },

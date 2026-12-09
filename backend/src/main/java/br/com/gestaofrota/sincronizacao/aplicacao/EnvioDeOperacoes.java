@@ -289,7 +289,9 @@ public class EnvioDeOperacoes {
                 exigirEntidade(op, "VIAGEM");
                 Map<String, String> c = new LinkedHashMap<>();
                 for (String k : List.of("motoristaId", "caminhaoId", "cliente", "origem", "destino", "carga", "pesoKg",
-                    "observacoes", "valorFrete")) {
+                    "observacoes", "valorFrete", "coletaLocal", "coletaEndereco", "coletaInfo", "entregaLocal",
+                    "entregaEndereco", "entregaInfo", "dataPrevistaEntrega", "valorCarga", "outrosValores",
+                    "outrosValoresDescricao")) {
                     c.put(k, texto(d, k));
                 }
                 yield Efeito.de(gestao.criarDeTexto(ator, op.entidadeId(), c).avisos());

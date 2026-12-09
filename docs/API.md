@@ -150,7 +150,13 @@ Todas as consultas são filtradas pelo motorista logado. Um ID de outro motorist
   "totalDespesas": "3600.00", "totalRecebido": "6000.00",
   "observacoes": null, "motivoCancelamento": null,
   "iniciadoPor": "…", "finalizadoPor": "…", "alertas": [],
-  "observacoesFinalizacao": "Descarga atrasou 2 h."
+  "observacoesFinalizacao": "Descarga atrasou 2 h.",
+  // Fase 10 (V8, D-050): coleta e entrega detalhadas (opcionais; origem e destino continuam "Cidade/UF")
+  "coletaLocal": "Armazém Comigo", "coletaEndereco": "Rod. BR-060, km 388", "coletaInfo": "Portão 3",
+  "entregaLocal": "Terminal XYZ", "entregaEndereco": "Av. Portuária, 1000", "entregaInfo": null,
+  "dataPrevistaEntrega": "2026-12-20",
+  // Só o gestor. Informativos: não entram no lucro nem no "a receber"
+  "valorCarga": "350000.00", "outrosValores": "1200.50", "outrosValoresDescricao": "Seguro da carga"
 }
 ```
 Os indicadores (lucro, margem, por KM) **não vêm** no DTO: são calculados no aparelho a partir destes campos (D-013).
@@ -165,11 +171,14 @@ Os indicadores (lucro, margem, por KM) **não vêm** no DTO: são calculados no 
   "kmInicial": 81000, "kmFinal": null,
   "dataSaida": "2026-12-10", "dataChegada": null,
   "observacoes": null,
-  "observacoesFinalizacao": null   // Fase 10 (D-048): o que quem finalizou escreveu; não é dado financeiro
+  "observacoesFinalizacao": null,  // Fase 10 (D-048): o que quem finalizou escreveu; não é dado financeiro
+  "coletaLocal": "…", "coletaEndereco": "…", "coletaInfo": "…",   // Fase 10 (D-050): ele precisa chegar ao lugar
+  "entregaLocal": "…", "entregaEndereco": "…", "entregaInfo": "…",
+  "dataPrevistaEntrega": "2026-12-20"
 }
 ```
 
-O teste de contrato (TESTES.md §3) compara as chaves **recursivamente** com esta lista. A resposta do motorista **nunca** pode conter: `valorFrete`, `totalRecebido`, `recebimentos`, `lucro`, `margem`, `aReceber`, `saldo`, `totalDespesas` (o total inclui despesas do gestor), `motivoCancelamento` e `iniciadoPor`/`finalizadoPor` (campos administrativos).
+O teste de contrato (TESTES.md §3) compara as chaves **recursivamente** com esta lista. A resposta do motorista **nunca** pode conter: `valorFrete`, `totalRecebido`, `recebimentos`, `lucro`, `margem`, `aReceber`, `saldo`, `totalDespesas` (o total inclui despesas do gestor), `motivoCancelamento`, `iniciadoPor`/`finalizadoPor` (campos administrativos) e `valorCarga`, `outrosValores`, `outrosValoresDescricao` (Fase 10). A criação (`POST`) e a edição (`PATCH`, grupo `dados`) do gestor aceitam os mesmos 10 campos novos, todos opcionais; valores negativos dão `VALOR_INVALIDO`.
 
 **Pontos de decisão nesta lista, para a sua revisão:**
 - O **cliente** e o **peso** ficam visíveis ao motorista porque são operacionais: ele precisa saber o que leva e para quem. O §9.4 dá esses campos ao gestor como **dono da edição**, não como segredo.

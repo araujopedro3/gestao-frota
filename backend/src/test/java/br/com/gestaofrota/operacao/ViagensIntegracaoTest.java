@@ -43,11 +43,13 @@ class ViagensIntegracaoTest {
     /** API.md §5.2: as ÚNICAS chaves que o motorista pode receber numa viagem. */
     static final Set<String> CHAVES_MOTORISTA = Set.of("id", "versao", "status", "caminhao", "cliente", "origem",
         "destino", "carga", "pesoKg", "kmInicial", "kmFinal", "dataSaida", "dataChegada", "observacoes",
-        "observacoesFinalizacao");
+        "observacoesFinalizacao", "coletaLocal", "coletaEndereco", "coletaInfo", "entregaLocal", "entregaEndereco",
+        "entregaInfo", "dataPrevistaEntrega");
 
     /** Nomes que não podem aparecer em NENHUM nível de NENHUMA resposta ao motorista. */
     static final Set<String> PROIBIDAS_MOTORISTA = Set.of("valorFrete", "frete", "totalDespesas", "totalRecebido",
-        "recebido", "recebimentos", "lucro", "margem", "detalhes", "motivoCancelamento", "motorista");
+        "recebido", "recebimentos", "lucro", "margem", "detalhes", "motivoCancelamento", "motorista",
+        "valorCarga", "outrosValores", "outrosValoresDescricao");
 
     @Autowired MockMvc mvc;
     @Autowired JdbcClient jdbc;

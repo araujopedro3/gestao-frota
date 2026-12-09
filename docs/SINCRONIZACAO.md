@@ -79,7 +79,7 @@ Cada versão do esquema local tem uma função de migração numerada (Dexie, D-
 | `REGISTRAR_DESPESA` | Motorista (viagem própria em andamento); gestor (qualquer viagem) | |
 | `CORRIGIR_DESPESA` | Motorista (própria, viagem em andamento); gestor | Campos com valor-base (§6) |
 | `CANCELAR_DESPESA` | Idem | `motivo` |
-| `CRIAR_VIAGEM`, `ALTERAR_VIAGEM`, `CANCELAR_VIAGEM` | Gestor | `ALTERAR_VIAGEM` leva os campos com valor-base |
+| `CRIAR_VIAGEM`, `ALTERAR_VIAGEM`, `CANCELAR_VIAGEM` | Gestor | `ALTERAR_VIAGEM` leva os campos com valor-base. Desde a V8 (Fase 10), também os campos de coleta, entrega, `dataPrevistaEntrega` e os valores da carga, com conflito campo a campo; o pull do motorista leva os detalhes, nunca os valores |
 | `CORRIGIR_KM`, `ACEITAR_DIVERGENCIA_KM` | Gestor | `justificativa` |
 | `REGISTRAR_RECEBIMENTO`, `ESTORNAR_RECEBIMENTO` | Gestor | |
 | `CRIAR_CAMINHAO`, `ALTERAR_CAMINHAO`, `DESATIVAR_CAMINHAO`, `REATIVAR_CAMINHAO` | Gestor | |

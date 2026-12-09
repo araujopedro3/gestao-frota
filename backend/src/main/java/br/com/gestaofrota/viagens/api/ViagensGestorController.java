@@ -36,18 +36,26 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/gestor")
 class ViagensGestorController {
 
+    /** Fase 10 (V8): coleta, entrega, data prevista de entrega e os valores da carga (só gestor), opcionais. */
     record DadosRequisicao(String cliente, String origem, String destino, String carga, String pesoKg,
-                           String observacoes) {
+                           String observacoes, String coletaLocal, String coletaEndereco, String coletaInfo, String entregaLocal,
+                           String entregaEndereco, String entregaInfo, LocalDate dataPrevistaEntrega, String valorCarga,
+                           String outrosValores, String outrosValoresDescricao) {
 
         Viagem.DadosOperacionais dados() {
             return new Viagem.DadosOperacionais(cliente, origem, destino, carga, Dinheiro.lerOpcional(pesoKg, "pesoKg"),
-                observacoes);
+                observacoes, new Viagem.Detalhes(coletaLocal, coletaEndereco, coletaInfo, entregaLocal, entregaEndereco,
+                    entregaInfo, dataPrevistaEntrega),
+                new Viagem.ValoresDaCarga(Dinheiro.lerOpcional(valorCarga, "valorCarga"),
+                    Dinheiro.lerOpcional(outrosValores, "outrosValores"), outrosValoresDescricao));
         }
     }
 
     record NovaViagemRequisicao(UUID id, @NotNull UUID motoristaId, @NotNull UUID caminhaoId, String cliente,
                                 String origem, String destino, String carga, String pesoKg, String observacoes,
-                                @NotNull String valorFrete) {
+                                @NotNull String valorFrete, String coletaLocal, String coletaEndereco, String coletaInfo, String entregaLocal,
+                           String entregaEndereco, String entregaInfo, LocalDate dataPrevistaEntrega, String valorCarga,
+                           String outrosValores, String outrosValoresDescricao) {
     }
 
     /** PATCH: só os grupos enviados mudam. Os dados operacionais vão juntos (a tela manda o formulário inteiro). */
@@ -100,7 +108,9 @@ class ViagensGestorController {
     @ResponseStatus(HttpStatus.CREATED)
     AcaoDto<ViagemGestorDto> criar(@AuthenticationPrincipal UsuarioAutenticado ator,
                                    @Valid @RequestBody NovaViagemRequisicao r) {
-        var dados = new DadosRequisicao(r.cliente(), r.origem(), r.destino(), r.carga(), r.pesoKg(), r.observacoes());
+        var dados = new DadosRequisicao(r.cliente(), r.origem(), r.destino(), r.carga(), r.pesoKg(), r.observacoes(),
+            r.coletaLocal(), r.coletaEndereco(), r.coletaInfo(), r.entregaLocal(), r.entregaEndereco(), r.entregaInfo(),
+            r.dataPrevistaEntrega(), r.valorCarga(), r.outrosValores(), r.outrosValoresDescricao());
         return AcaoDto.gestor(gestao.criar(ator, new GestaoDeViagens.NovaViagem(r.id(), r.motoristaId(), r.caminhaoId(),
             dados.dados(), Dinheiro.ler(r.valorFrete(), "valorFrete"))));
     }

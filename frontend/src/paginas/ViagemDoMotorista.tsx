@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { FormDespesa, ListaDespesas, SeloPendente } from '../componentes/Lancamentos.tsx'
+import { DetalhesNaFicha } from '../componentes/DetalhesDaViagem.tsx'
 import { LembreteDeFinalizacao } from '../componentes/LembreteDeFinalizacao.tsx'
 import { Placa } from '../componentes/Placa.tsx'
 import { Aviso, Avisos, Botao, Campo, CampoNumero, Dado, Texto } from '../componentes/ui.tsx'
@@ -105,6 +106,7 @@ export default function ViagemDoMotorista() {
           <Dado rotulo="KM na saída">{v.kmInicial !== null ? formatarDecimal(String(v.kmInicial), 0) : '—'}</Dado>
           <Dado rotulo="KM na chegada">{v.kmFinal !== null ? formatarDecimal(String(v.kmFinal), 0) : '—'}</Dado>
         </dl>
+        <DetalhesNaFicha d={v} />
         {v.observacoes && <p className="mt-3 max-w-prose">{v.observacoes}</p>}
         {v.observacoesFinalizacao && (
           <p className="mt-3 max-w-prose"><span className="font-semibold">Na chegada: </span>{v.observacoesFinalizacao}</p>

@@ -54,6 +54,17 @@ export interface DadosNovaViagem {
   pesoKg: string | null
   observacoes: string | null
   valorFrete: string
+  /** Fase 10 (V8): coleta, entrega, data prevista e valores da carga, todos opcionais. */
+  coletaLocal?: string | null
+  coletaEndereco?: string | null
+  coletaInfo?: string | null
+  entregaLocal?: string | null
+  entregaEndereco?: string | null
+  entregaInfo?: string | null
+  dataPrevistaEntrega?: string | null
+  valorCarga?: string | null
+  outrosValores?: string | null
+  outrosValoresDescricao?: string | null
 }
 
 /** O que a tela pede; o resto (IDs, autor, dependências) é preenchido aqui. justificativa: só o gestor manda. */

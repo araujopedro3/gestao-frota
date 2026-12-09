@@ -31,9 +31,28 @@ public class Viagem extends EntidadeComIdAtribuido {
         PLANEJADA, EM_ANDAMENTO, CONCLUIDA, CANCELADA
     }
 
-    /** Campos operacionais que o gestor edita (§4.3) e que o motorista também enxerga. */
+    /**
+     * Campos que o gestor edita (§4.3). O motorista enxerga todos, MENOS {@code valores} (filtrado nos DTOs dele).
+     * {@code detalhes} e {@code valores} nulos valem como vazios.
+     */
     public record DadosOperacionais(String cliente, String origem, String destino, String carga, BigDecimal pesoKg,
-                                    String observacoes) {
+                                    String observacoes, Detalhes detalhes, ValoresDaCarga valores) {
+
+        public DadosOperacionais {
+            detalhes = detalhes == null ? Detalhes.VAZIO : detalhes;
+            valores = valores == null ? ValoresDaCarga.VAZIO : valores;
+        }
+    }
+
+    /** Fase 10 (V8): coleta e entrega detalhadas e a data prevista de entrega. Todos opcionais. */
+    public record Detalhes(String coletaLocal, String coletaEndereco, String coletaInfo, String entregaLocal,
+                           String entregaEndereco, String entregaInfo, LocalDate dataPrevistaEntrega) {
+        public static final Detalhes VAZIO = new Detalhes(null, null, null, null, null, null, null);
+    }
+
+    /** Fase 10 (V8): só o gestor vê. Informativos: não entram no lucro nem no "a receber". */
+    public record ValoresDaCarga(BigDecimal valorCarga, BigDecimal outrosValores, String outrosValoresDescricao) {
+        public static final ValoresDaCarga VAZIO = new ValoresDaCarga(null, null, null);
     }
 
     private static final int MINIMO_JUSTIFICATIVA = 5;
@@ -61,6 +80,36 @@ public class Viagem extends EntidadeComIdAtribuido {
 
     @Column(name = "valor_frete", nullable = false, precision = 15, scale = 2)
     private BigDecimal valorFrete;
+
+    @Column(name = "coleta_local", length = 120)
+    private String coletaLocal;
+
+    @Column(name = "coleta_endereco", length = 200)
+    private String coletaEndereco;
+
+    @Column(name = "coleta_info", length = 500)
+    private String coletaInfo;
+
+    @Column(name = "entrega_local", length = 120)
+    private String entregaLocal;
+
+    @Column(name = "entrega_endereco", length = 200)
+    private String entregaEndereco;
+
+    @Column(name = "entrega_info", length = 500)
+    private String entregaInfo;
+
+    @Column(name = "data_prevista_entrega")
+    private LocalDate dataPrevistaEntrega;
+
+    @Column(name = "valor_carga", precision = 15, scale = 2)
+    private BigDecimal valorCarga;
+
+    @Column(name = "outros_valores", precision = 15, scale = 2)
+    private BigDecimal outrosValores;
+
+    @Column(name = "outros_valores_descricao", length = 500)
+    private String outrosValoresDescricao;
 
     @Column(name = "km_inicial")
     private Integer kmInicial;
@@ -284,6 +333,22 @@ public class Viagem extends EntidadeComIdAtribuido {
             throw ErroAplicacao.dadosInvalidos("PESO_INVALIDO", "O peso precisa ser maior que zero.");
         }
         pesoKg = d.pesoKg();
+        Detalhes x = d.detalhes();
+        coletaLocal = opcional(x.coletaLocal(), "o local da coleta", 120);
+        coletaEndereco = opcional(x.coletaEndereco(), "o endereço da coleta", 200);
+        coletaInfo = opcional(x.coletaInfo(), "as informações da coleta", 500);
+        entregaLocal = opcional(x.entregaLocal(), "o local da entrega", 120);
+        entregaEndereco = opcional(x.entregaEndereco(), "o endereço da entrega", 200);
+        entregaInfo = opcional(x.entregaInfo(), "as informações da entrega", 500);
+        dataPrevistaEntrega = x.dataPrevistaEntrega();
+        ValoresDaCarga val = d.valores();
+        if ((val.valorCarga() != null && val.valorCarga().signum() < 0)
+            || (val.outrosValores() != null && val.outrosValores().signum() < 0)) {
+            throw ErroAplicacao.dadosInvalidos("VALOR_INVALIDO", "Os valores da carga não podem ser negativos.");
+        }
+        valorCarga = val.valorCarga();
+        outrosValores = val.outrosValores();
+        outrosValoresDescricao = opcional(val.outrosValoresDescricao(), "a descrição dos outros valores", 500);
     }
 
     private void definirFrete(BigDecimal frete) {
@@ -390,6 +455,11 @@ public class Viagem extends EntidadeComIdAtribuido {
     public Status getStatus() { return status; }
     public String getObservacoes() { return observacoes; }
     public String getObservacoesFinalizacao() { return observacoesFinalizacao; }
+    public Detalhes getDetalhes() {
+        return new Detalhes(coletaLocal, coletaEndereco, coletaInfo, entregaLocal, entregaEndereco, entregaInfo,
+            dataPrevistaEntrega);
+    }
+    public ValoresDaCarga getValores() { return new ValoresDaCarga(valorCarga, outrosValores, outrosValoresDescricao); }
     public String getMotivoCancelamento() { return motivoCancelamento; }
     public Instant getCanceladoEm() { return canceladoEm; }
     public long getVersao() { return versao; }
@@ -398,6 +468,6 @@ public class Viagem extends EntidadeComIdAtribuido {
     public Instant getCriadoEm() { return criadoEm; }
 
     public DadosOperacionais dados() {
-        return new DadosOperacionais(cliente, origem, destino, carga, pesoKg, observacoes);
+        return new DadosOperacionais(cliente, origem, destino, carga, pesoKg, observacoes, getDetalhes(), getValores());
     }
 }

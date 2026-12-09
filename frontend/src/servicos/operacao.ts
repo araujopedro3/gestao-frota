@@ -27,7 +27,10 @@ export interface Caminhao {
   ultimaKmConhecida: number | null
 }
 
-export interface ViagemGestor {
+import type { DetalhesNaViagem, ValoresNaViagem } from './detalhesViagem.ts'
+
+/** Fase 10 (V8): o gestor recebe os detalhes e os valores da carga; o motorista, só os detalhes. */
+export interface ViagemGestor extends DetalhesNaViagem, ValoresNaViagem {
   id: string
   versao: number
   status: StatusViagem
@@ -52,7 +55,7 @@ export interface ViagemGestor {
   observacoesFinalizacao?: string | null
 }
 
-export interface ViagemMotorista {
+export interface ViagemMotorista extends DetalhesNaViagem {
   id: string
   versao: number
   status: StatusViagem

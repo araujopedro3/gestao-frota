@@ -43,6 +43,10 @@ export const NOME_CAMPO: Record<string, string> = {
   dataSaida: 'Data de saída', dataChegada: 'Data de chegada', kmInicial: 'KM na saída', kmFinal: 'KM na chegada',
   categoria: 'Categoria', valor: 'Valor', litros: 'Litros', data: 'Data', descricao: 'Descrição',
   responsavelId: 'Responsável pela multa',
+  coletaLocal: 'Local da coleta', coletaEndereco: 'Endereço da coleta', coletaInfo: 'Informações da coleta',
+  entregaLocal: 'Local da entrega', entregaEndereco: 'Endereço da entrega', entregaInfo: 'Informações da entrega',
+  dataPrevistaEntrega: 'Entrega prevista', valorCarga: 'Valor da carga', outrosValores: 'Outros valores',
+  outrosValoresDescricao: 'Descrição dos outros valores',
 }
 
 export const NOME_OPERACAO: Record<string, string> = {
@@ -55,11 +59,11 @@ export type TipoDeCampo = { tipo: 'numero'; casas: number; moeda: boolean } | { 
 
 export function tipoDoCampo(campo: string): TipoDeCampo {
   switch (campo) {
-    case 'valorFrete': case 'valor': return { tipo: 'numero', casas: 2, moeda: true }
+    case 'valorFrete': case 'valor': case 'valorCarga': case 'outrosValores': return { tipo: 'numero', casas: 2, moeda: true }
     case 'pesoKg': return { tipo: 'numero', casas: 2, moeda: false }
     case 'litros': return { tipo: 'numero', casas: 3, moeda: false }
     case 'kmInicial': case 'kmFinal': return { tipo: 'numero', casas: 0, moeda: false }
-    case 'dataSaida': case 'dataChegada': case 'data': return { tipo: 'data' }
+    case 'dataSaida': case 'dataChegada': case 'data': case 'dataPrevistaEntrega': return { tipo: 'data' }
     default: return { tipo: 'texto' }
   }
 }
