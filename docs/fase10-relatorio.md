@@ -15,7 +15,7 @@ O pedido original, já filtrado, está em [fase10-atualizacao.md](fase10-atualiz
 | 10.1 | Menu sanduíche; observação e lembrete na finalização | ✅ Publicada e aprovada pelo usuário em 09/12/2026, depois de testada |
 | 10.2 | Categorias novas; multa com responsável | ✅ Publicada e aprovada pelo usuário em 09/12/2026 |
 | 10.3 | Coleta e destino detalhados; valor da carga | ✅ Publicada e aprovada pelo usuário em 09/12/2026 |
-| 10.4 | Despesas visíveis ao motorista; consumo médio | 🟡 Implementada e testada localmente; falta publicar |
+| 10.4 | Despesas visíveis ao motorista; consumo médio | 🟡 Publicada em 09/12/2026 (CI 48342634424 verde); aguardando o teste do usuário |
 | 10.5 | Identidade visual e logo | ⏳ |
 | 10.6 | Comprovante PDF e Excel da viagem | ⏳ |
 | 10.7 | Notificações (Web Push) | ⏳ |
@@ -236,5 +236,5 @@ Ver D-051. Não houve migração.
 - Nenhum encontrado.
 
 ### 7. Pendências
-- Publicar e conferir em produção.
+- Publicada em 09/12/2026: CI verde e produção servindo a versão nova. Falta o teste do usuário no aparelho.
 
