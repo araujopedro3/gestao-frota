@@ -53,12 +53,14 @@ public class GestaoDeViagens {
     private final RegistroDeAlteracoes alteracoes;
     private final ConsultaDeViagens consulta;
     private final ExecucaoDeViagens execucao;
+    private final org.springframework.context.ApplicationEventPublisher eventos;
     private final Clock relogio;
 
     GestaoDeViagens(ViagemRepositorio viagens, RegistroKmRepositorio registrosKm, CaminhoesParaViagens caminhoes,
                     UsuariosParaOutrosModulos usuarios, RegrasFinanceirasDaViagem financeiro,
                     HistoricoDeViagens historico, Auditoria auditoria, RegistroDeAlteracoes alteracoes,
-                    ConsultaDeViagens consulta, ExecucaoDeViagens execucao, Clock relogio) {
+                    ConsultaDeViagens consulta, ExecucaoDeViagens execucao,
+                    org.springframework.context.ApplicationEventPublisher eventos, Clock relogio) {
         this.viagens = viagens;
         this.registrosKm = registrosKm;
         this.caminhoes = caminhoes;
@@ -69,6 +71,7 @@ public class GestaoDeViagens {
         this.alteracoes = alteracoes;
         this.consulta = consulta;
         this.execucao = execucao;
+        this.eventos = eventos;
         this.relogio = relogio;
     }
 
@@ -180,6 +183,9 @@ public class GestaoDeViagens {
             auditoria.registrar(e.justificativa() == null ? registro : registro.comJustificativa(e.justificativa()));
             alteracoes.registrar(RegistroDeAlteracoes.Entidade.VIAGEM, v.getId(), v.getMotoristaId(),
                 motoristaAnterior);
+        }
+        if (motoristaAnterior != null) {
+            eventos.publishEvent(new MotoristaDaViagemTrocado(v.getId(), v.getMotoristaId(), motoristaAnterior));
         }
         return new Resultado<>(gestor(ator, v), avisos);
     }

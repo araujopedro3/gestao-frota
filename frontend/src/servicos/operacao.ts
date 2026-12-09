@@ -106,6 +106,11 @@ export interface Despesa {
    * apaga o campo nos outros casos).
    */
   responsavelId?: string | null
+  /**
+   * Só na visão do motorista (10.4, D-051): ele vê todas as despesas da viagem, e esta marca diz quais ele mesmo
+   * lançou (as únicas que pode cancelar). Ausente = lançada neste aparelho e ainda não enviada, ou visão do gestor.
+   */
+  lancadaPorVoce?: boolean
 }
 
 export type Forma = 'PIX' | 'DINHEIRO' | 'TRANSFERENCIA' | 'BOLETO' | 'CHEQUE' | 'CARTAO' | 'OUTRO'

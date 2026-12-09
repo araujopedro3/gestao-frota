@@ -323,7 +323,7 @@ class SincronizacaoIntegracaoTest {
 
     /**
      * Cenário G (contrato no pull): a primeira carga traz só o que é do motorista, no formato do motorista; nada
-     * de frete, de despesa administrativa do gestor ou de viagem de outro motorista.
+     * de frete nem de viagem de outro motorista. As despesas do gestor na viagem dele vêm (Fase 10, D-051).
      */
     @Test
     void primeiraCargaTrazSoOQueEDoMotorista() throws Exception {
@@ -342,7 +342,10 @@ class SincronizacaoIntegracaoTest {
         Map<String, JsonNode> itens = porChave(pagina);
         assertThat(itens).containsKey("VIAGEM:" + minha).doesNotContainKey("VIAGEM:" + dele);
         assertThat(itens).containsKey("DESPESA:" + diesel.get("entidadeId"));
-        assertThat(itens).doesNotContainKey("DESPESA:" + administrativa.get("despesa").get("id").asString());
+        JsonNode doGestor = itens.get("DESPESA:" + administrativa.get("despesa").get("id").asString());
+        assertThat(doGestor).as("despesa do gestor na viagem dele").isNotNull();
+        assertThat(doGestor.get("dados").get("lancadaPorVoce").asBoolean()).isFalse();
+        assertThat(itens.get("DESPESA:" + diesel.get("entidadeId")).get("dados").get("lancadaPorVoce").asBoolean()).isTrue();
         assertThat(itens).containsKey("USUARIO:" + m.usuarioId());
         assertThat(itens.keySet()).anyMatch(k -> k.startsWith("HISTORICO_VIAGEM:"));
 
@@ -360,7 +363,8 @@ class SincronizacaoIntegracaoTest {
                 ViagensIntegracaoTest.assertSemChavesProibidas(item);
             }
         }
-        assertThat(pagina.toString()).doesNotContain("9000.00").doesNotContain("Taxa de balança");
+        // O frete nunca; a despesa do gestor ("Taxa de balança") vem desde a Fase 10 (D-051).
+        assertThat(pagina.toString()).doesNotContain("9000.00").contains("Taxa de balança");
     }
 
     /**

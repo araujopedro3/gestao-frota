@@ -10,13 +10,6 @@ public interface DespesaRepositorio extends JpaRepository<Despesa, UUID> {
 
     List<Despesa> findByViagemIdOrderByDataAscCriadoEmAsc(UUID viagemId);
 
-    List<Despesa> findByViagemIdAndCriadoPorOrderByDataAscCriadoEmAsc(UUID viagemId, UUID criadoPor);
-
-    /** Fase 10: as que o motorista lançou e as multas em que ele é o responsável. */
-    @Query("""
-        SELECT d FROM Despesa d WHERE d.viagemId = :viagem
-           AND (d.criadoPor = :motorista OR (d.categoria = br.com.gestaofrota.financeiro.dominio.Despesa.Categoria.MULTA
-                AND d.responsavelId = :motorista))
-         ORDER BY d.data, d.criadoEm""")
-    List<Despesa> visiveisParaMotorista(@Param("viagem") UUID viagemId, @Param("motorista") UUID motoristaId);
+    @Query("SELECT d.id FROM Despesa d WHERE d.viagemId = :viagem")
+    List<UUID> idsDaViagem(@Param("viagem") UUID viagemId);
 }

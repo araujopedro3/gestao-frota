@@ -117,10 +117,12 @@ export function LinhaFinanceira({ titulo, valor, descricao, anulada, motivo, pen
 }
 
 export function ListaDespesas({ despesas, urlCancelar, cancelar, podeCancelar = () => true, aoMudar, responsavel,
-  definirResponsavel }: {
+  definirResponsavel, etiqueta }: {
   despesas: (Despesa & { pendente?: boolean })[]; podeCancelar?: (d: Despesa) => boolean; aoMudar: (avisos: string[]) => void
   /** Online (gestor): URL do cancelamento. Offline (motorista): ação que grava na fila. */
   urlCancelar?: (d: Despesa) => string; cancelar?: (d: Despesa, motivo: string) => Promise<void | string[]>
+  /** Marca extra na linha (ex.: "Lançada pelo gestor" na tela do motorista), ou null. */
+  etiqueta?: (d: Despesa) => string | null
   /** Texto do responsável pela multa ("Responsável: Zé"), ou null para não mostrar. */
   responsavel?: (d: Despesa) => string | null
   /** Só o gestor: escolher quem responde pela multa. */
@@ -136,6 +138,7 @@ export function ListaDespesas({ despesas, urlCancelar, cancelar, podeCancelar = 
         <LinhaFinanceira key={d.id} anulada={d.cancelada} valor={d.valor} pendente={d.pendente}
           titulo={`${NOME_CATEGORIA[d.categoria]}, ${formatarData(d.data)}${d.litros ? `, ${formatarDecimal(d.litros, 3).replace(/,?0+$/, '')} L` : ''}`}
           descricao={d.descricao} motivo={d.motivoCancelamento ? `Cancelada: ${d.motivoCancelamento}` : null}>
+          {etiqueta?.(d) && <p className="text-sm font-semibold text-asfalto-suave">{etiqueta(d)}</p>}
           {d.categoria === 'MULTA' && responsavel?.(d) && <p className="font-semibold">{responsavel(d)}</p>}
           {!d.cancelada && d.categoria === 'MULTA' && definirResponsavel && (
             <FormResponsavel atual={d.responsavelId ?? null} pessoas={definirResponsavel.pessoas}

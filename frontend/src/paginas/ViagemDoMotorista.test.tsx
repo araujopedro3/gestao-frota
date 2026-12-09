@@ -115,7 +115,7 @@ describe('viagem do motorista', () => {
     fireEvent.change(screen.getByLabelText('Valor (R$)'), { target: { value: '87,30' } })
     fireEvent.click(screen.getAllByRole('button', { name: 'Lançar despesa' }).at(-1)!)
     await waitFor(() => expect(screen.getByRole('note', { name: 'Antes de finalizar' }).textContent)
-      .toContain('Você lançou 1 despesa'))
+      .toContain('A viagem tem 1 despesa'))
     expect((screen.getByLabelText('KM do painel na chegada') as HTMLInputElement).value).toBe('100.900')
 
     fireEvent.change(screen.getByLabelText('Observações da chegada'), { target: { value: 'Descarga atrasou 2 h.' } })
@@ -126,5 +126,27 @@ describe('viagem do motorista', () => {
     expect(fim).toMatchObject({ tipo: 'FINALIZAR_VIAGEM',
       dados: { kmFinal: 100900, observacao: 'Descarga atrasou 2 h.' } })
     expect(await screen.findByText('Descarga atrasou 2 h.')).toBeTruthy()
+  })
+
+  it('despesas da viagem (10.4): as do gestor marcadas e sem cancelar, total e consumo médio', async () => {
+    const chamar: Chamada = async () => { throw new ApiErro(0, 'SEM_CONEXAO', 'Sem conexão') }
+    const concluidaHoje: ViagemMotorista = { ...planejada, status: 'EM_ANDAMENTO', kmInicial: 100000,
+      dataSaida: '2026-12-08' }
+    const usuarioBanco = await montar(chamar, concluidaHoje)
+    const base = { viagemId: 'v1', data: '2026-12-08', descricao: null, cancelada: false, motivoCancelamento: null }
+    await usuarioBanco.despesas.bulkPut([
+      { ...base, id: 'd1', versao: 0, categoria: 'COMBUSTIVEL', valor: '1200.00', litros: '400.000', lancadaPorVoce: true },
+      { ...base, id: 'd2', versao: 0, categoria: 'MANUTENCAO', valor: '350.50', litros: null, lancadaPorVoce: false },
+      { ...base, id: 'd3', versao: 0, categoria: 'PEDAGIO', valor: '99.00', litros: null, lancadaPorVoce: false,
+        cancelada: true, motivoCancelamento: 'Lançada duas vezes' },
+    ])
+
+    expect(await screen.findByText('Despesas da viagem')).toBeTruthy()
+    expect(await screen.findByText('R$ 1.550,50', { exact: false })).toBeTruthy()
+    expect(screen.getAllByText('Lançada pelo gestor')).toHaveLength(2)
+    expect(screen.getByText('Cancelada: Lançada duas vezes')).toBeTruthy()
+    // Só a despesa dele (d1) tem o botão de cancelar.
+    expect(screen.getAllByRole('button', { name: 'Cancelar despesa' })).toHaveLength(1)
+    expect(screen.getByText('Calculado ao finalizar a viagem')).toBeTruthy()
   })
 })

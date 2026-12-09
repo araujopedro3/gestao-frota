@@ -124,11 +124,11 @@ class MultaEResponsavelIntegracaoTest {
 
         // Mesmo sendo dele, quem lançou foi o gestor: o motorista não corrige nem cancela (DS5).
         api.postCom(m.tokenAcesso(), "/api/motorista/despesas/" + multa + "/cancelar", Map.of("motivo", "Não fui eu"))
-            .andExpect(status().isNotFound());
+            .andExpect(status().isUnprocessableContent());
     }
 
     @Test
-    void multaDeOutraPessoaNaoApareceEQuandoOGestorTrocaSomeDoAparelho() throws Exception {
+    void quandoOGestorTrocaOResponsavelOMotoristaContinuaVendoAMultaSemONome() throws Exception {
         var m = c.motorista("Motorista Trocado");
         var outro = c.motorista("Motorista Responsável De Verdade");
         String v = viagemEmAndamento(m);
@@ -138,9 +138,12 @@ class MultaEResponsavelIntegracaoTest {
         corrigirGestor(multa, Map.of("responsavelId", outro.usuarioId().toString(),
             "justificativa", "Multa era do outro motorista"));
 
-        assertThat(doMotorista(m, v)).isEmpty();
+        // Fase 10 (D-051): a multa é da viagem dele, então continua visível, mas sem o nome do outro responsável.
+        JsonNode lista = doMotorista(m, v);
+        assertThat(lista).hasSize(1);
+        assertThat(lista.get(0).get("responsavelId").isNull()).isTrue();
         JsonNode inc = api.ler(api.getCom(m.tokenAcesso(), "/api/sync/pull?cursor=" + cursor));
-        assertThat(inc.get("alteracoes").toString()).contains(multa).contains("REMOVIDA");
+        assertThat(inc.get("alteracoes").toString()).contains(multa).doesNotContain(outro.usuarioId().toString());
         // O gestor continua vendo, com o responsável novo.
         JsonNode doGestor = api.ler(api.getCom(c.gestor(), "/api/gestor/viagens/" + v + "/despesas"));
         assertThat(doGestor.get(0).get("responsavelId").asString()).isEqualTo(outro.usuarioId().toString());
@@ -201,7 +204,7 @@ class MultaEResponsavelIntegracaoTest {
         String antes = jdbc.sql("SELECT valores_anteriores::text FROM auditoria WHERE entidade_id = :id AND operacao = 'CORRECAO'")
             .param("id", UUID.fromString(multa)).query(String.class).single();
         assertThat(antes).contains(m.usuarioId().toString());
-        assertThat(doMotorista(m, v)).as("deixou de ser multa dele").isEmpty();
+        assertThat(doMotorista(m, v).get(0).get("responsavelId").isNull()).as("deixou de ser multa").isTrue();
     }
 
     @Test

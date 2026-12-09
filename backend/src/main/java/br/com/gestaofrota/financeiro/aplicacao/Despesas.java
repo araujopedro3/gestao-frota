@@ -37,20 +37,29 @@ public class Despesas {
     public record NovaDespesa(UUID id, Despesa.Dados dados, Instant ocorridoEm, String justificativa) {
     }
 
+    /**
+     * {@code lancadaPorVoce}: só na visão do motorista (Fase 10, D-051), para a tela saber o que ele pode cancelar;
+     * nulo na do gestor.
+     */
     public record DespesaResumo(UUID id, long versao, UUID viagemId, Despesa.Categoria categoria, BigDecimal valor,
                                 BigDecimal litros, java.time.LocalDate data, String descricao, Instant ocorridoEm,
-                                boolean cancelada, String motivoCancelamento, UUID responsavelId) {
+                                boolean cancelada, String motivoCancelamento, UUID responsavelId, UUID criadoPor,
+                                Boolean lancadaPorVoce) {
 
         static DespesaResumo de(Despesa d) {
             return new DespesaResumo(d.getId(), d.getVersao(), d.getViagemId(), d.getCategoria(), d.getValor(),
                 d.getLitros(), d.getData(), d.getDescricao(), d.getOcorridoEm(), !d.valida(),
-                d.getMotivoCancelamento(), d.getResponsavelId());
+                d.getMotivoCancelamento(), d.getResponsavelId(), d.getCriadoPor(), null);
         }
 
-        /** Fase 10 (D-049): o motorista só vê o responsável quando é ele mesmo. */
+        /**
+         * Visão do motorista: todas as despesas da viagem dele (D-051), mas o responsável pela multa só quando é ele
+         * mesmo (D-049), e com a marca do que ele mesmo lançou.
+         */
         DespesaResumo vistaPeloMotorista(UUID motoristaId) {
-            return motoristaId.equals(responsavelId) ? this : new DespesaResumo(id, versao, viagemId, categoria, valor,
-                litros, data, descricao, ocorridoEm, cancelada, motivoCancelamento, null);
+            return new DespesaResumo(id, versao, viagemId, categoria, valor, litros, data, descricao, ocorridoEm,
+                cancelada, motivoCancelamento, motoristaId.equals(responsavelId) ? responsavelId : null, criadoPor,
+                motoristaId.equals(criadoPor));
         }
     }
 
@@ -111,12 +120,12 @@ public class Despesas {
         return ids.isEmpty() ? List.of() : despesas.findAllById(ids).stream().map(DespesaResumo::de).toList();
     }
 
-    /** O motorista vê só as despesas que ele lançou; as administrativas do gestor não aparecem para ele. */
+    /** Fase 10 (D-051): o motorista vê todas as despesas da viagem dele, inclusive as do gestor e as canceladas. */
     @Transactional(readOnly = true)
     public List<DespesaResumo> listar(UsuarioAutenticado ator, UUID viagemId) {
         if (ator.ehMotorista()) {
             viagens.buscarDoMotorista(viagemId, ator.usuarioId());
-            return despesas.visiveisParaMotorista(viagemId, ator.usuarioId()).stream()
+            return despesas.findByViagemIdOrderByDataAscCriadoEmAsc(viagemId).stream()
                 .map(d -> resumo(ator, d)).toList();
         }
         viagens.buscar(viagemId);
@@ -139,7 +148,7 @@ public class Despesas {
         var registro = Auditoria.Registro.de(ator.usuarioId(), ator.dispositivoId(), "DESPESA", d.getId(), "LANCAMENTO")
             .comAntesEDepois(null, retrato(d));
         auditoria.registrar(justificar(registro, ator, v, n.justificativa()));
-        registrarAlteracao(d, v, false);
+        registrarAlteracao(d, v);
         return new ResultadoDespesa(resumo(ator, d), avisos(v, d));
     }
 
@@ -225,13 +234,12 @@ public class Despesas {
     private ResultadoDespesa aplicarCorrecao(UsuarioAutenticado ator, Despesa d, ViagemFinanceira v,
                                              Despesa.Dados dados, String justificativa) {
         Map<String, Object> antes = retrato(d);
-        boolean eraVisivel = d.visivelPara(v.motoristaId());
         d.corrigir(conferirResponsavel(ator, dados, d.getResponsavelId()), ator.usuarioId(), relogio.instant());
         despesas.saveAndFlush(d);
         var registro = Auditoria.Registro.de(ator.usuarioId(), ator.dispositivoId(), "DESPESA", d.getId(), "CORRECAO")
             .comAntesEDepois(antes, retrato(d));
         auditoria.registrar(justificar(registro, ator, v, justificativa));
-        registrarAlteracao(d, v, eraVisivel);
+        registrarAlteracao(d, v);
         return new ResultadoDespesa(resumo(ator, d), avisos(v, d));
     }
 
@@ -297,7 +305,7 @@ public class Despesas {
         auditoria.registrar(Auditoria.Registro.de(ator.usuarioId(), ator.dispositivoId(), "DESPESA", d.getId(),
                 "CANCELAMENTO").comAntesEDepois(Map.of("cancelada", false), Map.of("cancelada", true))
             .comJustificativa(d.getMotivoCancelamento()));
-        registrarAlteracao(d, v, d.visivelPara(v.motoristaId()));
+        registrarAlteracao(d, v);
         return resumo(ator, d);
     }
 
@@ -322,13 +330,18 @@ public class Despesas {
         }
     }
 
-    /** DS5: o motorista mexe só nas despesas que ele mesmo lançou; as outras "não existem" para ele (404). */
+    /**
+     * DS5: o motorista mexe só nas despesas que ele mesmo lançou. Despesa de viagem de outro motorista "não existe"
+     * para ele (404); a do gestor na viagem dele ele vê (D-051), mas não altera (422).
+     */
     private ViagemFinanceira bloquearParaAlterar(UsuarioAutenticado ator, Despesa d) {
         if (ator.ehMotorista()) {
+            ViagemFinanceira v = viagens.bloquearDoMotorista(d.getViagemId(), ator.usuarioId());
             if (!d.getCriadoPor().equals(ator.usuarioId())) {
-                throw ErroAplicacao.naoEncontrado("Despesa não encontrada.");
+                throw ErroAplicacao.regra("DESPESA_DE_OUTRA_PESSOA",
+                    "Esta despesa foi lançada pelo gestor. Só ele pode alterá-la.");
             }
-            return viagens.bloquearDoMotorista(d.getViagemId(), ator.usuarioId());
+            return v;
         }
         return viagens.bloquear(d.getViagemId());
     }
@@ -347,14 +360,20 @@ public class Despesas {
         return ator.ehGestor() && encerrada ? r.comJustificativa(justificativa.strip()) : r;
     }
 
+    /** O motorista da viagem recebe no pull todas as despesas dela (SINCRONIZACAO.md §4.3, D-051). */
+    private void registrarAlteracao(Despesa d, ViagemFinanceira v) {
+        alteracoes.registrar(RegistroDeAlteracoes.Entidade.DESPESA, d.getId(), v.motoristaId());
+    }
+
     /**
-     * O motorista só recebe no pull as despesas da viagem dele que ele lançou ou as multas em que é o responsável
-     * (SINCRONIZACAO.md §4.3, Fase 10). Ele é avisado se a despesa ERA ou PASSOU A SER visível: quando o gestor tira
-     * a multa dele, o pull devolve REMOVIDA e ela some do aparelho.
+     * Troca de motorista (D-051): as despesas da viagem vão para o aparelho do novo motorista e saem do anterior
+     * (o pull do anterior devolve REMOVIDA, porque a viagem não é mais dele). Roda na mesma transação da troca.
      */
-    private void registrarAlteracao(Despesa d, ViagemFinanceira v, boolean eraVisivel) {
-        UUID paraMotorista = eraVisivel || d.visivelPara(v.motoristaId()) ? v.motoristaId() : null;
-        alteracoes.registrar(RegistroDeAlteracoes.Entidade.DESPESA, d.getId(), paraMotorista);
+    @org.springframework.context.event.EventListener
+    void aoTrocarMotorista(br.com.gestaofrota.viagens.aplicacao.MotoristaDaViagemTrocado e) {
+        for (UUID id : despesas.idsDaViagem(e.viagemId())) {
+            alteracoes.registrar(RegistroDeAlteracoes.Entidade.DESPESA, id, e.motoristaNovo(), e.motoristaAnterior());
+        }
     }
 
     private Despesa encontrar(UUID id) {

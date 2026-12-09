@@ -14,8 +14,8 @@ O pedido original, já filtrado, está em [fase10-atualizacao.md](fase10-atualiz
 |---|---|---|
 | 10.1 | Menu sanduíche; observação e lembrete na finalização | ✅ Publicada e aprovada pelo usuário em 09/12/2026, depois de testada |
 | 10.2 | Categorias novas; multa com responsável | ✅ Publicada e aprovada pelo usuário em 09/12/2026 |
-| 10.3 | Coleta e destino detalhados; valor da carga | 🟡 Publicada em 09/12/2026 (CI 48336725782 verde); aguardando o teste do usuário |
-| 10.4 | Despesas visíveis ao motorista; consumo médio | ⏳ |
+| 10.3 | Coleta e destino detalhados; valor da carga | ✅ Publicada e aprovada pelo usuário em 09/12/2026 |
+| 10.4 | Despesas visíveis ao motorista; consumo médio | 🟡 Implementada e testada localmente; falta publicar |
 | 10.5 | Identidade visual e logo | ⏳ |
 | 10.6 | Comprovante PDF e Excel da viagem | ⏳ |
 | 10.7 | Notificações (Web Push) | ⏳ |
@@ -193,4 +193,48 @@ Ver D-050.
 
 ### 7. Pendências
 - Publicada em 09/12/2026: CI verde e produção servindo a versão nova (a V8 foi aplicada, porque o servidor sobe validando as colunas). Falta o teste do usuário no aparelho.
+
+---
+
+## Etapa 10.4 — Despesas da viagem para o motorista; consumo médio
+
+### 1. Feito
+- **O motorista vê todas as despesas da viagem**, inclusive as lançadas pelo gestor, com a marca "Lançada pelo gestor", e as canceladas, riscadas e com o motivo. A seção agora se chama "Despesas da viagem" e mostra o total.
+- **Quem pode cancelar não mudou:** ele só cancela o que lançou, e o servidor recusa o resto.
+- **Troca de motorista:** as despesas vão para o aparelho do novo motorista e saem do anterior.
+- **Consumo médio:** aparece na tela do motorista e na ficha do gestor. Quando falta dado, diz por que não dá para calcular, em vez de mostrar "—".
+- **Lembrete da finalização:** o do motorista agora diz "A viagem tem N despesas…".
+
+### 2. Arquivos
+- **Back-end:**
+  - alterados: `Despesa`, `DespesaRepositorio`, `Despesas` (visão do motorista, `aoTrocarMotorista`), `DespesasParaSincronizacao`, `FinanceiroController`, `GestaoDeViagens`;
+  - novo: `MotoristaDaViagemTrocado`.
+- **Front-end:** `financas.ts` (`consumoDaViagem`), `finalizacao.ts`, `operacao.ts`, `Lancamentos.tsx`, `ViagemDoMotorista.tsx`, `FichaViagem.tsx`.
+- **Testes:**
+  - novo: `DespesasDaViagemParaMotoristaIntegracaoTest` (2);
+  - ajustados para a regra nova: `FinanceiroIntegracaoTest`, `SincronizacaoIntegracaoTest`, `MultaEResponsavelIntegracaoTest`;
+  - front-end: consumo (2) e tela do motorista (1).
+- **Docs:** API, SINCRONIZACAO, REGRAS-NEGOCIO (DS5), DECISOES (D-051).
+
+### 3. Decisões
+Ver D-051. Não houve migração.
+
+### 4. Testes, com evidência
+- Back-end: `./mvnw verify` com **175 testes, 0 falhas, 0 pulados** (eram 173). Os testes rodam em PostgreSQL real e cobrem:
+  - as despesas do gestor e as canceladas chegando ao motorista com a marca, na API e no pull;
+  - nada de outra viagem;
+  - nenhum frete nem total financeiro;
+  - a recusa (422) quando o motorista tenta cancelar uma despesa do gestor;
+  - a troca de motorista: o novo recebe as despesas pelo pull, e o anterior recebe `REMOVIDA` e passa a ter 404.
+- Front-end: **123 testes** (eram 120); o build e o oxlint passaram sem erros.
+
+### 5. Não testado
+- Desta vez não fiz capturas no navegador. As telas foram verificadas por testes de componente, incluindo a tela do motorista com despesas do gestor, total e consumo.
+- Aparelho real.
+
+### 6. Problemas e limitações
+- Nenhum encontrado.
+
+### 7. Pendências
+- Publicar e conferir em produção.
 

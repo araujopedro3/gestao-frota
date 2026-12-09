@@ -127,7 +127,7 @@ Todas as consultas são filtradas pelo motorista logado. Um ID de outro motorist
 | `GET /viagens/{id}` | `ViagemMotoristaDto` (§5.2) |
 | `POST /viagens/{id}/iniciar` | `{kmInicial, dataSaida, ocorridoEm?}` → 200 `{viagem, avisos}` (ex.: `KM_DIVERGENTE`) |
 | `POST /viagens/{id}/finalizar` | `{kmFinal, dataChegada, ocorridoEm?, observacao?}` → 200 `{viagem, avisos}`. `observacao` (Fase 10): até 1.000 caracteres, senão 400 `TEXTO_LONGO` |
-| `GET /viagens/{id}/despesas` | As que ele lançou e as multas em que ele é o responsável |
+| `GET /viagens/{id}/despesas` | Todas as despesas da viagem dele, inclusive as do gestor e as canceladas (D-051), com `lancadaPorVoce` |
 | `POST /viagens/{id}/despesas` | Só com a viagem `EM_ANDAMENTO` |
 | `PATCH /despesas/{id}`, `POST /despesas/{id}/cancelar` | Só as próprias, com a viagem em andamento |
 | `GET /viagens/{id}/historico` | Só eventos operacionais, no formato `{id, evento, ocorridoEm}` (sem `detalhes` nem autor) |
@@ -178,14 +178,14 @@ Os indicadores (lucro, margem, por KM) **não vêm** no DTO: são calculados no 
 }
 ```
 
-O teste de contrato (TESTES.md §3) compara as chaves **recursivamente** com esta lista. A resposta do motorista **nunca** pode conter: `valorFrete`, `totalRecebido`, `recebimentos`, `lucro`, `margem`, `aReceber`, `saldo`, `totalDespesas` (o total inclui despesas do gestor), `motivoCancelamento`, `iniciadoPor`/`finalizadoPor` (campos administrativos) e `valorCarga`, `outrosValores`, `outrosValoresDescricao` (Fase 10). A criação (`POST`) e a edição (`PATCH`, grupo `dados`) do gestor aceitam os mesmos 10 campos novos, todos opcionais; valores negativos dão `VALOR_INVALIDO`.
+O teste de contrato (TESTES.md §3) compara as chaves **recursivamente** com esta lista. A resposta do motorista **nunca** pode conter: `valorFrete`, `totalRecebido`, `recebimentos`, `lucro`, `margem`, `aReceber`, `saldo`, `totalDespesas` (desde a D-051 o aparelho do motorista soma a própria lista; o campo continua fora do DTO), `motivoCancelamento`, `iniciadoPor`/`finalizadoPor` (campos administrativos) e `valorCarga`, `outrosValores`, `outrosValoresDescricao` (Fase 10). A criação (`POST`) e a edição (`PATCH`, grupo `dados`) do gestor aceitam os mesmos 10 campos novos, todos opcionais; valores negativos dão `VALOR_INVALIDO`.
 
 **Pontos de decisão nesta lista, para a sua revisão:**
 - O **cliente** e o **peso** ficam visíveis ao motorista porque são operacionais: ele precisa saber o que leva e para quem. O §9.4 dá esses campos ao gestor como **dono da edição**, não como segredo.
 - Numa viagem cancelada, o motorista vê `status: "CANCELADA"`, mas **não** o motivo, que é administrativo.
 
 ### 5.3 `DespesaDto` (os dois papéis veem o mesmo formato)
-`{id, versao, viagemId, categoria, valor, litros, data, descricao, ocorridoEm, cancelada, motivoCancelamento, responsavelId}`. O motorista só recebe as despesas **que ele mesmo lançou** e as **multas em que ele é o responsável** (SINCRONIZACAO.md §4.3). `responsavelId` (desde a V7) só existe em multa: o gestor o envia ao lançar ou corrigir (em outra categoria, ele é descartado; usuário inexistente dá 400 `RESPONSAVEL_INVALIDO`); se o motorista o enviar, 422 `RESPONSAVEL_SO_GESTOR`. Para o motorista, o campo vem nulo, a não ser quando o responsável é ele mesmo. `litros` é texto com até 3 casas (`"480.5"`). Lançar responde `{despesa, avisos}` (ex.: `DATA_FORA_DO_PERIODO`).
+`{id, versao, viagemId, categoria, valor, litros, data, descricao, ocorridoEm, cancelada, motivoCancelamento, responsavelId}`. Desde a Fase 10 (D-051), o motorista recebe **todas as despesas das viagens dele**, inclusive as do gestor e as canceladas, com o campo extra `lancadaPorVoce` (`true` nas que ele lançou; o gestor não recebe esse campo). Ele continua alterando só as que lançou: nas outras, 422 `DESPESA_DE_OUTRA_PESSOA`; despesa de viagem de outro motorista continua 404 (SINCRONIZACAO.md §4.3). `responsavelId` (desde a V7) só existe em multa: o gestor o envia ao lançar ou corrigir (em outra categoria, ele é descartado; usuário inexistente dá 400 `RESPONSAVEL_INVALIDO`); se o motorista o enviar, 422 `RESPONSAVEL_SO_GESTOR`. Para o motorista, o campo vem nulo, a não ser quando o responsável é ele mesmo. `litros` é texto com até 3 casas (`"480.5"`). Lançar responde `{despesa, avisos}` (ex.: `DATA_FORA_DO_PERIODO`).
 
 ### 5.4 `RecebimentoDto` (só gestor)
 `{id, versao, viagemId, valor, data, forma, descricao, estornado, motivoEstorno, criadoEm}`. Recebido acima do frete → 422 `RECEBIDO_ACIMA_DO_FRETE`; viagem cancelada → 422 `VIAGEM_CANCELADA` (estorno continua permitido).

@@ -154,10 +154,6 @@ public class Despesa extends EntidadeComIdAtribuido {
         this.responsavelId = d.categoria() == Categoria.MULTA ? d.responsavelId() : null;
     }
 
-    /** Fase 10: a despesa aparece para este motorista? Lançada por ele, ou multa em que ele é o responsável. */
-    public boolean visivelPara(UUID motoristaId) {
-        return criadoPor.equals(motoristaId) || (categoria == Categoria.MULTA && motoristaId.equals(responsavelId));
-    }
 
     public boolean valida() { return canceladoEm == null; }
     public UUID getViagemId() { return viagemId; }

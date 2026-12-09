@@ -132,7 +132,7 @@ Cada leitura de hodômetro vira um registro em `registros_km` com o **KM esperad
 | DS2a | Multa pode ter um **responsável**, escolhido entre os usuários cadastrados (ativos ou não). Opcional, só em multa (`CHECK`), e **só o gestor** define ou troca. Mudar a categoria retira o responsável. O motorista vê a multa em que ele é o responsável, mesmo lançada pelo gestor, mas não a corrige nem cancela; nas outras multas, o nome do responsável não chega a ele (D-049) | Caso de uso + `CHECK` |
 | DS3 | `litros` só em COMBUSTIVEL, e > 0 quando informado | Domínio + `CHECK` |
 | DS4 | Motorista lança despesa só na sua viagem `EM_ANDAMENTO` (V4) | Caso de uso |
-| DS5 | Motorista corrige ou cancela só as **próprias** despesas e só enquanto a viagem estiver `EM_ANDAMENTO`. Depois disso, só o gestor | Caso de uso |
+| DS5 | Motorista corrige ou cancela só as **próprias** despesas e só enquanto a viagem estiver `EM_ANDAMENTO`. Depois disso, só o gestor. Desde a Fase 10 ele **vê** todas as despesas da viagem (D-051), mas as do gestor continuam só do gestor | Caso de uso |
 | DS6 | Corrigir = alterar os campos com auditoria (antes e depois). Cancelar = preencher `cancelado_em`, `cancelado_por` e `motivo_cancelamento`. **Nunca DELETE** | Domínio + gatilho do banco |
 | DS7 | Data da despesa fora do período da viagem gera **aviso**, sem bloquear | Caso de uso |
 | DS8 | O gestor pode lançar despesa em viagem `CONCLUIDA` ou `CANCELADA` com justificativa. É assim que uma despesa real, feita offline numa viagem que foi cancelada, deixa de ficar presa nas pendências (§8.6) | Caso de uso |

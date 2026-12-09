@@ -300,3 +300,10 @@ Critérios: peso, funcionamento offline, licença livre, manutenção ativa. **L
 - **O motorista vê** local, endereço, informações e data prevista, porque precisa chegar ao lugar certo. Só o gestor edita.
 - **Volta atrás:** segura; a versão anterior ignora as colunas novas.
 
+### D-051 — O motorista vê todas as despesas da viagem e o consumo médio (Fase 10, etapa 10.4)
+- **Visibilidade (decisão A do plano, aprovada pelo dono):** o motorista recebe todas as despesas das viagens dele, inclusive as do gestor e as canceladas (riscadas, com o motivo). Substitui a regra anterior ("só as que ele lançou"). Despesa não é dado financeiro restrito; frete, recebimentos e lucro continuam fora.
+- **Quem altera:** não muda. O campo `lancadaPorVoce`, só na visão do motorista, diz à tela onde mostrar "Cancelar"; o servidor recusa as outras com 422 `DESPESA_DE_OUTRA_PESSOA`.
+- **Total:** calculado no aparelho a partir da lista; o `totalDespesas` continua fora do DTO do motorista.
+- **Troca de motorista:** o módulo de viagens publica `MotoristaDaViagemTrocado` na mesma transação, e o financeiro reenvia as despesas ao novo motorista e as tira do anterior.
+- **Consumo médio:** mesmo texto para os dois papéis. Sem KM final, "Calculado ao finalizar a viagem"; sem litros, "Não é possível calcular: …". Nunca estima.
+

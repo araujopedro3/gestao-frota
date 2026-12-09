@@ -161,7 +161,7 @@ Ficam **fora do push** e exigem conexão (D-008): login, criação de conta, red
 | Entidade | Gestor | Motorista |
 |---|---|---|
 | Viagem | Todas, DTO completo | Só as suas, **DTO do motorista**, sem frete, recebimentos, lucro, a receber nem margem; com placa e modelo do caminhão |
-| Despesa | Todas | As que **ele mesmo** lançou nas suas viagens e as **multas em que ele é o responsável** (Fase 10). As outras despesas do gestor não vão para o aparelho dele; se o gestor troca o responsável de uma multa, ela chega como `REMOVIDA` e some do aparelho. `REGISTRAR_DESPESA` e `CORRIGIR_DESPESA` aceitam o campo `responsavelId` só do gestor |
+| Despesa | Todas | **Todas as despesas das viagens dele**, inclusive as do gestor e as canceladas (Fase 10, D-051), com `lancadaPorVoce`. O responsável pela multa só aparece quando é ele mesmo. Na troca de motorista, as despesas da viagem chegam ao novo e saem do anterior (`REMOVIDA`). `REGISTRAR_DESPESA` e `CORRIGIR_DESPESA` aceitam o campo `responsavelId` só do gestor |
 | Recebimento | Todos (Fase 6) | **Nunca** |
 | Caminhão | Todos | Só os dados embutidos nas viagens dele |
 | Usuário | Todos | Só o próprio perfil |

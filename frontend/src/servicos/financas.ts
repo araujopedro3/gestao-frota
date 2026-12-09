@@ -72,6 +72,24 @@ export function indicadores(frete: string, despesas: string, km: number | null, 
   }
 }
 
+/**
+ * Consumo médio da viagem em texto (Fase 10, etapa 10.4), igual para motorista e gestor. Sem litros ou sem o KM
+ * final, NÃO estima: diz por que não dá para calcular.
+ */
+export function consumoDaViagem(v: { status: string; kmInicial: number | null; kmFinal: number | null },
+  despesas: { categoria: string; litros: string | null; cancelada: boolean }[]): string {
+  if (v.kmInicial === null || v.kmFinal === null) {
+    return v.status === 'CANCELADA' ? 'Não é possível calcular: a viagem não foi concluída'
+      : 'Calculado ao finalizar a viagem'
+  }
+  const litros = despesas.filter((d) => !d.cancelada && d.categoria === 'COMBUSTIVEL' && d.litros).map((d) => d.litros!)
+  if (litros.length === 0) return 'Não é possível calcular: nenhum abastecimento com litros'
+  const km = v.kmFinal - v.kmInicial
+  if (km <= 0) return 'Não é possível calcular: nenhum KM rodado'
+  const consumo = indicadores('0', '0', km, null, somar(litros, 3)).consumoKmPorLitro
+  return consumo ? `${consumo.replace('.', ',')} km/L` : 'Não é possível calcular: litros zerados'
+}
+
 /** Soma textos decimais com até `casas` casas, sem ponto flutuante (ex.: litros das notas de combustível). */
 export function somar(textos: string[], casas: number): string {
   return texto(textos.reduce((t, x) => t + escalar(x, casas), 0n), casas)

@@ -14,7 +14,7 @@ describe('lembrete antes de finalizar (10.1)', () => {
   it('conta despesas e abastecimentos, soma os litros sem erro de arredondamento', () => {
     const l = lembreteDeFinalizacao([d('COMBUSTIVEL', '190.1'), d('COMBUSTIVEL', '189.9'), d('PEDAGIO'), d('PEDAGIO'),
       d('ALIMENTACAO')], 'motorista')
-    expect(l.resumo).toBe('Você lançou 5 despesas, 2 delas abastecimentos (380 L). Faltou alguma?')
+    expect(l.resumo).toBe('A viagem tem 5 despesas, 2 delas abastecimentos (380 L). Faltou alguma?')
     expect(l.alertas).toEqual([])
   })
 
@@ -25,7 +25,7 @@ describe('lembrete antes de finalizar (10.1)', () => {
 
   it('mostra os litros com a casa decimal, sem arredondar 310,5 para 311', () => {
     expect(lembreteDeFinalizacao([d('COMBUSTIVEL', '310.5'), d('PEDAGIO')], 'motorista').resumo)
-      .toBe('Você lançou 2 despesas, 1 delas abastecimento (310,5 L). Faltou alguma?')
+      .toBe('A viagem tem 2 despesas, 1 delas abastecimento (310,5 L). Faltou alguma?')
   })
 
   it('gestor no plural', () => {
@@ -36,7 +36,7 @@ describe('lembrete antes de finalizar (10.1)', () => {
   it('avisa quando não há abastecimento ou quando falta litro', () => {
     expect(lembreteDeFinalizacao([d('PEDAGIO')], 'motorista').alertas[0]).toContain('Nenhum abastecimento lançado')
     const l = lembreteDeFinalizacao([d('COMBUSTIVEL', '200'), d('COMBUSTIVEL', null), d('PEDAGIO')], 'motorista')
-    expect(l.resumo).toBe('Você lançou 3 despesas, 2 delas abastecimentos (200 L). Faltou alguma?')
+    expect(l.resumo).toBe('A viagem tem 3 despesas, 2 delas abastecimentos (200 L). Faltou alguma?')
     expect(l.alertas).toEqual(['1 abastecimento está sem os litros: o consumo não será calculado.'])
   })
 })

@@ -8,7 +8,8 @@ import { Aviso, Avisos, Botao, Campo, CampoNumero, Dado, Texto } from '../compon
 import { useExecucao } from '../componentes/useExecucao.ts'
 import { useLocal, useSincronizacao, type ResultadoRegistro } from '../dados-locais/contexto.ts'
 import { despesasComFila, historicoComFila, viagemComFila, type DespesaLocal, type ViagemLocal } from '../dados-locais/visao.ts'
-import { formatarData, formatarDataHora, formatarDecimal, referenciaKm } from '../servicos/formato.ts'
+import { formatarData, formatarDataHora, formatarDecimal, formatarMoeda, referenciaKm } from '../servicos/formato.ts'
+import { consumoDaViagem, somar } from '../servicos/financas.ts'
 import {
   COR_STATUS, NOME_EVENTO, NOME_STATUS, TEXTO_AVISO, hojeIso, type ViagemMotorista,
 } from '../servicos/operacao.ts'
@@ -106,6 +107,7 @@ export default function ViagemDoMotorista() {
           <Dado rotulo="KM na saída">{v.kmInicial !== null ? formatarDecimal(String(v.kmInicial), 0) : '—'}</Dado>
           <Dado rotulo="KM na chegada">{v.kmFinal !== null ? formatarDecimal(String(v.kmFinal), 0) : '—'}</Dado>
         </dl>
+        <p className="mt-3"><span className="font-semibold">Consumo médio: </span>{consumoDaViagem(v, despesas)}</p>
         <DetalhesNaFicha d={v} />
         {v.observacoes && <p className="mt-3 max-w-prose">{v.observacoes}</p>}
         {v.observacoesFinalizacao && (
@@ -115,7 +117,7 @@ export default function ViagemDoMotorista() {
 
       <section aria-labelledby="t-despesas" className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="t-despesas" className="text-2xl font-semibold">Minhas despesas</h2>
+          <h2 id="t-despesas" className="text-2xl font-semibold">Despesas da viagem</h2>
           {v.status === 'EM_ANDAMENTO' && !lancando && <Botao onClick={() => setLancando(true)}>Lançar despesa</Botao>}
         </div>
         {v.status === 'PLANEJADA' && <p className="text-asfalto-suave">Inicie a viagem para lançar despesas.</p>}
@@ -127,9 +129,14 @@ export default function ViagemDoMotorista() {
               return r.avisos
             }} />
         )}
-        {/* Multa em que ele é o responsável: lançada pelo gestor, só para conhecimento; quem cancela é o gestor. */}
+        {despesas.some((d) => !d.cancelada) && (
+          <p className="text-lg"><span className="font-semibold">Total: </span>
+            {formatarMoeda(somar(despesas.filter((d) => !d.cancelada).map((d) => d.valor), 2))}</p>
+        )}
+        {/* Todas as despesas da viagem (D-051); ele só cancela as que lançou, e só com a viagem em andamento. */}
         <ListaDespesas despesas={despesas} aoMudar={() => undefined}
-          podeCancelar={(d) => v.status === 'EM_ANDAMENTO' && !d.responsavelId}
+          podeCancelar={(d) => v.status === 'EM_ANDAMENTO' && d.lancadaPorVoce !== false}
+          etiqueta={(d) => (d.lancadaPorVoce === false ? 'Lançada pelo gestor' : null)}
           responsavel={(d) => (d.responsavelId ? 'Multa sob sua responsabilidade' : null)}
           cancelar={async (d, motivo) => {
             concluir(await registrar({ tipo: 'CANCELAR_DESPESA', viagemId: v.id, despesaId: d.id, motivo }))

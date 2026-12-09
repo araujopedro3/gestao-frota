@@ -20,13 +20,14 @@ public class DespesasParaSincronizacao {
     /** Mesmo formato do {@code DespesaDto} da API (§5.3): dinheiro e litros como texto. */
     public record DespesaDoMotorista(UUID id, long versao, UUID viagemId, String categoria, String valor, String litros,
                                      java.time.LocalDate data, String descricao, java.time.Instant ocorridoEm,
-                                     boolean cancelada, String motivoCancelamento, UUID responsavelId) {
+                                     boolean cancelada, String motivoCancelamento, UUID responsavelId,
+                                     boolean lancadaPorVoce) {
 
         static DespesaDoMotorista de(Despesas.DespesaResumo d) {
             return new DespesaDoMotorista(d.id(), d.versao(), d.viagemId(), d.categoria().name(),
                 br.com.gestaofrota.compartilhado.dominio.Dinheiro.texto(d.valor()),
                 d.litros() == null ? null : d.litros().stripTrailingZeros().toPlainString(), d.data(), d.descricao(),
-                d.ocorridoEm(), d.cancelada(), d.motivoCancelamento(), d.responsavelId());
+                d.ocorridoEm(), d.cancelada(), d.motivoCancelamento(), d.responsavelId(), d.lancadaPorVoce());
         }
     }
 
@@ -42,8 +43,7 @@ public class DespesasParaSincronizacao {
     public List<UUID> idsDoMotorista(UUID motoristaId) {
         return jdbc.sql("""
                 SELECT d.id FROM despesas d JOIN viagens v ON v.id = d.viagem_id
-                 WHERE v.motorista_id = :m
-                   AND (d.criado_por = :m OR (d.categoria = 'MULTA' AND d.responsavel_id = :m)) ORDER BY d.id
+                 WHERE v.motorista_id = :m ORDER BY d.id
                 """).param("m", motoristaId).query(UUID.class).list();
     }
 
@@ -55,7 +55,6 @@ public class DespesasParaSincronizacao {
         List<UUID> visiveis = jdbc.sql("""
                 SELECT d.id FROM despesas d JOIN viagens v ON v.id = d.viagem_id
                  WHERE d.id IN (:ids) AND v.motorista_id = :m
-                   AND (d.criado_por = :m OR (d.categoria = 'MULTA' AND d.responsavel_id = :m))
                 """).param("ids", List.copyOf(ids)).param("m", motoristaId).query(UUID.class).list();
         Map<UUID, DespesaDoMotorista> r = new LinkedHashMap<>();
         despesas.findAllById(visiveis)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { centavos, indicadores } from './financas.ts'
+import { centavos, consumoDaViagem, indicadores } from './financas.ts'
 import casos from './casos-indicadores.json'
 
 describe('fórmulas da viagem (BigInt)', () => {
@@ -45,4 +45,25 @@ describe('casos compartilhados com o servidor (D-013/D-038)', () => {
       expect(comuns).toEqual(c.esperado)
     })
   }
+})
+
+describe('consumo médio da viagem (10.4)', () => {
+  const comb = (litros: string | null, cancelada = false) => ({ categoria: 'COMBUSTIVEL', litros, cancelada })
+  const concluida = { status: 'CONCLUIDA', kmInicial: 100_000, kmFinal: 101_250 }
+
+  it('soma os litros de todos os abastecimentos válidos, inclusive os do gestor', () => {
+    // 1.250 km ÷ 500 L = 2,50 km/L (o cancelado e o pedágio não entram)
+    expect(consumoDaViagem(concluida, [comb('300.000'), comb('200'), comb('999', true),
+      { categoria: 'PEDAGIO', litros: null, cancelada: false }])).toBe('2,50 km/L')
+  })
+
+  it('não estima: diz por que não dá para calcular', () => {
+    expect(consumoDaViagem(concluida, [comb(null)])).toBe('Não é possível calcular: nenhum abastecimento com litros')
+    expect(consumoDaViagem({ status: 'EM_ANDAMENTO', kmInicial: 100_000, kmFinal: null }, [comb('100')]))
+      .toBe('Calculado ao finalizar a viagem')
+    expect(consumoDaViagem({ status: 'CANCELADA', kmInicial: 100_000, kmFinal: null }, []))
+      .toBe('Não é possível calcular: a viagem não foi concluída')
+    expect(consumoDaViagem({ status: 'CONCLUIDA', kmInicial: 5, kmFinal: 5 }, [comb('10')]))
+      .toBe('Não é possível calcular: nenhum KM rodado')
+  })
 })

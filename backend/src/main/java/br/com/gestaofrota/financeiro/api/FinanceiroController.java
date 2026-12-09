@@ -55,12 +55,14 @@ class FinanceiroController {
     /** Valores como texto decimal; o motorista recebe a MESMA forma (despesa não é dado restrito para ele). */
     record DespesaDto(UUID id, long versao, UUID viagemId, Despesa.Categoria categoria, String valor, String litros,
                       LocalDate data, String descricao, Instant ocorridoEm, boolean cancelada,
-                      String motivoCancelamento, UUID responsavelId) {
+                      String motivoCancelamento, UUID responsavelId,
+                      @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                      Boolean lancadaPorVoce) {
 
         static DespesaDto de(Despesas.DespesaResumo d) {
             return new DespesaDto(d.id(), d.versao(), d.viagemId(), d.categoria(), Dinheiro.texto(d.valor()),
                 d.litros() == null ? null : d.litros().stripTrailingZeros().toPlainString(), d.data(), d.descricao(),
-                d.ocorridoEm(), d.cancelada(), d.motivoCancelamento(), d.responsavelId());
+                d.ocorridoEm(), d.cancelada(), d.motivoCancelamento(), d.responsavelId(), d.lancadaPorVoce());
         }
     }
 

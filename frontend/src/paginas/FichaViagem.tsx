@@ -16,7 +16,7 @@ import { despesasComFila, historicoComFila } from '../dados-locais/visao.ts'
 import {
   camposAlterados, camposDaViagem, caminhoesComFila, recebimentosComFila, viagensDoGestor, type ViagemGestorLocal,
 } from '../dados-locais/visaoGestor.ts'
-import { indicadores, somar } from '../servicos/financas.ts'
+import { consumoDaViagem, indicadores, somar } from '../servicos/financas.ts'
 import {
   formatarData, formatarDataHora, formatarDecimal, formatarDigitado, formatarMoeda, referenciaKm,
 } from '../servicos/formato.ts'
@@ -109,7 +109,7 @@ export default function FichaViagem() {
           <Dado rotulo="Frete por km">{ind.fretePorKm ? formatarMoeda(ind.fretePorKm) : '—'}</Dado>
           <Dado rotulo="Custo por km">{ind.custoPorKm ? formatarMoeda(ind.custoPorKm) : '—'}</Dado>
           <Dado rotulo="Frete por tonelada">{ind.fretePorTonelada ? formatarMoeda(ind.fretePorTonelada) : '—'}</Dado>
-          <Dado rotulo="Consumo">{ind.consumoKmPorLitro ? `${formatarDecimal(ind.consumoKmPorLitro, 2)} km/L` : '—'}</Dado>
+          <Dado rotulo="Consumo">{consumoDaViagem(v, despesas)}</Dado>
         </dl>
       </section>
 

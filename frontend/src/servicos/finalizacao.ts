@@ -30,7 +30,8 @@ export function lembreteDeFinalizacao(despesas: Lancamento[], quem: 'motorista' 
       alertas: ['Sem abastecimento lançado, o consumo da viagem não pode ser calculado.'],
     }
   }
-  const sujeito = quem === 'motorista' ? 'Você lançou' : validas.length === 1 ? 'Foi lançada' : 'Foram lançadas'
+  // Desde a 10.4 (D-051) o motorista vê todas as despesas da viagem, inclusive as do gestor.
+  const sujeito = quem === 'motorista' ? 'A viagem tem' : validas.length === 1 ? 'Foi lançada' : 'Foram lançadas'
   let resumo = `${sujeito} ${plural(validas.length, 'despesa', 'despesas')}`
   if (abastecimentos.length > 0) {
     const total = comLitros.reduce((t, d) => t + milesimos(d.litros!), 0)

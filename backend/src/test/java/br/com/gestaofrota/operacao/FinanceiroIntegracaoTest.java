@@ -145,14 +145,19 @@ class FinanceiroIntegracaoTest {
         api.postCom(m.tokenAcesso(), "/api/motorista/despesas/" + fora.get("despesa").get("id").asString()
             + "/cancelar", Map.of("motivo", "Lancei na viagem errada")).andExpect(status().isOk());
 
-        // Despesa administrativa do gestor: conta no total, mas o motorista não vê nem mexe nela.
+        // Despesa do gestor: conta no total; desde a Fase 10 (D-051) o motorista a vê, marcada, mas não mexe nela.
         JsonNode adm = api.ler(api.postCom(c.gestor(), "/api/gestor/viagens/" + id + "/despesas",
             despesa("MANUTENCAO", "1.00", null)).andExpect(status().isCreated()));
         JsonNode doMotorista = api.ler(api.getCom(m.tokenAcesso(), url).andExpect(status().isOk()));
-        assertThat(doMotorista.size()).isEqualTo(3);
-        assertThat(doMotorista.toString()).doesNotContain(adm.get("despesa").get("id").asString());
-        api.postCom(m.tokenAcesso(), "/api/motorista/despesas/" + adm.get("despesa").get("id").asString()
-            + "/cancelar", Map.of("motivo", "Não é minha não")).andExpect(status().isNotFound());
+        assertThat(doMotorista.size()).isEqualTo(4);
+        String admId = adm.get("despesa").get("id").asString();
+        for (JsonNode d : doMotorista) {
+            assertThat(d.get("lancadaPorVoce").asBoolean()).as(d.toString()).isEqualTo(!d.get("id").asString().equals(admId));
+        }
+        assertThat(adm.get("despesa").has("lancadaPorVoce")).as("o gestor não recebe a marca").isFalse();
+        api.postCom(m.tokenAcesso(), "/api/motorista/despesas/" + admId + "/cancelar",
+            Map.of("motivo", "Não é minha não")).andExpect(status().isUnprocessableContent())
+            .andExpect(jsonPath("$.codigo").value("DESPESA_DE_OUTRA_PESSOA"));
 
         JsonNode ficha = api.ler(api.getCom(c.gestor(), "/api/gestor/viagens/" + id));
         assertThat(ficha.get("totalDespesas").asString()).isEqualTo("3601.00");
