@@ -68,6 +68,8 @@ export default function FichaViagem() {
   const historico = historicoComFila(v.id, eventos ?? [], frota.fila)
 
   const encerrada = v.status === 'CONCLUIDA' || v.status === 'CANCELADA'
+  const pessoas = frota.usuarios.map((u) => ({ id: u.id, nome: u.nome, ativo: u.situacao === 'ATIVO' }))
+  const nomes = new Map(pessoas.map((p) => [p.id, p.nome]))
   const km = v.kmInicial !== null && v.kmFinal !== null ? v.kmFinal - v.kmInicial : null
   const litros = despesas.filter((d) => !d.cancelada && d.litros).map((d) => d.litros as string)
   const ind = indicadores(v.valorFrete, v.totalDespesas, km, v.pesoKg, litros.length ? somar(litros, 3) : null)
@@ -166,9 +168,14 @@ export default function FichaViagem() {
         </div>
         {painel === 'despesa' && (
           <FormDespesa pedirJustificativa={encerrada} aoConcluir={concluir} aoFechar={() => setPainel(null)}
-            aoSalvar={(d) => enviar({ tipo: 'REGISTRAR_DESPESA', viagemId: v.id, ...d })} />
+            pessoas={pessoas} aoSalvar={(d) => enviar({ tipo: 'REGISTRAR_DESPESA', viagemId: v.id, ...d })} />
         )}
         <ListaDespesas despesas={despesas} aoMudar={concluir}
+          responsavel={(d) => `Responsável: ${d.responsavelId ? nomes.get(d.responsavelId) ?? 'usuário não encontrado' : 'a definir'}`}
+          definirResponsavel={{ pessoas, pedirJustificativa: encerrada,
+            aoDefinir: (d, novo, justificativa) => enviar({ tipo: 'CORRIGIR_DESPESA', viagemId: v.id, despesaId: d.id,
+              campos: { responsavelId: { base: d.responsavelId ?? null, novo } },
+              ...(justificativa ? { justificativa } : {}) }) }}
           cancelar={(d, motivo) => enviar({ tipo: 'CANCELAR_DESPESA', viagemId: v.id, despesaId: d.id, motivo })} />
       </section>
 

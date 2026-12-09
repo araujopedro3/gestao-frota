@@ -128,7 +128,8 @@ Cada leitura de hodômetro vira um registro em `registros_km` com o **KM esperad
 | # | Regra | Onde |
 |---|---|---|
 | DS1 | Valor > 0, com duas casas decimais | Domínio + `CHECK` |
-| DS2 | Categoria entre: COMBUSTIVEL, PEDAGIO, ALIMENTACAO, HOSPEDAGEM, MANUTENCAO, CHAPA, MULTA, OUTROS | Domínio + `CHECK` |
+| DS2 | Categoria entre: COMBUSTIVEL, PEDAGIO, ALIMENTACAO, HOSPEDAGEM, MANUTENCAO, TROCA_PECAS ("Troca de peças"), REPARO ("Reparos"), CHAPA, MULTA, OUTROS (as duas novas desde a V7) | Domínio + `CHECK` |
+| DS2a | Multa pode ter um **responsável**, escolhido entre os usuários cadastrados (ativos ou não). Opcional, só em multa (`CHECK`), e **só o gestor** define ou troca. Mudar a categoria retira o responsável. O motorista vê a multa em que ele é o responsável, mesmo lançada pelo gestor, mas não a corrige nem cancela; nas outras multas, o nome do responsável não chega a ele (D-049) | Caso de uso + `CHECK` |
 | DS3 | `litros` só em COMBUSTIVEL, e > 0 quando informado | Domínio + `CHECK` |
 | DS4 | Motorista lança despesa só na sua viagem `EM_ANDAMENTO` (V4) | Caso de uso |
 | DS5 | Motorista corrige ou cancela só as **próprias** despesas e só enquanto a viagem estiver `EM_ANDAMENTO`. Depois disso, só o gestor | Caso de uso |

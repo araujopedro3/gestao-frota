@@ -8,6 +8,60 @@ import { useExecucao } from './useExecucao.ts'
 /** Peças de lançamento (despesas, motivos) usadas tanto na ficha do gestor quanto na tela do motorista. */
 export type Concluir = (avisos?: string[]) => void
 
+/** Quem pode responder por uma multa (Fase 10): os usuários cadastrados, inclusive os desativados. */
+export interface Pessoa { id: string; nome: string; ativo: boolean }
+
+function OpcoesDePessoas({ pessoas }: { pessoas: Pessoa[] }) {
+  const ordem = [...pessoas].sort((a, b) => Number(b.ativo) - Number(a.ativo) || a.nome.localeCompare(b.nome, 'pt-BR'))
+  return (
+    <>
+      <option value="">A definir</option>
+      {ordem.map((p) => <option key={p.id} value={p.id}>{p.ativo ? p.nome : `${p.nome} (desativado)`}</option>)}
+    </>
+  )
+}
+
+/** Gestor: define ou troca quem responde pela multa. Em viagem encerrada, pede justificativa (DS8). */
+function FormResponsavel({ atual, pessoas, pedirJustificativa, aoDefinir, aoConcluir }: {
+  atual: string | null; pessoas: Pessoa[]; pedirJustificativa: boolean
+  aoDefinir: (responsavelId: string | null, justificativa: string | null) => Promise<string[]>
+  aoConcluir: (avisos: string[]) => void
+}) {
+  const [aberto, setAberto] = useState(false)
+  const [escolhido, setEscolhido] = useState(atual ?? '')
+  const [justificativa, setJustificativa] = useState('')
+  const { erro, ocupado, executar } = useExecucao()
+  if (!aberto) {
+    return (
+      <Botao variante="secundario" onClick={() => setAberto(true)}>
+        {atual ? 'Trocar responsável' : 'Definir responsável'}
+      </Botao>
+    )
+  }
+  return (
+    <form className="mt-2 flex flex-col gap-3" onSubmit={(e) => {
+      e.preventDefault()
+      void executar(async () => {
+        aoConcluir(await aoDefinir(escolhido || null, pedirJustificativa ? justificativa : null))
+        setAberto(false)
+      })
+    }}>
+      <Selecao rotulo="Responsável pela multa" value={escolhido} onChange={(e) => setEscolhido(e.target.value)}>
+        <OpcoesDePessoas pessoas={pessoas} />
+      </Selecao>
+      {pedirJustificativa && (
+        <Texto rotulo="Justificativa" value={justificativa} required minLength={5}
+          onChange={(e) => setJustificativa(e.target.value)} ajuda="A viagem já foi encerrada. Fica registrado." />
+      )}
+      {erro && <Aviso tipo="erro">{erro}</Aviso>}
+      <div className="flex flex-wrap gap-2">
+        <Botao type="submit" disabled={ocupado || escolhido === (atual ?? '')}>Salvar responsável</Botao>
+        <Botao variante="secundario" onClick={() => setAberto(false)}>Voltar</Botao>
+      </div>
+    </form>
+  )
+}
+
 /** Formulário curto com um único texto obrigatório (motivo ou justificativa) que faz um POST. */
 export function FormMotivo({ titulo, ajuda, botao, url, aoEnviar, campo = 'motivo', perigo = false, compacto = false,
   aoConcluir, aoFechar }: {
@@ -62,10 +116,18 @@ export function LinhaFinanceira({ titulo, valor, descricao, anulada, motivo, pen
   )
 }
 
-export function ListaDespesas({ despesas, urlCancelar, cancelar, podeCancelar = () => true, aoMudar }: {
+export function ListaDespesas({ despesas, urlCancelar, cancelar, podeCancelar = () => true, aoMudar, responsavel,
+  definirResponsavel }: {
   despesas: (Despesa & { pendente?: boolean })[]; podeCancelar?: (d: Despesa) => boolean; aoMudar: (avisos: string[]) => void
   /** Online (gestor): URL do cancelamento. Offline (motorista): ação que grava na fila. */
   urlCancelar?: (d: Despesa) => string; cancelar?: (d: Despesa, motivo: string) => Promise<void | string[]>
+  /** Texto do responsável pela multa ("Responsável: Zé"), ou null para não mostrar. */
+  responsavel?: (d: Despesa) => string | null
+  /** Só o gestor: escolher quem responde pela multa. */
+  definirResponsavel?: {
+    pessoas: Pessoa[]; pedirJustificativa: boolean
+    aoDefinir: (d: Despesa, responsavelId: string | null, justificativa: string | null) => Promise<string[]>
+  }
 }) {
   if (despesas.length === 0) return <p className="text-asfalto-suave">Nenhuma despesa lançada.</p>
   return (
@@ -74,6 +136,12 @@ export function ListaDespesas({ despesas, urlCancelar, cancelar, podeCancelar = 
         <LinhaFinanceira key={d.id} anulada={d.cancelada} valor={d.valor} pendente={d.pendente}
           titulo={`${NOME_CATEGORIA[d.categoria]}, ${formatarData(d.data)}${d.litros ? `, ${formatarDecimal(d.litros, 3).replace(/,?0+$/, '')} L` : ''}`}
           descricao={d.descricao} motivo={d.motivoCancelamento ? `Cancelada: ${d.motivoCancelamento}` : null}>
+          {d.categoria === 'MULTA' && responsavel?.(d) && <p className="font-semibold">{responsavel(d)}</p>}
+          {!d.cancelada && d.categoria === 'MULTA' && definirResponsavel && (
+            <FormResponsavel atual={d.responsavelId ?? null} pessoas={definirResponsavel.pessoas}
+              pedirJustificativa={definirResponsavel.pedirJustificativa} aoConcluir={aoMudar}
+              aoDefinir={(id, j) => definirResponsavel.aoDefinir(d, id, j)} />
+          )}
           {!d.cancelada && podeCancelar(d) && (
             cancelar
               ? <FormMotivo titulo="Cancelar despesa" botao="Cancelar despesa" perigo compacto
@@ -96,10 +164,14 @@ export interface NovaDespesa {
   descricao: string | null
   /** Só o gestor, em viagem já encerrada. */
   justificativa?: string | null
+  /** Só o gestor, só em multa (Fase 10). */
+  responsavelId?: string | null
 }
 
-export function FormDespesa({ url, aoSalvar, pedirJustificativa = false, inicial, aoConcluir, aoFechar }: {
+export function FormDespesa({ url, aoSalvar, pedirJustificativa = false, inicial, aoConcluir, aoFechar, pessoas }: {
   pedirJustificativa?: boolean; aoConcluir: Concluir; aoFechar: () => void
+  /** Gestor: quem pode responder por uma multa. Sem esta lista (motorista), o campo não aparece. */
+  pessoas?: Pessoa[]
   /** Para corrigir uma despesa recusada: o formulário já vem preenchido. */
   inicial?: Partial<NovaDespesa>
 } & ({ url: string; aoSalvar?: never } | { url?: never; aoSalvar: (d: NovaDespesa) => Promise<string[]> })) {
@@ -109,6 +181,7 @@ export function FormDespesa({ url, aoSalvar, pedirJustificativa = false, inicial
   const [data, setData] = useState(inicial?.data ?? hojeIso())
   const [descricao, setDescricao] = useState(inicial?.descricao ?? '')
   const [justificativa, setJustificativa] = useState('')
+  const [responsavelId, setResponsavelId] = useState(inicial?.responsavelId ?? '')
   const { erro, ocupado, executar } = useExecucao()
   const [erroLocal, setErroLocal] = useState<string | null>(null)
 
@@ -122,7 +195,8 @@ export function FormDespesa({ url, aoSalvar, pedirJustificativa = false, inicial
     void executar(async () => {
       if (aoSalvar) {
         aoConcluir(await aoSalvar({ categoria, valor: v, litros: l, data, descricao: descricao || null,
-          ...(pedirJustificativa ? { justificativa } : {}) }))
+          ...(pedirJustificativa ? { justificativa } : {}),
+          ...(pessoas && categoria === 'MULTA' && responsavelId ? { responsavelId } : {}) }))
         return
       }
       const r = await api<{ avisos: string[] }>('POST', url!, {
@@ -145,6 +219,11 @@ export function FormDespesa({ url, aoSalvar, pedirJustificativa = false, inicial
             ajuda="Com os litros, a ficha calcula o consumo." />
         )}
         <Campo rotulo="Data" type="date" value={data} onChange={(e) => setData(e.target.value)} required />
+        {pessoas && categoria === 'MULTA' && (
+          <Selecao rotulo="Responsável pela multa" value={responsavelId} onChange={(e) => setResponsavelId(e.target.value)}>
+            <OpcoesDePessoas pessoas={pessoas} />
+          </Selecao>
+        )}
       </div>
       <Campo rotulo="Descrição" value={descricao} onChange={(e) => setDescricao(e.target.value)} opcional />
       {pedirJustificativa && (

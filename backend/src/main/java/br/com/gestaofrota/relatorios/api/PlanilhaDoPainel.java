@@ -26,7 +26,8 @@ final class PlanilhaDoPainel {
 
     static final Map<String, String> NOME_CATEGORIA = Map.of("COMBUSTIVEL", "Combustível", "PEDAGIO", "Pedágio",
         "ALIMENTACAO", "Alimentação", "HOSPEDAGEM", "Hospedagem", "MANUTENCAO", "Manutenção",
-        "CHAPA", "Chapa (carga e descarga)", "MULTA", "Multa", "OUTROS", "Outros");
+        "CHAPA", "Chapa (carga e descarga)", "MULTA", "Multa", "OUTROS", "Outros", "TROCA_PECAS", "Troca de peças",
+        "REPARO", "Reparos");
     private static final DateTimeFormatter DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     private PlanilhaDoPainel() {

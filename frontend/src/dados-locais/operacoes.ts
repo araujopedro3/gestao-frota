@@ -61,8 +61,10 @@ export type Pedido =
   | { tipo: 'INICIAR_VIAGEM'; viagemId: string; km: number; data: string; justificativa?: string }
   | { tipo: 'FINALIZAR_VIAGEM'; viagemId: string; km: number; data: string; justificativa?: string; observacao?: string }
   | { tipo: 'REGISTRAR_DESPESA'; viagemId: string; despesaId?: string; categoria: string; valor: string
-      litros: string | null; data: string; descricao: string | null; justificativa?: string | null }
-  | { tipo: 'CORRIGIR_DESPESA'; viagemId: string; despesaId: string; campos: Campos }
+      litros: string | null; data: string; descricao: string | null; justificativa?: string | null
+      /** Só o gestor, só em multa. */
+      responsavelId?: string | null }
+  | { tipo: 'CORRIGIR_DESPESA'; viagemId: string; despesaId: string; campos: Campos; justificativa?: string | null }
   | { tipo: 'CANCELAR_DESPESA'; viagemId: string; despesaId: string; motivo: string }
   | { tipo: 'CRIAR_VIAGEM'; viagemId: string; dados: DadosNovaViagem }
   | { tipo: 'ALTERAR_VIAGEM'; viagemId: string; campos: Campos; justificativa: string | null }
@@ -110,7 +112,8 @@ export function montar(pedido: Pedido, autor: Autor, filaAtual: OperacaoNaFila[]
         dependeDe: antes((o) => (o.tipo === 'INICIAR_VIAGEM' || o.tipo === 'CRIAR_VIAGEM')
           && o.entidadeId === pedido.viagemId),
         dados: comJustificativa({ viagemId: pedido.viagemId, categoria: pedido.categoria, valor: pedido.valor,
-          litros: pedido.litros, data: pedido.data, descricao: pedido.descricao }, pedido.justificativa) }
+          litros: pedido.litros, data: pedido.data, descricao: pedido.descricao,
+          ...(pedido.responsavelId ? { responsavelId: pedido.responsavelId } : {}) }, pedido.justificativa) }
     case 'CRIAR_VIAGEM':
       // Um caminhão cadastrado offline precisa chegar antes da viagem que o usa.
       return { ...base, tipo: pedido.tipo, entidade: 'VIAGEM', entidadeId: pedido.viagemId,
@@ -154,7 +157,8 @@ export function montar(pedido: Pedido, autor: Autor, filaAtual: OperacaoNaFila[]
       // Depois do lançamento e das correções anteriores da MESMA despesa.
       return { ...base, tipo: pedido.tipo, entidade: 'DESPESA', entidadeId: pedido.despesaId,
         dependeDe: filaAtual.filter((o) => o.entidadeId === pedido.despesaId).map((o) => o.id),
-        dados: pedido.tipo === 'CANCELAR_DESPESA' ? { motivo: pedido.motivo } : { campos: pedido.campos } }
+        dados: pedido.tipo === 'CANCELAR_DESPESA' ? { motivo: pedido.motivo }
+          : comJustificativa({ campos: pedido.campos }, pedido.justificativa) }
   }
 }
 

@@ -40,7 +40,8 @@ export function despesasComFila(viagemId: string, doServidor: Despesa[], fila: O
       porId.set(op.entidadeId, {
         id: op.entidadeId, versao: 0, viagemId, categoria: d.categoria as Despesa['categoria'], valor: String(d.valor),
         litros: (d.litros as string | null) ?? null, data: String(d.data), descricao: (d.descricao as string | null) ?? null,
-        cancelada: false, motivoCancelamento: null, pendente: true,
+        cancelada: false, motivoCancelamento: null, responsavelId: (d.responsavelId as string | undefined) ?? null,
+        pendente: true,
       })
     } else if (op.tipo === 'CORRIGIR_DESPESA' && atual) {
       const campos = op.dados.campos as Record<string, { novo: string | null }>

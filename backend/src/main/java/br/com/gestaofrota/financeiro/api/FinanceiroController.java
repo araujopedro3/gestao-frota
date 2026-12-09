@@ -32,17 +32,18 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 class FinanceiroController {
 
+    /** {@code responsavelId}: só gestor e só em multa (Fase 10). */
     record DespesaRequisicao(UUID id, Despesa.Categoria categoria, String valor, String litros, LocalDate data,
-                             String descricao, Instant ocorridoEm, String justificativa) {
+                             String descricao, Instant ocorridoEm, String justificativa, UUID responsavelId) {
 
         Despesa.Dados dados() {
             return new Despesa.Dados(categoria, Dinheiro.ler(valor, "valor"), FinanceiroController.litros(litros), data,
-                descricao);
+                descricao, responsavelId);
         }
     }
 
     record CorrecaoDespesaRequisicao(@NotNull Long versao, Despesa.Categoria categoria, String valor, String litros,
-                                     LocalDate data, String descricao, String justificativa) {
+                                     LocalDate data, String descricao, String justificativa, UUID responsavelId) {
     }
 
     record MotivoRequisicao(String motivo) {
@@ -54,12 +55,12 @@ class FinanceiroController {
     /** Valores como texto decimal; o motorista recebe a MESMA forma (despesa não é dado restrito para ele). */
     record DespesaDto(UUID id, long versao, UUID viagemId, Despesa.Categoria categoria, String valor, String litros,
                       LocalDate data, String descricao, Instant ocorridoEm, boolean cancelada,
-                      String motivoCancelamento) {
+                      String motivoCancelamento, UUID responsavelId) {
 
         static DespesaDto de(Despesas.DespesaResumo d) {
             return new DespesaDto(d.id(), d.versao(), d.viagemId(), d.categoria(), Dinheiro.texto(d.valor()),
                 d.litros() == null ? null : d.litros().stripTrailingZeros().toPlainString(), d.data(), d.descricao(),
-                d.ocorridoEm(), d.cancelada(), d.motivoCancelamento());
+                d.ocorridoEm(), d.cancelada(), d.motivoCancelamento(), d.responsavelId());
         }
     }
 
@@ -172,7 +173,7 @@ class FinanceiroController {
 
     private DespesaAcaoDto corrigir(UsuarioAutenticado ator, UUID id, CorrecaoDespesaRequisicao r) {
         var dados = new Despesa.Dados(r.categoria(), Dinheiro.ler(r.valor(), "valor"), litros(r.litros()), r.data(),
-            r.descricao());
+            r.descricao(), r.responsavelId());
         return DespesaAcaoDto.de(despesas.corrigir(ator, id, r.versao(), dados, r.justificativa()));
     }
 

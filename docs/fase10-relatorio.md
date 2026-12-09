@@ -12,8 +12,8 @@ O pedido original, já filtrado, está em [fase10-atualizacao.md](fase10-atualiz
 
 | Etapa | Conteúdo | Situação |
 |---|---|---|
-| 10.1 | Menu sanduíche; observação e lembrete na finalização | Publicada em 09/12/2026 (commit `37a5073`, CI verde), aguardando o seu teste |
-| 10.2 | Categorias novas; multa com responsável | ⏳ |
+| 10.1 | Menu sanduíche; observação e lembrete na finalização | ✅ Publicada e aprovada pelo usuário em 09/12/2026, depois de testada |
+| 10.2 | Categorias novas; multa com responsável | 🟡 Implementada e testada localmente; falta publicar |
 | 10.3 | Coleta e destino detalhados; valor da carga | ⏳ |
 | 10.4 | Despesas visíveis ao motorista; consumo médio | ⏳ |
 | 10.5 | Identidade visual e logo | ⏳ |
@@ -101,3 +101,52 @@ Publicada em 09/12/2026: CI verde (159 testes, 0 pulados), front-end novo em pro
    - toque em "Lançar o que faltou", lance uma despesa e confira que o KM digitado continua lá;
    - escreva uma observação e finalize;
    - confira a observação "Na chegada" na ficha, a sua e a do gestor.
+
+---
+
+## Etapa 10.2 — Categorias novas e responsável pela multa
+
+### 1. Feito
+- **Categorias "Troca de peças" e "Reparos"** (`TROCA_PECAS`, `REPARO`) no banco, no servidor, nas telas, no Painel e no Excel.
+- **Responsável pela multa:**
+  - o gestor escolhe ao lançar a multa ou depois, pelo botão "Definir responsável" / "Trocar responsável" na ficha da viagem;
+  - a lista traz os usuários ativos primeiro e os desativados marcados;
+  - em viagem encerrada, pede justificativa;
+  - funciona offline, pela fila.
+- **O que o motorista vê (regra do dono):**
+  - a multa em que ele é o responsável entra em "Minhas despesas", com "Multa sob sua responsabilidade", mesmo lançada pelo gestor; ele não a cancela;
+  - nas outras multas, o nome do responsável não chega ao aparelho dele;
+  - se o gestor tira a multa dele, ela some do aparelho na próxima sincronização.
+
+### 2. Arquivos
+- **Migração:** `V7__categorias_e_responsavel_da_multa.sql`, aprovada antes da implementação.
+- **Back-end:** `Despesa`, `DespesaRepositorio`, `Despesas`, `DespesasParaSincronizacao`, `FinanceiroController`, `EnvioDeOperacoes`, `PlanilhaDoPainel`.
+- **Front-end:** `operacao.ts`, `operacoes.ts`, `visao.ts`, `decisoes.ts`, `Lancamentos.tsx`, `FichaViagem.tsx`, `ViagemDoMotorista.tsx`.
+- **Testes novos:** `MultaEResponsavelIntegracaoTest` (8), `Lancamentos.test.tsx` (4), um caso em `visao.test.ts`.
+- **Docs:** REGRAS-NEGOCIO (DS2, DS2a), API, SINCRONIZACAO, MODELO-DADOS, DECISOES (D-049).
+
+### 3. Decisões
+Ver D-049. Os códigos são curtos para a coluna não precisar crescer, o responsável é um usuário já cadastrado, e a filtragem do que o motorista vê é feita no servidor.
+
+### 4. Testes, com evidência
+- Back-end: `./mvnw verify` com **167 testes, 0 falhas, 0 pulados** (eram 159).
+- Os testes de integração, em PostgreSQL real, cobrem:
+  - as categorias novas;
+  - a multa do próprio motorista, na API e no pull, no mesmo formato;
+  - a troca de responsável, com `REMOVIDA` no pull;
+  - a multa lançada pelo motorista, que continua visível sem o nome do responsável;
+  - a recusa do responsável enviado pelo motorista, online e pela fila;
+  - o responsável inexistente;
+  - a troca de categoria, que retira o responsável e deixa o "antes" na auditoria;
+  - o `CHECK` do banco.
+- Front-end: **112 testes** (eram 107); o build e o oxlint passaram sem erros.
+
+### 5. Não testado
+- Não fiz capturas de tela da pilha completa no navegador; as telas foram verificadas por testes de componente.
+
+### 6. Problemas e limitações
+- Um conflito no campo responsável (dois gestores trocando ao mesmo tempo) aparece em Decisões com o identificador do usuário, não com o nome. O mesmo já acontecia com o campo Motorista.
+
+### 7. Pendências
+- Publicar e conferir em produção.
+

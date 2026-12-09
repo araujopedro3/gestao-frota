@@ -78,11 +78,13 @@ export interface Acao<V> {
   avisos: string[]
 }
 
-export type Categoria = 'COMBUSTIVEL' | 'PEDAGIO' | 'ALIMENTACAO' | 'HOSPEDAGEM' | 'MANUTENCAO' | 'CHAPA' | 'MULTA' | 'OUTROS'
+export type Categoria = 'COMBUSTIVEL' | 'PEDAGIO' | 'ALIMENTACAO' | 'HOSPEDAGEM' | 'MANUTENCAO' | 'TROCA_PECAS' | 'REPARO'
+  | 'CHAPA' | 'MULTA' | 'OUTROS'
 
 export const NOME_CATEGORIA: Record<Categoria, string> = {
   COMBUSTIVEL: 'Combustível', PEDAGIO: 'Pedágio', ALIMENTACAO: 'Alimentação', HOSPEDAGEM: 'Hospedagem',
-  MANUTENCAO: 'Manutenção', CHAPA: 'Chapa (carga e descarga)', MULTA: 'Multa', OUTROS: 'Outros',
+  MANUTENCAO: 'Manutenção', TROCA_PECAS: 'Troca de peças', REPARO: 'Reparos', CHAPA: 'Chapa (carga e descarga)',
+  MULTA: 'Multa', OUTROS: 'Outros',
 }
 
 export interface Despesa {
@@ -96,6 +98,11 @@ export interface Despesa {
   descricao: string | null
   cancelada: boolean
   motivoCancelamento: string | null
+  /**
+   * Só em multa (Fase 10). O gestor recebe sempre; o motorista, só quando o responsável é ele mesmo (o servidor
+   * apaga o campo nos outros casos).
+   */
+  responsavelId?: string | null
 }
 
 export type Forma = 'PIX' | 'DINHEIRO' | 'TRANSFERENCIA' | 'BOLETO' | 'CHEQUE' | 'CARTAO' | 'OUTRO'

@@ -53,6 +53,22 @@ describe('visão combinada (servidor + fila)', () => {
     expect(r[1]).toMatchObject({ cancelada: true, motivoCancelamento: 'Lancei duas vezes', pendente: true })
   })
 
+  it('multa: o responsável vai na fila (lançamento e correção com justificativa) e aparece na hora (10.2)', () => {
+    const f = fila(
+      { tipo: 'REGISTRAR_DESPESA', viagemId: 'v1', despesaId: 'm1', categoria: 'MULTA', valor: '195.23', litros: null,
+        data: '2026-12-08', descricao: null, responsavelId: 'u-ze' },
+      { tipo: 'REGISTRAR_DESPESA', viagemId: 'v1', despesaId: 'm2', categoria: 'MULTA', valor: '88.38', litros: null,
+        data: '2026-12-08', descricao: null },
+      { tipo: 'CORRIGIR_DESPESA', viagemId: 'v1', despesaId: 'm2', justificativa: 'Auto chegou depois',
+        campos: { responsavelId: { base: null, novo: 'u-ana' } } },
+    )
+    expect(f[0].dados).toMatchObject({ categoria: 'MULTA', responsavelId: 'u-ze' })
+    expect(f[1].dados).not.toHaveProperty('responsavelId')
+    expect(f[2].dados).toEqual({ campos: { responsavelId: { base: null, novo: 'u-ana' } }, justificativa: 'Auto chegou depois' })
+    const r = despesasComFila('v1', [], f)
+    expect(Object.fromEntries(r.map((d) => [d.id, d.responsavelId]))).toEqual({ m1: 'u-ze', m2: 'u-ana' })
+  })
+
   it('histórico ganha os eventos ainda não enviados', () => {
     const f = fila({ tipo: 'INICIAR_VIAGEM', viagemId: 'v1', km: 81000, data: '2026-12-08' })
     const h = historicoComFila('v1', [{ id: 'h1', viagemId: 'v1', evento: 'CRIADA', ocorridoEm: '2026-12-01T10:00:00Z' }], f)

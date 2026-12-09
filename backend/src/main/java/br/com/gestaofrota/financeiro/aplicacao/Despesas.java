@@ -7,6 +7,7 @@ import br.com.gestaofrota.compartilhado.dominio.ErroAplicacao;
 import br.com.gestaofrota.financeiro.dominio.Despesa;
 import br.com.gestaofrota.financeiro.dominio.DespesaRepositorio;
 import br.com.gestaofrota.usuarios.aplicacao.UsuarioAutenticado;
+import br.com.gestaofrota.usuarios.aplicacao.UsuariosParaOutrosModulos;
 import br.com.gestaofrota.viagens.aplicacao.ViagensParaFinanceiro;
 import br.com.gestaofrota.viagens.aplicacao.ViagensParaFinanceiro.Status;
 import br.com.gestaofrota.viagens.aplicacao.ViagensParaFinanceiro.ViagemFinanceira;
@@ -38,12 +39,18 @@ public class Despesas {
 
     public record DespesaResumo(UUID id, long versao, UUID viagemId, Despesa.Categoria categoria, BigDecimal valor,
                                 BigDecimal litros, java.time.LocalDate data, String descricao, Instant ocorridoEm,
-                                boolean cancelada, String motivoCancelamento) {
+                                boolean cancelada, String motivoCancelamento, UUID responsavelId) {
 
         static DespesaResumo de(Despesa d) {
             return new DespesaResumo(d.getId(), d.getVersao(), d.getViagemId(), d.getCategoria(), d.getValor(),
                 d.getLitros(), d.getData(), d.getDescricao(), d.getOcorridoEm(), !d.valida(),
-                d.getMotivoCancelamento());
+                d.getMotivoCancelamento(), d.getResponsavelId());
+        }
+
+        /** Fase 10 (D-049): o motorista só vê o responsável quando é ele mesmo. */
+        DespesaResumo vistaPeloMotorista(UUID motoristaId) {
+            return motoristaId.equals(responsavelId) ? this : new DespesaResumo(id, versao, viagemId, categoria, valor,
+                litros, data, descricao, ocorridoEm, cancelada, motivoCancelamento, null);
         }
     }
 
@@ -54,15 +61,43 @@ public class Despesas {
     private final ViagensParaFinanceiro viagens;
     private final Auditoria auditoria;
     private final RegistroDeAlteracoes alteracoes;
+    private final UsuariosParaOutrosModulos usuarios;
     private final Clock relogio;
 
     Despesas(DespesaRepositorio despesas, ViagensParaFinanceiro viagens, Auditoria auditoria,
-             RegistroDeAlteracoes alteracoes, Clock relogio) {
+             RegistroDeAlteracoes alteracoes, UsuariosParaOutrosModulos usuarios, Clock relogio) {
         this.despesas = despesas;
         this.viagens = viagens;
         this.auditoria = auditoria;
         this.alteracoes = alteracoes;
+        this.usuarios = usuarios;
         this.relogio = relogio;
+    }
+
+    /** O resumo como esta pessoa pode ver (o gestor vê tudo). */
+    private static DespesaResumo resumo(UsuarioAutenticado ator, Despesa d) {
+        DespesaResumo r = DespesaResumo.de(d);
+        return ator.ehMotorista() ? r.vistaPeloMotorista(ator.usuarioId()) : r;
+    }
+
+    /**
+     * Fase 10 (D-049): só o gestor escolhe o responsável, e ele precisa ser um usuário cadastrado (ativo ou não: um
+     * ex-motorista continua respondendo pela multa que tomou). O motorista nunca muda o responsável; numa correção
+     * dele, o responsável atual é mantido.
+     */
+    private Despesa.Dados conferirResponsavel(UsuarioAutenticado ator, Despesa.Dados dados, UUID atual) {
+        if (ator.ehMotorista()) {
+            if (dados.responsavelId() != null && !dados.responsavelId().equals(atual)) {
+                throw ErroAplicacao.regra("RESPONSAVEL_SO_GESTOR", "Só o gestor define quem responde pela multa.");
+            }
+            return dados.comResponsavel(atual);
+        }
+        if (dados.responsavelId() != null && dados.categoria() == Despesa.Categoria.MULTA) {
+            if (usuarios.buscarVarios(List.of(dados.responsavelId())).isEmpty()) {
+                throw ErroAplicacao.dadosInvalidos("RESPONSAVEL_INVALIDO", "Responsável não encontrado.");
+            }
+        }
+        return dados;
     }
 
     /** Pull do gestor (Fase 6): todas as despesas, inclusive canceladas e administrativas. */
@@ -81,8 +116,8 @@ public class Despesas {
     public List<DespesaResumo> listar(UsuarioAutenticado ator, UUID viagemId) {
         if (ator.ehMotorista()) {
             viagens.buscarDoMotorista(viagemId, ator.usuarioId());
-            return despesas.findByViagemIdAndCriadoPorOrderByDataAscCriadoEmAsc(viagemId, ator.usuarioId()).stream()
-                .map(DespesaResumo::de).toList();
+            return despesas.visiveisParaMotorista(viagemId, ator.usuarioId()).stream()
+                .map(d -> resumo(ator, d)).toList();
         }
         viagens.buscar(viagemId);
         return despesas.findByViagemIdOrderByDataAscCriadoEmAsc(viagemId).stream().map(DespesaResumo::de).toList();
@@ -98,13 +133,14 @@ public class Despesas {
         if (despesas.existsById(id)) {
             throw ErroAplicacao.conflito("ID_JA_USADO", "Já existe uma despesa com este identificador.");
         }
-        Despesa d = new Despesa(id, viagemId, n.dados(), n.ocorridoEm(), ator.usuarioId(), relogio.instant());
+        Despesa d = new Despesa(id, viagemId, conferirResponsavel(ator, n.dados(), null), n.ocorridoEm(),
+            ator.usuarioId(), relogio.instant());
         despesas.saveAndFlush(d);
         var registro = Auditoria.Registro.de(ator.usuarioId(), ator.dispositivoId(), "DESPESA", d.getId(), "LANCAMENTO")
             .comAntesEDepois(null, retrato(d));
         auditoria.registrar(justificar(registro, ator, v, n.justificativa()));
-        registrarAlteracao(d, v);
-        return new ResultadoDespesa(DespesaResumo.de(d), avisos(v, d));
+        registrarAlteracao(d, v, false);
+        return new ResultadoDespesa(resumo(ator, d), avisos(v, d));
     }
 
     @Transactional
@@ -130,7 +166,8 @@ public class Despesas {
         return lancar(ator, viagemId, new NovaDespesa(despesaId, deTexto(campos), noAparelho, justificativa));
     }
 
-    static final java.util.Set<String> CAMPOS = java.util.Set.of("categoria", "valor", "litros", "data", "descricao");
+    static final java.util.Set<String> CAMPOS = java.util.Set.of("categoria", "valor", "litros", "data", "descricao",
+        "responsavelId");
     private static final java.util.Set<String> NUMERICOS = java.util.Set.of("valor", "litros");
 
     /** Valores atuais da despesa em texto (formato da API), para a tela de conflitos. */
@@ -165,6 +202,9 @@ public class Despesas {
             if (!CAMPOS.contains(nome)) {
                 throw ErroAplicacao.dadosInvalidos("CAMPO_DESCONHECIDO", "Campo desconhecido: " + nome + ".");
             }
+            if (nome.equals("responsavelId") && ator.ehMotorista()) {
+                throw ErroAplicacao.regra("RESPONSAVEL_SO_GESTOR", "Só o gestor define quem responde pela multa.");
+            }
         }
         UUID alteradoPor = d.getAtualizadoPor();
         Instant alteradoEm = d.getAtualizadoEm();
@@ -185,13 +225,14 @@ public class Despesas {
     private ResultadoDespesa aplicarCorrecao(UsuarioAutenticado ator, Despesa d, ViagemFinanceira v,
                                              Despesa.Dados dados, String justificativa) {
         Map<String, Object> antes = retrato(d);
-        d.corrigir(dados, ator.usuarioId(), relogio.instant());
+        boolean eraVisivel = d.visivelPara(v.motoristaId());
+        d.corrigir(conferirResponsavel(ator, dados, d.getResponsavelId()), ator.usuarioId(), relogio.instant());
         despesas.saveAndFlush(d);
         var registro = Auditoria.Registro.de(ator.usuarioId(), ator.dispositivoId(), "DESPESA", d.getId(), "CORRECAO")
             .comAntesEDepois(antes, retrato(d));
         auditoria.registrar(justificar(registro, ator, v, justificativa));
-        registrarAlteracao(d, v);
-        return new ResultadoDespesa(DespesaResumo.de(d), avisos(v, d));
+        registrarAlteracao(d, v, eraVisivel);
+        return new ResultadoDespesa(resumo(ator, d), avisos(v, d));
     }
 
     private static Map<String, String> comoTexto(Despesa d) {
@@ -201,6 +242,7 @@ public class Despesas {
         m.put("litros", d.getLitros() == null ? null : d.getLitros().toPlainString());
         m.put("data", d.getData().toString());
         m.put("descricao", d.getDescricao());
+        m.put("responsavelId", d.getResponsavelId() == null ? null : d.getResponsavelId().toString());
         return m;
     }
 
@@ -217,8 +259,15 @@ public class Despesas {
         } catch (RuntimeException e) {
             throw ErroAplicacao.dadosInvalidos("DATA_INVALIDA", "Data inválida.");
         }
+        UUID responsavel;
+        try {
+            String t = m.get("responsavelId");
+            responsavel = t == null || t.isBlank() ? null : UUID.fromString(t.strip());
+        } catch (RuntimeException e) {
+            throw ErroAplicacao.dadosInvalidos("RESPONSAVEL_INVALIDO", "Responsável inválido.");
+        }
         return new Despesa.Dados(categoria, br.com.gestaofrota.compartilhado.dominio.Dinheiro.ler(m.get("valor"), "valor"),
-            litros(m.get("litros")), data, m.get("descricao"));
+            litros(m.get("litros")), data, m.get("descricao"), responsavel);
     }
 
     /** Litros: até 3 casas, como no formulário (o mesmo formato da API). */
@@ -239,7 +288,7 @@ public class Despesas {
         ViagemFinanceira v = bloquearParaAlterar(ator, d);
         if (!d.valida()) {
             // Já cancelada (por outra pessoa, ou um reenvio): o efeito pedido já existe.
-            return DespesaResumo.de(d);
+            return resumo(ator, d);
         }
         // No cancelamento o próprio motivo serve de justificativa (DS8).
         exigirPermissao(ator, v, motivo);
@@ -248,8 +297,8 @@ public class Despesas {
         auditoria.registrar(Auditoria.Registro.de(ator.usuarioId(), ator.dispositivoId(), "DESPESA", d.getId(),
                 "CANCELAMENTO").comAntesEDepois(Map.of("cancelada", false), Map.of("cancelada", true))
             .comJustificativa(d.getMotivoCancelamento()));
-        registrarAlteracao(d, v);
-        return DespesaResumo.de(d);
+        registrarAlteracao(d, v, d.visivelPara(v.motoristaId()));
+        return resumo(ator, d);
     }
 
     // ------------------------------------------------------------------ regras de permissão
@@ -298,9 +347,13 @@ public class Despesas {
         return ator.ehGestor() && encerrada ? r.comJustificativa(justificativa.strip()) : r;
     }
 
-    /** O motorista só recebe no pull as despesas que ele lançou na própria viagem (SINCRONIZACAO.md §4.3). */
-    private void registrarAlteracao(Despesa d, ViagemFinanceira v) {
-        UUID paraMotorista = d.getCriadoPor().equals(v.motoristaId()) ? v.motoristaId() : null;
+    /**
+     * O motorista só recebe no pull as despesas da viagem dele que ele lançou ou as multas em que é o responsável
+     * (SINCRONIZACAO.md §4.3, Fase 10). Ele é avisado se a despesa ERA ou PASSOU A SER visível: quando o gestor tira
+     * a multa dele, o pull devolve REMOVIDA e ela some do aparelho.
+     */
+    private void registrarAlteracao(Despesa d, ViagemFinanceira v, boolean eraVisivel) {
+        UUID paraMotorista = eraVisivel || d.visivelPara(v.motoristaId()) ? v.motoristaId() : null;
         alteracoes.registrar(RegistroDeAlteracoes.Entidade.DESPESA, d.getId(), paraMotorista);
     }
 
@@ -316,6 +369,7 @@ public class Despesas {
         m.put("litros", d.getLitros() == null ? null : d.getLitros().toPlainString());
         m.put("data", d.getData().toString());
         m.put("descricao", d.getDescricao());
+        m.put("responsavelId", d.getResponsavelId() == null ? null : d.getResponsavelId().toString());
         return m;
     }
 }

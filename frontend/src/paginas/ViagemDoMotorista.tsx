@@ -125,7 +125,10 @@ export default function ViagemDoMotorista() {
               return r.avisos
             }} />
         )}
-        <ListaDespesas despesas={despesas} podeCancelar={() => v.status === 'EM_ANDAMENTO'} aoMudar={() => undefined}
+        {/* Multa em que ele é o responsável: lançada pelo gestor, só para conhecimento; quem cancela é o gestor. */}
+        <ListaDespesas despesas={despesas} aoMudar={() => undefined}
+          podeCancelar={(d) => v.status === 'EM_ANDAMENTO' && !d.responsavelId}
+          responsavel={(d) => (d.responsavelId ? 'Multa sob sua responsabilidade' : null)}
           cancelar={async (d, motivo) => {
             concluir(await registrar({ tipo: 'CANCELAR_DESPESA', viagemId: v.id, despesaId: d.id, motivo }))
           }} />

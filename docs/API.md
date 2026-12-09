@@ -127,7 +127,7 @@ Todas as consultas são filtradas pelo motorista logado. Um ID de outro motorist
 | `GET /viagens/{id}` | `ViagemMotoristaDto` (§5.2) |
 | `POST /viagens/{id}/iniciar` | `{kmInicial, dataSaida, ocorridoEm?}` → 200 `{viagem, avisos}` (ex.: `KM_DIVERGENTE`) |
 | `POST /viagens/{id}/finalizar` | `{kmFinal, dataChegada, ocorridoEm?, observacao?}` → 200 `{viagem, avisos}`. `observacao` (Fase 10): até 1.000 caracteres, senão 400 `TEXTO_LONGO` |
-| `GET /viagens/{id}/despesas` | Só as que ele lançou |
+| `GET /viagens/{id}/despesas` | As que ele lançou e as multas em que ele é o responsável |
 | `POST /viagens/{id}/despesas` | Só com a viagem `EM_ANDAMENTO` |
 | `PATCH /despesas/{id}`, `POST /despesas/{id}/cancelar` | Só as próprias, com a viagem em andamento |
 | `GET /viagens/{id}/historico` | Só eventos operacionais, no formato `{id, evento, ocorridoEm}` (sem `detalhes` nem autor) |
@@ -176,7 +176,7 @@ O teste de contrato (TESTES.md §3) compara as chaves **recursivamente** com est
 - Numa viagem cancelada, o motorista vê `status: "CANCELADA"`, mas **não** o motivo, que é administrativo.
 
 ### 5.3 `DespesaDto` (os dois papéis veem o mesmo formato)
-`{id, versao, viagemId, categoria, valor, litros, data, descricao, ocorridoEm, cancelada, motivoCancelamento}`. O motorista só recebe as despesas **que ele mesmo lançou** (SINCRONIZACAO.md §4.3). `litros` é texto com até 3 casas (`"480.5"`). Lançar responde `{despesa, avisos}` (ex.: `DATA_FORA_DO_PERIODO`).
+`{id, versao, viagemId, categoria, valor, litros, data, descricao, ocorridoEm, cancelada, motivoCancelamento, responsavelId}`. O motorista só recebe as despesas **que ele mesmo lançou** e as **multas em que ele é o responsável** (SINCRONIZACAO.md §4.3). `responsavelId` (desde a V7) só existe em multa: o gestor o envia ao lançar ou corrigir (em outra categoria, ele é descartado; usuário inexistente dá 400 `RESPONSAVEL_INVALIDO`); se o motorista o enviar, 422 `RESPONSAVEL_SO_GESTOR`. Para o motorista, o campo vem nulo, a não ser quando o responsável é ele mesmo. `litros` é texto com até 3 casas (`"480.5"`). Lançar responde `{despesa, avisos}` (ex.: `DATA_FORA_DO_PERIODO`).
 
 ### 5.4 `RecebimentoDto` (só gestor)
 `{id, versao, viagemId, valor, data, forma, descricao, estornado, motivoEstorno, criadoEm}`. Recebido acima do frete → 422 `RECEBIDO_ACIMA_DO_FRETE`; viagem cancelada → 422 `VIAGEM_CANCELADA` (estorno continua permitido).

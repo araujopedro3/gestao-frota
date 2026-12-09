@@ -19,10 +19,22 @@ import java.util.UUID;
 public class Despesa extends EntidadeComIdAtribuido {
 
     public enum Categoria {
-        COMBUSTIVEL, PEDAGIO, ALIMENTACAO, HOSPEDAGEM, MANUTENCAO, CHAPA, MULTA, OUTROS
+        COMBUSTIVEL, PEDAGIO, ALIMENTACAO, HOSPEDAGEM, MANUTENCAO, CHAPA, MULTA, OUTROS,
+        /** Fase 10 (V7): "Troca de peças" e "Reparos". Códigos curtos: a coluna tem 12 caracteres. */
+        TROCA_PECAS, REPARO
     }
 
-    public record Dados(Categoria categoria, BigDecimal valor, BigDecimal litros, LocalDate data, String descricao) {
+    /** {@code responsavelId}: só em multa (Fase 10, V7); em outra categoria é descartado. */
+    public record Dados(Categoria categoria, BigDecimal valor, BigDecimal litros, LocalDate data, String descricao,
+                        UUID responsavelId) {
+
+        public Dados(Categoria categoria, BigDecimal valor, BigDecimal litros, LocalDate data, String descricao) {
+            this(categoria, valor, litros, data, descricao, null);
+        }
+
+        public Dados comResponsavel(UUID responsavel) {
+            return new Dados(categoria, valor, litros, data, descricao, responsavel);
+        }
     }
 
     @Column(name = "viagem_id", nullable = false)
@@ -43,6 +55,10 @@ public class Despesa extends EntidadeComIdAtribuido {
 
     @Column(length = 500)
     private String descricao;
+
+    /** Fase 10 (V7): quem responde pela multa. Só em MULTA (CHECK no banco). */
+    @Column(name = "responsavel_id")
+    private UUID responsavelId;
 
     @Column(name = "ocorrido_em")
     private Instant ocorridoEm;
@@ -134,6 +150,13 @@ public class Despesa extends EntidadeComIdAtribuido {
         this.litros = d.litros();
         this.data = d.data();
         this.descricao = desc;
+        // Responsável só existe em multa: ao mudar a categoria, ele sai junto (a auditoria registra o antes).
+        this.responsavelId = d.categoria() == Categoria.MULTA ? d.responsavelId() : null;
+    }
+
+    /** Fase 10: a despesa aparece para este motorista? Lançada por ele, ou multa em que ele é o responsável. */
+    public boolean visivelPara(UUID motoristaId) {
+        return criadoPor.equals(motoristaId) || (categoria == Categoria.MULTA && motoristaId.equals(responsavelId));
     }
 
     public boolean valida() { return canceladoEm == null; }
@@ -143,6 +166,7 @@ public class Despesa extends EntidadeComIdAtribuido {
     public BigDecimal getLitros() { return litros; }
     public LocalDate getData() { return data; }
     public String getDescricao() { return descricao; }
+    public UUID getResponsavelId() { return responsavelId; }
     public Instant getOcorridoEm() { return ocorridoEm; }
     public UUID getCriadoPor() { return criadoPor; }
     public Instant getCriadoEm() { return criadoEm; }
@@ -152,6 +176,6 @@ public class Despesa extends EntidadeComIdAtribuido {
     public Instant getAtualizadoEm() { return atualizadoEm; }
 
     public Dados dados() {
-        return new Dados(categoria, valor, litros, data, descricao);
+        return new Dados(categoria, valor, litros, data, descricao, responsavelId);
     }
 }

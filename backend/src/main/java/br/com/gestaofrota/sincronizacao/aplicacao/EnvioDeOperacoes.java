@@ -263,7 +263,7 @@ public class EnvioDeOperacoes {
             case "REGISTRAR_DESPESA" -> {
                 exigirEntidade(op, "DESPESA");
                 Map<String, String> campos = new LinkedHashMap<>();
-                for (String c : List.of("categoria", "valor", "litros", "data", "descricao")) {
+                for (String c : List.of("categoria", "valor", "litros", "data", "descricao", "responsavelId")) {
                     campos.put(c, texto(d, c));
                 }
                 yield Efeito.de(despesas.lancarDeTexto(ator, uuid(d, "viagemId"), op.entidadeId(), campos,

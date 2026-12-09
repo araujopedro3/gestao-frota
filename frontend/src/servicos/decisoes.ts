@@ -42,6 +42,7 @@ export const NOME_CAMPO: Record<string, string> = {
   observacoes: 'Observações', valorFrete: 'Frete', motoristaId: 'Motorista', caminhaoId: 'Caminhão',
   dataSaida: 'Data de saída', dataChegada: 'Data de chegada', kmInicial: 'KM na saída', kmFinal: 'KM na chegada',
   categoria: 'Categoria', valor: 'Valor', litros: 'Litros', data: 'Data', descricao: 'Descrição',
+  responsavelId: 'Responsável pela multa',
 }
 
 export const NOME_OPERACAO: Record<string, string> = {
