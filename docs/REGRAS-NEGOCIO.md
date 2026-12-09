@@ -212,7 +212,7 @@ O consumo só é exibido se a viagem estiver concluída **e todas** as despesas 
 ### 9.5 Totais de um período, caminhão ou motorista
 - **Soma-se primeiro, divide-se depois.** O frete/KM de um mês é `Σ frete ÷ Σ KM`, e não a média dos frete/KM de cada viagem. Por exemplo, com uma viagem de 100 km a R$ 10/km e outra de 1.000 km a R$ 5/km, a média simples daria R$ 7,50, mas o real é (1.000 + 5.000) ÷ 1.100 = R$ 5,45/km.
 - **Os indicadores por KM só usam viagens com KM conhecido**, no numerador e no denominador. Uma viagem em andamento não entra no frete/KM, porque senão o frete dela entraria sem os quilômetros correspondentes.
-- **Período = data de saída da viagem**, para todos os valores daquela viagem: frete, despesas e recebimentos (D-017). Assim, as identidades **lucro = faturamento − despesas** e **a receber = faturamento − recebido** valem em qualquer recorte.
+- **Resultado do período = viagens concluídas pela data de chegada**, para todos os valores daquela viagem: frete e despesas. Se a chegada informada for depois do dia da finalização, vale o dia da finalização (D-038, que substituiu a data de saída da D-017, e D-054). Assim, a identidade **lucro = faturamento − despesas** vale em qualquer recorte. O caixa usa a data de cada lançamento.
 - **"A receber geral"** do painel considera todas as viagens válidas, sem filtro de período.
 - **Viagens canceladas** aparecem numa linha separada do painel ("despesas e recebimentos em viagens canceladas"), fora dos totais operacionais. Assim, dinheiro gasto ou recebido não some do relatório.
 
