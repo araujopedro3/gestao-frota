@@ -98,7 +98,18 @@ Paginação com `?pagina=0&tamanho=50` (máximo de 200). Filtros de período com
 - `GET /pendencias-da-frota` → recusas de motoristas ainda não tratadas: `{id, motorista, tipo, entidade, entidadeId, viagemId, viagem, codigo, mensagem, dados, criadoEmDispositivo, processadoEm, podeLancar}`.
 - `POST /pendencias-da-frota/{id}/lancar-como-administrativa` `{justificativa}` → `{despesaId}` (só `REGISTRAR_DESPESA`, senão 422 `NAO_E_DESPESA`; mesmo ID da despesa do aparelho). `POST /pendencias-da-frota/{id}/arquivar` `{justificativa}`. Tratada duas vezes → 409 `PENDENCIA_JA_TRATADA`.
 
-**Não há endpoint de painel nem de indicadores:** eles são calculados no aparelho (D-013).
+**Painel (Fase 7, D-038; só online):**
+- `GET /painel?de=AAAA-MM-DD&ate=AAAA-MM-DD[&caminhaoId=][&motoristaId=]` → `{de, ate, resultado, caixa, aReceberGeral, emAndamento, planejadas, mensal[], porCategoria[], porCaminhao[], porMotorista[], viagens[]}`.
+  - `resultado` = `{viagens, frete, despesas, lucro, margemPercentual, km, fretePorKm, custoPorKm, consumoKmPorLitro}`: só viagens **concluídas**, pelo mês da **chegada**; despesas não canceladas da viagem, de qualquer data.
+  - `caixa` = `{recebimentos, despesasPagas, saldo}`: pela data de cada lançamento, no período, de qualquer viagem.
+  - `aReceberGeral`: posição de hoje (frete − recebido das viagens não canceladas), sem período.
+  - `emAndamento`/`planejadas` = `{viagens, frete}`, sem período.
+  - `mensal[]` = `{mes: "AAAA-MM", frete, despesas, lucro}`, um por mês do período, inclusive vazio.
+  - `porCategoria[]` = `{categoria, total}`; `porCaminhao[]`/`porMotorista[]` = `{id, nome, detalhe (modelo), resultado}`, maior lucro primeiro.
+  - `viagens[]` = `{id, dataChegada, origem, destino, placa, motorista, frete, despesas, lucro, recebido, km}`, mais recente primeiro.
+  - Dinheiro em texto decimal; indicador sem base para o cálculo → `null`. Arredondamento meio-para-cima, 2 casas.
+  - Erros 400: `PERIODO_OBRIGATORIO`, `PERIODO_INVERTIDO`, `PERIODO_LONGO` (mais de 60 meses). Motorista → 403.
+- `GET /painel/planilha` (mesmos parâmetros) → arquivo `.xlsx` com as abas Resumo, Mensal, Despesas por categoria, Por caminhão, Por motorista e Viagens. Dinheiro como número com formato de moeda.
 
 ---
 

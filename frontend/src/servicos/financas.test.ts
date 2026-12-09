@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { centavos, indicadores } from './financas.ts'
+import casos from './casos-indicadores.json'
 
 describe('fórmulas da viagem (BigInt)', () => {
   it('reproduz o exemplo da especificação', () => {
@@ -34,4 +35,14 @@ describe('fórmulas da viagem (BigInt)', () => {
     expect(() => centavos('10,00')).toThrow()
     expect(centavos('1234.5')).toBe(123450n)
   })
+})
+
+describe('casos compartilhados com o servidor (D-013/D-038)', () => {
+  for (const c of casos.casos) {
+    it(c.nome, () => {
+      const r = indicadores(c.frete, c.despesas, c.km, null, c.litros)
+      const { fretePorTonelada: _semPeso, ...comuns } = r
+      expect(comuns).toEqual(c.esperado)
+    })
+  }
 })

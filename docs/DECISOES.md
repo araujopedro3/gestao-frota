@@ -211,3 +211,14 @@ Critérios: peso, funcionamento offline, licença livre, manutenção ativa. **L
 **Decisão:** quando o gestor está com internet e o servidor recusa a ação, o erro aparece no próprio formulário e a operação recusada sai das Pendências locais. Só as recusas que chegam depois (de algo feito sem internet) ficam em Pendências.
 **Motivo:** a pessoa já leu o erro e corrige ali mesmo; manter a pendência obrigaria a descartar algo já resolvido. O motorista mantém o comportamento da Fase 5 (aprovado). No servidor, a operação recusada continua registrada.
 
+### D-038 — Painel calculado no servidor, com as fórmulas conferidas contra o aparelho
+**Contexto:** a D-013 pôs as fórmulas só no aparelho, porque o painel precisaria funcionar offline. Na Fase 7 o usuário aprovou o painel **só online** (decisão B): somar meses de viagens no celular exigiria baixar tudo para o aparelho, e o gestor consulta o painel com internet.
+**Decisão:**
+- Módulo `relatorios`, só leitura: lê as tabelas por SQL e não chama nem é chamado por outro módulo (ArchUnit).
+- Resultado: só viagens concluídas, pelo mês da chegada. Caixa: pela data de cada recebimento e despesa. Viagens em andamento e planejadas aparecem num bloco separado. Canceladas ficam fora do resultado, mas o dinheiro que saiu nelas entra no caixa.
+- Consumo agregado: só com as viagens que têm litros informados, para não inflar o km/L.
+- A exceção prevista na D-013 se cumpre: as fórmulas existem em Java e em TypeScript, testadas com os **mesmos casos** em `frontend/src/servicos/casos-indicadores.json`.
+**Consequências:**
+- O painel não abre sem internet.
+- A ficha da viagem continua calculando no aparelho, também offline.
+- O Excel sai dos mesmos números da tela, gerados no servidor com o Apache POI.

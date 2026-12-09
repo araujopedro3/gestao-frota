@@ -1,0 +1,40 @@
+{
+  "comentario": "D-013/D-038: os MESMOS casos testam as fórmulas do aparelho (financas.ts, ficha da viagem) e do servidor (PainelDoGestor.java, painel). Se um lado mudar o arredondamento, o teste do outro lado não muda e quebra. Valores em texto decimal, como na API; null = não dá para calcular.",
+  "casos": [
+    {
+      "nome": "exemplo da especificação",
+      "frete": "10000.00", "despesas": "3600.00", "km": 1250, "litros": "600",
+      "esperado": { "lucro": "6400.00", "margemPercentual": "64.00", "fretePorKm": "8.00", "custoPorKm": "2.88", "consumoKmPorLitro": "2.08" }
+    },
+    {
+      "nome": "dízimas arredondadas meio-para-cima",
+      "frete": "10000.00", "despesas": "3645.50", "km": 1500, "litros": null,
+      "esperado": { "lucro": "6354.50", "margemPercentual": "63.55", "fretePorKm": "6.67", "custoPorKm": "2.43", "consumoKmPorLitro": null }
+    },
+    {
+      "nome": "prejuízo: o meio arredonda para longe do zero",
+      "frete": "200.00", "despesas": "200.01", "km": 2, "litros": null,
+      "esperado": { "lucro": "-0.01", "margemPercentual": "-0.01", "fretePorKm": "100.00", "custoPorKm": "100.01", "consumoKmPorLitro": null }
+    },
+    {
+      "nome": "centavos e mililitros",
+      "frete": "0.10", "despesas": "0.20", "km": 3, "litros": "0.001",
+      "esperado": { "lucro": "-0.10", "margemPercentual": "-100.00", "fretePorKm": "0.03", "custoPorKm": "0.07", "consumoKmPorLitro": "3000.00" }
+    },
+    {
+      "nome": "sem km: nada por km nem consumo",
+      "frete": "1000.00", "despesas": "1005.00", "km": null, "litros": "50",
+      "esperado": { "lucro": "-5.00", "margemPercentual": "-0.50", "fretePorKm": null, "custoPorKm": null, "consumoKmPorLitro": null }
+    },
+    {
+      "nome": "sem despesa e consumo com dízima",
+      "frete": "7000.00", "despesas": "0.00", "km": 1001, "litros": "3",
+      "esperado": { "lucro": "7000.00", "margemPercentual": "100.00", "fretePorKm": "6.99", "custoPorKm": "0.00", "consumoKmPorLitro": "333.67" }
+    },
+    {
+      "nome": "frete zero: sem margem",
+      "frete": "0.00", "despesas": "50.00", "km": 10, "litros": null,
+      "esperado": { "lucro": "-50.00", "margemPercentual": null, "fretePorKm": "0.00", "custoPorKm": "5.00", "consumoKmPorLitro": null }
+    }
+  ]
+}

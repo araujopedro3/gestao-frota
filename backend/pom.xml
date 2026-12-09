@@ -24,6 +24,12 @@
     </properties>
 
     <dependencies>
+        <!-- Fase 7: exportação do painel em Excel (.xlsx). Licença Apache 2.0, aprovada pelo usuário em 09/12/2026. -->
+        <dependency>
+            <groupId>org.apache.poi</groupId>
+            <artifactId>poi-ooxml</artifactId>
+            <version>6.0.0</version>
+        </dependency>
         <!-- No Spring Boot 4 os starters são modulares: o Flyway precisa do seu próprio starter para ser configurado. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

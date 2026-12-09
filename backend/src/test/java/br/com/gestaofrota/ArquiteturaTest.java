@@ -47,6 +47,21 @@ class ArquiteturaTest {
     @ArchTest
     static final ArchRule sincronizacaoSoPelaAplicacao = soPelaAplicacao("sincronizacao");
 
+    @ArchTest
+    static final ArchRule relatoriosSoPelaAplicacao = soPelaAplicacao("relatorios");
+
+    /** Relatórios é só leitura e fica na ponta: nenhum módulo depende dele, e ele não chama casos de uso alheios. */
+    @ArchTest
+    static final ArchRule ninguemDependeDosRelatorios = noClasses()
+        .that().resideOutsideOfPackage("br.com.gestaofrota.relatorios..")
+        .should().dependOnClassesThat().resideInAPackage("br.com.gestaofrota.relatorios..");
+
+    @ArchTest
+    static final ArchRule relatoriosNaoUsaOutrosModulos = noClasses()
+        .that().resideInAPackage("br.com.gestaofrota.relatorios..")
+        .should().dependOnClassesThat().resideInAnyPackage("br.com.gestaofrota.frota..", "br.com.gestaofrota.viagens..",
+            "br.com.gestaofrota.financeiro..", "br.com.gestaofrota.sincronizacao..");
+
     /** Ninguém depende da sincronização: ela é a ponta, que chama os casos de uso dos outros módulos. */
     @ArchTest
     static final ArchRule ninguemDependeDaSincronizacao = noClasses()
@@ -78,5 +93,5 @@ class ArquiteturaTest {
         .that().resideInAPackage("br.com.gestaofrota.compartilhado..")
         .should().dependOnClassesThat().resideInAnyPackage("br.com.gestaofrota.usuarios..",
             "br.com.gestaofrota.auditoria..", "br.com.gestaofrota.frota..", "br.com.gestaofrota.viagens..",
-            "br.com.gestaofrota.financeiro..", "br.com.gestaofrota.sincronizacao..");
+            "br.com.gestaofrota.financeiro..", "br.com.gestaofrota.sincronizacao..", "br.com.gestaofrota.relatorios..");
 }
