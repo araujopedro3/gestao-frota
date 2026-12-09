@@ -291,7 +291,7 @@ function TabelaGrupos({ grupos, caminhao = false }: { grupos: Grupo[]; caminhao?
       <table className="w-full min-w-[40rem] whitespace-nowrap text-left tabular-nums">
         <thead className="text-sm text-asfalto-suave">
           <tr>
-            <th className="sticky left-0 bg-superficie py-2 pr-4 font-semibold">{caminhao ? 'Caminhão' : 'Motorista'}</th>
+            <th className="sticky left-0 bg-fixa py-2 pr-4 font-semibold">{caminhao ? 'Caminhão' : 'Motorista'}</th>
             {colunas.map((c) => <th key={c} className="py-2 pl-4 text-right font-semibold">{c}</th>)}
           </tr>
         </thead>
@@ -300,7 +300,7 @@ function TabelaGrupos({ grupos, caminhao = false }: { grupos: Grupo[]; caminhao?
             const r = g.resultado
             return (
               <tr key={g.id} className="border-t border-linha">
-                <th scope="row" className="sticky left-0 bg-superficie py-2 pr-4 font-normal">
+                <th scope="row" className="sticky left-0 bg-fixa py-2 pr-4 font-normal">
                   {caminhao ? <Placa placa={g.nome} /> : g.nome}
                 </th>
                 <td className="py-2 pl-4 text-right">{r.viagens}</td>

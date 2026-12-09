@@ -302,3 +302,11 @@ Ver D-052. Sem migração e sem mudança no back-end.
 ### 7. Pendências
 - Publicada em 09/12/2026: CI verde e produção servindo a versão nova, com as fontes (`font/woff2`), o ícone novo e as fontes no cache offline. Falta o teste do usuário no aparelho.
 
+### 8. Correção depois do teste do usuário (09/12/2026)
+- **Encontrado pelo usuário no iPhone:** nas tabelas "Por caminhão" e "Por motorista" do Painel, as células da primeira coluna apareciam como pílulas com contorno.
+- **Causa:** a coluna presa (sticky) usa o fundo dos painéis, e a regra que arredonda os painéis e desenha o contorno pegava também as células.
+- **Correção:**
+  - células de tabela fora da regra dos painéis;
+  - a coluna presa ganhou uma cor própria e sempre opaca (`bg-fixa`). No vidro do computador, os números não aparecem mais por baixo dela ao rolar.
+- **Evidência:** capturas com a tabela rolada para o lado no celular e no computador; 125 testes, build e oxlint sem erros.
+

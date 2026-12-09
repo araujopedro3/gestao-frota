@@ -19,6 +19,7 @@
   --color-fundo: var(--fundo);                /* fundo da página (e texto sobre pílula clara) */
   --color-concreto: var(--poco);              /* áreas afundadas, hover discreto */
   --color-superficie: var(--superficie);      /* painéis */
+  --color-fixa: var(--fixa);                  /* coluna presa das tabelas: sempre opaca, no tom do painel */
   --color-campo: var(--campo);                /* campos de formulário */
   --color-linha: var(--borda);
   --color-placa: var(--azul);                 /* azul de destaque (texto, ícones, bordas) */
@@ -54,6 +55,7 @@
   --texto-2: #b6c0d0;
   --poco: rgba(4, 10, 32, 0.28);
   --superficie: #131b2e;                      /* sólida no celular; vidro nas telas grandes (abaixo) */
+  --fixa: var(--superficie);
   --campo: rgba(4, 10, 32, 0.32);
   --borda: rgba(255, 255, 255, 0.15);
   --azul: #7aa2ff;                            /* mais claro que o #5B8CFF do Lavacar: contraste AA como texto */
@@ -77,6 +79,7 @@
   --texto-2: #475266;
   --poco: #e3e9f3;
   --superficie: #ffffff;
+  --fixa: var(--superficie);
   --campo: #ffffff;
   --borda: #c3ccdb;
   --azul: #2f5fd0;
@@ -136,7 +139,7 @@
  * que um rounded-* ou shadow-* escrito na própria tela ainda vença. Botões, links e campos têm a própria borda.
  */
 @layer base {
-  .bg-superficie:not(button, a, input, select, textarea, span, li) {
+  .bg-superficie:not(button, a, input, select, textarea, span, li, th, td) {
     border-radius: 1.25rem;
     box-shadow: 0 0 0 1px var(--borda), 0 1px 2px rgba(15, 22, 38, 0.06);
   }
@@ -151,8 +154,11 @@
  * painel não desfoca de novo (o desfoque aninhado custa caro e não aparece).
  */
 @media (min-width: 1024px) and (prefers-reduced-transparency: no-preference) {
+  /* Sobre o vidro, a coluna presa precisa continuar opaca (senão os números aparecem por baixo ao rolar): um tom
+     sólido próximo do vidro sobre o fundo azul-marinho. */
+  :root[data-tema="escuro"] { --fixa: #1a2235; }
   /* Flutuantes (menu, sugestões, dica do gráfico) ficam sólidos, como as listas suspensas do Lavacar. */
-  :root[data-tema="escuro"] .bg-superficie:not(button, a, input, select, textarea, span, li, .absolute) {
+  :root[data-tema="escuro"] .bg-superficie:not(button, a, input, select, textarea, span, li, th, td, .absolute) {
     background:
       linear-gradient(to bottom, rgba(255, 255, 255, 0.06), transparent 34%),
       linear-gradient(135deg, rgba(225, 235, 255, 0.11), rgba(200, 215, 255, 0.045) 55%, rgba(205, 190, 255, 0.07));
@@ -161,7 +167,7 @@
     box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.09), 0 12px 30px rgba(2, 6, 22, 0.40),
       inset 0 1px 0 rgba(255, 255, 255, 0.10);
   }
-  :root[data-tema="escuro"] .bg-superficie .bg-superficie:not(button, a, input, select, textarea, span, li, .absolute) {
+  :root[data-tema="escuro"] .bg-superficie .bg-superficie:not(button, a, input, select, textarea, span, li, th, td, .absolute) {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
     box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
@@ -174,7 +180,7 @@
 @media print {
   :root, :root[data-tema] {
     color-scheme: light;
-    --fundo: #ffffff; --texto: #121722; --texto-2: #475266; --poco: #f1f4f9; --superficie: #ffffff;
+    --fundo: #ffffff; --fixa: #ffffff; --texto: #121722; --texto-2: #475266; --poco: #f1f4f9; --superficie: #ffffff;
     --campo: #ffffff; --borda: #c3ccdb; --azul: #2f5fd0; --vermelho: #b3261e; --verde: #0f7a55; --grade: #e3e6ee;
   }
   html, body { background: white !important; }
