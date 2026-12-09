@@ -246,6 +246,7 @@ function FormTransicao({ viagem, tipo, despesas, aoConcluir, aoFechar }: {
       e.preventDefault()
       void executar(async () => {
         const numero = Number(km.replace(/\D/g, ''))
+        if (data > hojeIso()) throw new Error('A data não pode ser depois de hoje.')
         aoConcluir(await enviar(tipo === 'iniciar'
           ? { tipo: 'INICIAR_VIAGEM', viagemId: viagem.id, km: numero, data, justificativa }
           : { tipo: 'FINALIZAR_VIAGEM', viagemId: viagem.id, km: numero, data, justificativa, observacao }))
@@ -258,7 +259,7 @@ function FormTransicao({ viagem, tipo, despesas, aoConcluir, aoFechar }: {
           placeholder={referenciaKm(tipo === 'iniciar' ? viagem.caminhao.ultimaKm : viagem.kmInicial)}
           ajuda={tipo === 'iniciar' && viagem.caminhao.ultimaKm != null ? 'Em cinza, o último KM registrado deste caminhão.' : undefined} />
         <Campo rotulo={tipo === 'iniciar' ? 'Data de saída' : 'Data de chegada'} type="date" value={data}
-          onChange={(e) => setData(e.target.value)} required />
+          max={hojeIso()} onChange={(e) => setData(e.target.value)} required />
       </div>
       <Texto rotulo="Justificativa" value={justificativa} required minLength={5}
         onChange={(e) => setJustificativa(e.target.value)} ajuda="Ex.: motorista ligou da estrada, sem internet." />

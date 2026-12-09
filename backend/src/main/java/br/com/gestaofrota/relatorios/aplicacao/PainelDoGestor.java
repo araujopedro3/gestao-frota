@@ -113,15 +113,24 @@ public class PainelDoGestor {
          AND (CAST(:motorista AS uuid) IS NULL OR v.motorista_id = CAST(:motorista AS uuid))
         """;
 
+    /**
+     * Data em que a viagem concluída entra no período: a chegada informada, ou o dia da finalização (horário de
+     * Brasília, relógio do servidor) se a chegada for depois dele. Antes da regra que barra data futura, a chegada
+     * foi usada como previsão, e a viagem já concluída ficava fora do lucro (correção da 10.5).
+     */
+    static final String DATA_DA_VIAGEM =
+        "LEAST(v.data_chegada, (v.finalizado_em AT TIME ZONE 'America/Sao_Paulo')::date)";
+
     private JdbcClient.StatementSpec comFiltro(String sql, Filtro f) {
-        return jdbc.sql(sql).param("de", f.de()).param("ate", f.ate())
+        return jdbc.sql(sql.replace("{DATA_DA_VIAGEM}", DATA_DA_VIAGEM)).param("de", f.de()).param("ate", f.ate())
             .param("caminhao", f.caminhaoId() == null ? null : f.caminhaoId().toString())
             .param("motorista", f.motoristaId() == null ? null : f.motoristaId().toString());
     }
 
     private List<ViagemNoPeriodo> viagensConcluidas(Filtro f) {
         return comFiltro("""
-            SELECT v.id, v.data_chegada, v.origem, v.destino, v.caminhao_id, c.placa, c.modelo, v.motorista_id,
+            SELECT v.id, {DATA_DA_VIAGEM} AS data_viagem, v.origem, v.destino, v.caminhao_id, c.placa, c.modelo,
+                   v.motorista_id,
                    u.nome AS motorista, v.valor_frete, v.km_final - v.km_inicial AS km,
                    COALESCE((SELECT sum(d.valor) FROM despesas d
                               WHERE d.viagem_id = v.id AND d.cancelado_em IS NULL), 0) AS despesas,
@@ -132,10 +141,10 @@ public class PainelDoGestor {
               FROM viagens v
               JOIN caminhoes c ON c.id = v.caminhao_id
               JOIN usuarios u ON u.id = v.motorista_id
-             WHERE v.status = 'CONCLUIDA' AND v.data_chegada BETWEEN :de AND :ate
-            """ + FILTRO_VIAGEM + " ORDER BY v.data_chegada DESC, v.id", f)
+             WHERE v.status = 'CONCLUIDA' AND {DATA_DA_VIAGEM} BETWEEN :de AND :ate
+            """ + FILTRO_VIAGEM + " ORDER BY data_viagem DESC, v.id", f)
             .query((rs, i) -> new ViagemNoPeriodo(rs.getObject("id", UUID.class),
-                rs.getObject("data_chegada", LocalDate.class), rs.getString("origem"), rs.getString("destino"),
+                rs.getObject("data_viagem", LocalDate.class), rs.getString("origem"), rs.getString("destino"),
                 rs.getObject("caminhao_id", UUID.class), rs.getString("placa"), rs.getString("modelo"),
                 rs.getObject("motorista_id", UUID.class), rs.getString("motorista"), rs.getBigDecimal("valor_frete"),
                 rs.getBigDecimal("despesas"), rs.getBigDecimal("recebido"), (Integer) rs.getObject("km"),
@@ -175,7 +184,7 @@ public class PainelDoGestor {
     private List<Categoria> porCategoria(Filtro f) {
         return comFiltro("""
             SELECT d.categoria, sum(d.valor) AS total FROM despesas d JOIN viagens v ON v.id = d.viagem_id
-             WHERE d.cancelado_em IS NULL AND v.status = 'CONCLUIDA' AND v.data_chegada BETWEEN :de AND :ate
+             WHERE d.cancelado_em IS NULL AND v.status = 'CONCLUIDA' AND {DATA_DA_VIAGEM} BETWEEN :de AND :ate
             """ + FILTRO_VIAGEM + " GROUP BY d.categoria ORDER BY total DESC, d.categoria", f)
             .query((rs, i) -> new Categoria(rs.getString("categoria"), rs.getBigDecimal("total"))).list();
     }

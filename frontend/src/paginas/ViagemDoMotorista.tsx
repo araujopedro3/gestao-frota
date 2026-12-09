@@ -186,6 +186,7 @@ function Transicao({ viagem: v, kmBase, despesas, aoConcluir, aoLancarDespesa }:
       const numero = Number(km.replace(/\D/g, ''))
       void executar(async () => {
         if (!numero) throw new Error('Informe o KM do painel.')
+        if (data > hojeIso()) throw new Error('A data não pode ser depois de hoje.')
         if (!iniciar && v.kmInicial !== null && numero < v.kmInicial) {
           throw new Error(`O KM da chegada não pode ser menor que o da saída (${formatarDecimal(String(v.kmInicial), 0)}).`)
         }
@@ -202,7 +203,7 @@ function Transicao({ viagem: v, kmBase, despesas, aoConcluir, aoLancarDespesa }:
           ajuda={iniciar
             ? (kmBase != null ? 'Em cinza, o último KM registrado deste caminhão. Digite o que o painel mostra agora.' : undefined)
             : (v.kmInicial !== null ? `Na saída: ${formatarDecimal(String(v.kmInicial), 0)}` : undefined)} />
-        <Campo rotulo={iniciar ? 'Data de saída' : 'Data de chegada'} type="date" value={data}
+        <Campo rotulo={iniciar ? 'Data de saída' : 'Data de chegada'} type="date" value={data} max={hojeIso()}
           onChange={(e) => setData(e.target.value)} required />
       </div>
       {!iniciar && (

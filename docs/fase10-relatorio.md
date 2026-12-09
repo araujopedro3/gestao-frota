@@ -338,3 +338,15 @@ Ver D-052. Sem migração e sem mudança no back-end.
   - a recarga única num aparelho real afetado (coberta por teste de componente);
   - Safari/iPhone.
 
+### 10. Viagem concluída fora do lucro operacional (09/12/2026)
+- **Relato:** a viagem de teste de hoje não entrava no lucro operacional.
+- **Causa** (conferida no banco de produção, só leitura): a chegada foi informada como 17/12, uma data futura usada como previsão, e o Painel conta as concluídas pela data de chegada até hoje. O dono confirmou que a viagem aparece ao estender o período.
+- **Correção (D-054):**
+  - o Painel e a planilha contam pela chegada ou pelo dia da finalização, o que vier primeiro;
+  - datas de saída e chegada no futuro passam a ser barradas.
+- **Testes:**
+  - back-end: **178, 0 falhas, 0 pulados**. Os 2 testes novos (viagem com chegada futura contada no dia da finalização; `DATA_NO_FUTURO` ao iniciar e ao finalizar) falham sem a correção, conferido;
+  - front-end: **133** (+1: data de chegada futura barrada no aparelho);
+  - build e oxlint sem erros.
+- **Não testado:** a correção de datas pelo gestor com data futura, que só tem a regra no domínio; o seletor de data do Safari com o limite `max`.
+

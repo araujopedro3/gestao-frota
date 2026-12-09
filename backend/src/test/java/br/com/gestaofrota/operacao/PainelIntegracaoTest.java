@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.BeforeEach;
@@ -177,6 +178,27 @@ class PainelIntegracaoTest {
         for (String campo : List.of("margemPercentual", "fretePorKm", "custoPorKm", "consumoKmPorLitro")) {
             assertThat(r.get(campo).isNull()).as(campo).isTrue();
         }
+    }
+
+    /**
+     * Correção da 10.5: viagem concluída hoje com uma chegada informada no futuro (era a previsão) conta no dia em
+     * que foi finalizada. Viagens assim existem em produção, de antes da regra que barra data futura; aqui a data é
+     * posta direto no banco porque a API já não a aceita.
+     */
+    @Test
+    void concluidaComChegadaFuturaContaNoDiaDaFinalizacao() throws Exception {
+        var ana = c.motorista("Ana Previsão");
+        String cam = c.caminhao(200_000).get("id").asString();
+        String v = criar(ana, cam, "3000.00");
+        transicao(v, "iniciar", 200_000, hoje);
+        transicao(v, "finalizar", 200_400, hoje);
+        jdbc.sql("UPDATE viagens SET data_chegada = :d WHERE id = :id")
+            .param("d", hoje.plusDays(8)).param("id", UUID.fromString(v)).update();
+
+        JsonNode p = painel("caminhaoId=" + cam);
+        assertThat(p.get("resultado").get("viagens").asInt()).isEqualTo(1);
+        assertThat(p.get("resultado").get("frete").asString()).isEqualTo("3000.00");
+        assertThat(p.get("viagens").get(0).get("dataChegada").asString()).isEqualTo(hoje.toString());
     }
 
     @Test

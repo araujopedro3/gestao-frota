@@ -100,7 +100,7 @@ Paginação com `?pagina=0&tamanho=50` (máximo de 200). Filtros de período com
 
 **Painel (Fase 7, D-038; só online):**
 - `GET /painel?de=AAAA-MM-DD&ate=AAAA-MM-DD[&caminhaoId=][&motoristaId=]` → `{de, ate, resultado, caixa, aReceberGeral, emAndamento, planejadas, mensal[], porCategoria[], porCaminhao[], porMotorista[], viagens[]}`.
-  - `resultado` = `{viagens, frete, despesas, lucro, margemPercentual, km, fretePorKm, custoPorKm, consumoKmPorLitro}`: só viagens **concluídas**, pelo mês da **chegada**; despesas não canceladas da viagem, de qualquer data.
+  - `resultado` = `{viagens, frete, despesas, lucro, margemPercentual, km, fretePorKm, custoPorKm, consumoKmPorLitro}`: só viagens **concluídas**, pela data da **chegada**, ou pelo dia da finalização (Brasília, relógio do servidor) quando a chegada informada é posterior a ele (D-054). É essa a data que `viagens[].dataChegada` traz; despesas não canceladas da viagem, de qualquer data.
   - `caixa` = `{recebimentos, despesasPagas, saldo}`: pela data de cada lançamento, no período, de qualquer viagem.
   - `aReceberGeral`: posição de hoje (frete − recebido das viagens não canceladas), sem período.
   - `emAndamento`/`planejadas` = `{viagens, frete}`, sem período.

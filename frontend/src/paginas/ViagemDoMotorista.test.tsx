@@ -103,6 +103,18 @@ describe('viagem do motorista', () => {
     expect(await banco.fila.count()).toBe(0)
   })
 
+  it('data de chegada depois de hoje é barrada no aparelho (a previsão tem campo próprio)', async () => {
+    const chamar: Chamada = async () => { throw new ApiErro(0, 'SEM_CONEXAO', 'Sem conexão') }
+    const banco = await montar(chamar)
+    await banco.viagens.put({ ...planejada, status: 'EM_ANDAMENTO', kmInicial: 100000, dataSaida: '2026-12-08' })
+
+    fireEvent.change(await screen.findByLabelText('KM do painel na chegada'), { target: { value: '100500' } })
+    fireEvent.change(screen.getByLabelText('Data de chegada'), { target: { value: '2999-01-01' } })
+    fireEvent.submit(screen.getByRole('button', { name: 'Finalizar viagem' }).closest('form')!)
+    expect(await screen.findByText(/não pode ser depois de hoje/)).toBeTruthy()
+    expect(await banco.fila.count()).toBe(0)
+  })
+
   it('finalizar (10.1): lembra o que foi lançado, abre a despesa sem perder o KM e leva a observação na fila', async () => {
     const chamar: Chamada = async () => { throw new ApiErro(0, 'SEM_CONEXAO', 'Sem conexão') }
     const emAndamento: ViagemMotorista = { ...planejada, status: 'EM_ANDAMENTO', kmInicial: 100000, dataSaida: '2026-12-08' }

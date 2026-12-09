@@ -130,6 +130,9 @@ class ViagensIntegracaoTest {
         String id = criada.get("viagem").get("id").asString();
         assertThat(criada.get("viagem").get("status").asString()).isEqualTo("PLANEJADA");
 
+        api.postCom(m.tokenAcesso(), "/api/motorista/viagens/" + id + "/iniciar",
+                Map.of("kmInicial", 100_050, "dataSaida", Cenario.hoje().plusDays(1).toString()))
+            .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.codigo").value("DATA_NO_FUTURO"));
         // KM 100050 com o último conhecido 100000: KM_DIVERGENTE (K1), segue em frente.
         JsonNode inicio = api.ler(api.postCom(m.tokenAcesso(), "/api/motorista/viagens/" + id + "/iniciar",
             Map.of("kmInicial", 100_050, "dataSaida", Cenario.hoje().toString())).andExpect(status().isOk()));
@@ -143,6 +146,11 @@ class ViagensIntegracaoTest {
         api.postCom(m.tokenAcesso(), "/api/motorista/viagens/" + id + "/finalizar",
                 Map.of("kmFinal", 100_000, "dataChegada", Cenario.hoje().toString()))
             .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.codigo").value("KM_FINAL_MENOR_QUE_INICIAL"));
+        // Data no futuro (horário de Brasília) não é aceita: a previsão tem o campo próprio (correção da 10.5).
+        String amanha = Cenario.hoje().plusDays(1).toString();
+        api.postCom(m.tokenAcesso(), "/api/motorista/viagens/" + id + "/finalizar",
+                Map.of("kmFinal", 101_300, "dataChegada", amanha))
+            .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.codigo").value("DATA_NO_FUTURO"));
         c.finalizar(m, id, 101_300);
 
         JsonNode ficha = api.ler(api.getCom(c.gestor(), "/api/gestor/viagens/" + id).andExpect(status().isOk()));

@@ -224,6 +224,8 @@ public class Viagem extends EntidadeComIdAtribuido {
         tocar(gestorId, agora);
     }
 
+    private static final java.time.ZoneId FUSO = java.time.ZoneId.of("America/Sao_Paulo");
+
     // ------------------------------------------------------------------ transições de estado
 
     /** V13: iniciar exige KM inicial e data de saída. {@code quem} é o motorista ou o gestor em nome dele (D-011). */
@@ -233,6 +235,7 @@ public class Viagem extends EntidadeComIdAtribuido {
         }
         exigirKm(km);
         exigirData(data, "a data de saída");
+        exigirNaoFutura(data, agora);
         kmInicial = km;
         dataSaida = data;
         iniciadoEm = agora;
@@ -251,6 +254,7 @@ public class Viagem extends EntidadeComIdAtribuido {
         exigirData(data, "a data de chegada");
         exigirKmFinalValido(kmInicial, km);
         exigirDatasValidas(dataSaida, data);
+        exigirNaoFutura(data, agora);
         String obs = opcional(observacao, "a observação da finalização", 1000);
         kmFinal = km;
         observacoesFinalizacao = obs;
@@ -305,6 +309,8 @@ public class Viagem extends EntidadeComIdAtribuido {
         LocalDate saida = novaSaida != null ? novaSaida : dataSaida;
         LocalDate chegada = novaChegada != null ? novaChegada : dataChegada;
         exigirDatasValidas(saida, chegada);
+        exigirNaoFutura(saida, agora);
+        exigirNaoFutura(chegada, agora);
         dataSaida = saida;
         dataChegada = chegada;
         tocar(gestorId, agora);
@@ -404,6 +410,17 @@ public class Viagem extends EntidadeComIdAtribuido {
         if (fim < inicial) {
             throw ErroAplicacao.regra("KM_FINAL_MENOR_QUE_INICIAL",
                 "O KM final (" + fim + ") não pode ser menor que o KM inicial (" + inicial + ").");
+        }
+    }
+
+    /**
+     * Saída e chegada são o que aconteceu, não previsão (para isso há a data prevista de entrega): não podem ser
+     * depois de hoje no horário de Brasília, pelo relógio do servidor. Uma chegada futura tirava a viagem concluída
+     * do lucro do Painel (correção da 10.5).
+     */
+    private static void exigirNaoFutura(LocalDate data, Instant agora) {
+        if (data != null && data.isAfter(LocalDate.ofInstant(agora, FUSO))) {
+            throw ErroAplicacao.regra("DATA_NO_FUTURO", "A data não pode ser depois de hoje.");
         }
     }
 

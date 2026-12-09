@@ -329,3 +329,10 @@ Critérios: peso, funcionamento offline, licença livre, manutenção ativa. **L
 - **Aparelhos já afetados:** uma recarga única (`meta.recarga = 10.5.1`). Na primeira rodada com internet, os dados vindos do servidor são trocados pelos novos **na mesma transação da primeira página**. Sem internet, nada é apagado; a fila nunca é apagada.
 - **Risco coberto também no sentido inverso:** uma aba do motorista que recebesse o token do gestor guardaria dados financeiros no armazenamento do aparelho. As mesmas conferências impedem isso.
 
+### D-054 — Viagem concluída conta no lucro mesmo com chegada "prevista" (correção depois da 10.5)
+- **Problema (09/12/2026):** a viagem de teste foi finalizada hoje com a chegada em 17/12, usada como previsão. O Painel conta as concluídas pela data de chegada, e o período padrão termina hoje. Por isso a viagem ficou fora do lucro operacional.
+- **Decisão do dono:** viagem concluída conta, mesmo que antes da data prevista.
+- **Painel e planilha:** a data da viagem no período passa a ser `LEAST(data_chegada, dia de finalizado_em em Brasília)`. O dia da finalização vem do relógio do servidor, então o relógio do celular não interfere. Uma finalização feita sem internet e enviada dias depois continua contando pela chegada informada, que é a mais antiga das duas. Nenhum dado gravado é alterado, e não há migração.
+- **Daqui para frente:** saída e chegada não podem ser depois de hoje (`DATA_NO_FUTURO`, regra V2a), no aparelho e no servidor, inclusive na correção de datas pelo gestor. A previsão tem o campo próprio (data prevista de entrega, 10.3).
+- **Risco aceito:** um celular com o relógio adiantado, sem internet, pode aceitar uma data que o servidor depois recusa. A operação vai para Pendências, como as outras recusas.
+

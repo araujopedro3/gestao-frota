@@ -80,6 +80,7 @@ PLANEJADA ───────────────────────�
 |---|---|---|
 | V1 | KM final ≥ KM inicial | Domínio + `CHECK` |
 | V2 | Data de chegada ≥ data de saída | Domínio + `CHECK` |
+| V2a | Saída e chegada não podem ser depois de hoje (Brasília, relógio do servidor): `DATA_NO_FUTURO`. Vale para iniciar, finalizar e para a correção de datas pelo gestor. A previsão usa a data prevista de entrega (D-054) | Domínio + aparelho |
 | V3 | Peso acima da capacidade do caminhão gera **aviso** (`PESO_ACIMA_DA_CAPACIDADE`), sem bloquear. O aviso volta na resposta e é registrado no histórico | Caso de uso |
 | V4 | Motorista só lança despesa na **sua** viagem `EM_ANDAMENTO` | Caso de uso |
 | V5 | Motorista só opera as **suas** viagens | Caso de uso (consulta filtrada pelo dono) |
