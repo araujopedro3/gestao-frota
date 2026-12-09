@@ -252,6 +252,16 @@ public class GestaoDeViagens {
         "valorFrete", "motoristaId", "caminhaoId", "dataSaida", "dataChegada", "kmInicial", "kmFinal");
     private static final Set<String> NUMERICOS = Set.of("pesoKg", "valorFrete", "kmInicial", "kmFinal");
 
+    /**
+     * "Origem → destino", ou vazio se a viagem não existe. Não lança erro de propósito: quem chama dentro de outra
+     * transação não pode "engolir" uma exceção deste método, porque o Spring já teria marcado a transação inteira
+     * para ser desfeita (UnexpectedRollbackException).
+     */
+    @Transactional(readOnly = true)
+    public java.util.Optional<String> trajeto(UUID id) {
+        return viagens.findById(id).map(v -> v.getOrigem() + " → " + v.getDestino());
+    }
+
     /** Valores atuais dos campos, em texto no formato da API (o mesmo do valor-base que o aparelho manda). */
     @Transactional(readOnly = true)
     public Map<String, String> valoresDosCampos(UUID id) {

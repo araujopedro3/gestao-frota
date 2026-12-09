@@ -198,13 +198,9 @@ public class PendenciasDaFrota {
         return null;
     }
 
+    /** Recusa com viagem inexistente (ex.: NAO_ENCONTRADO) também é listada, só sem o trajeto. */
     private String rota(UUID viagemId) {
-        try {
-            Map<String, String> v = viagens.valoresDosCampos(viagemId);
-            return v.get("origem") + " → " + v.get("destino");
-        } catch (ErroAplicacao e) {
-            return null;
-        }
+        return viagens.trajeto(viagemId).orElse(null);
     }
 
     private static void exigirJustificativa(String justificativa) {

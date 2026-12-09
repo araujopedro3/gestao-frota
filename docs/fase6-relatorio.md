@@ -17,7 +17,8 @@ Decisões do plano (aprovado em 08/12/2026): (A) aprovar/desativar usuário, rev
 - **Aparelho:** o gestor usa o mesmo motor de sincronização do motorista. Viagens, Ficha, Caminhões e Alertas de KM abrem e funcionam sem internet, com o selo "Aguardando envio". Os totais são somados no aparelho (D-035). Pendências passou a existir também para o gestor, e o aplicativo abre sem internet para o último perfil conectado, motorista ou gestor.
 - **Correções encontradas no caminho:**
   - uma ação feita durante uma rodada de sincronização dizia "guardado no aparelho" mesmo com internet (corrida no provedor, que já existia);
-  - uma recusa mostrada no formulário também ia para Pendências (D-037).
+  - uma recusa mostrada no formulário também ia para Pendências (D-037);
+  - **achado pelo CI:** a lista de Pendências da frota dava erro 500 sempre que existia uma recusa de motorista apontando para viagem inexistente. A busca do trajeto lançava erro dentro da transação da listagem, e o Spring desfazia tudo mesmo com o erro capturado. Corrigido com `GestaoDeViagens.trajeto`, que não lança erro, e com um teste de regressão que falhava antes da correção.
 
 ## 2. Arquivos principais
 
@@ -51,7 +52,7 @@ Exemplo que guiou o desenho: o gestor muda o frete no celular, sem sinal, e o es
 
 ## 4. Testes, com evidência
 
-- **Back-end:** `./mvnw verify` → `Tests run: 94, Failures: 0, Errors: 0` e `BUILD SUCCESS`, com PostgreSQL real via Testcontainers e as regras do ArchUnit. Destaques:
+- **Back-end:** `./mvnw verify` → `Tests run: 95, Failures: 0, Errors: 0` e `BUILD SUCCESS`, com PostgreSQL real via Testcontainers e as regras do ArchUnit. Destaques:
   - o contrato compara cada item do pull do gestor com a rota online;
   - um dia offline do gestor (7 operações dependentes) vai em um lote, e reenviar o lote não duplica nada;
   - motorista que tenta operações do gestor recebe `PERMISSAO_NEGADA`;

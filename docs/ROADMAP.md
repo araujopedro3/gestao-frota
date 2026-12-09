@@ -9,7 +9,7 @@ Cada fase depende da aprovação da anterior. Legenda: ✅ concluída · 🟡 pa
 | 3 | Fundação técnica e autenticação | ✅ | Aprovada em 07/12/2026. Publicada no Render (42 testes no back-end, 15 no front-end; subida 31,7 s). [Relatório](fase3-relatorio.md) |
 | 4 | Gestão da frota e financeiro | ✅ | Aprovada em 08/12/2026, depois de testada pelo usuário em produção (66 testes no back-end, 24 no front-end). [Relatório](fase4-relatorio.md) |
 | 5 | Offline do motorista | ✅ | Aprovada em 08/12/2026, depois de testada pelo usuário em produção (82 testes no back-end, 49 no front-end, com as melhorias pedidas na aprovação). [Relatório](fase5-relatorio.md) |
-| 6 | Offline do gestor e conflitos | 🟡 | Etapas 1 e 2 implementadas e testadas localmente em 08/12/2026 (94 testes no back-end, 59 no front-end, roteiros no Chromium com a rede cortada). Falta publicar e a aprovação do usuário. [Relatório](fase6-relatorio.md) |
+| 6 | Offline do gestor e conflitos | 🟡 | Etapas 1 e 2 implementadas e testadas localmente em 08/12/2026 (95 testes no back-end, 59 no front-end, roteiros no Chromium com a rede cortada). Falta publicar e a aprovação do usuário. [Relatório](fase6-relatorio.md) |
 | 7 | Painel e relatórios | ⏳ | |
 | 8 | Backup e recuperação | ⏳ | |
 | 9 | PWA final e produção | ⏳ | |

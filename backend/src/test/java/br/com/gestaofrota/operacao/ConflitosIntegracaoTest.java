@@ -157,6 +157,22 @@ class ConflitosIntegracaoTest {
     }
 
     /**
+     * Regressão (CI da Fase 6): uma recusa apontando para viagem que não existe derrubava a lista inteira com 500.
+     * A busca do trajeto lançava erro dentro da transação da listagem; capturar a exceção não bastava, porque o
+     * Spring já tinha marcado a transação para ser desfeita.
+     */
+    @Test
+    void pendenciaDeViagemInexistenteNaoDerrubaALista() throws Exception {
+        var s = c.motorista("Viagem Fantasma");
+        var despesa = op(s, "REGISTRAR_DESPESA", "DESPESA", UUID.randomUUID().toString(), Map.of(
+            "viagemId", UUID.randomUUID().toString(), "categoria", "PEDAGIO", "valor", "10.00",
+            "data", Cenario.hoje().toString()));
+        assertThat(push(s, despesa).get(0).get("situacao").asString()).isEqualTo("REJEITADA");
+        JsonNode p = pendenciaDa(despesa);
+        assertThat(p.get("viagem").isNull()).isTrue();
+    }
+
+    /**
      * Cancelamento com operações pendentes: o motorista, offline, lançou uma despesa e finalizou uma viagem que o
      * gestor cancelou. As duas são recusadas e aparecem nas Pendências da frota; a despesa vira administrativa
      * (DS8), a finalização é arquivada com justificativa. Nada some sem rastro.
