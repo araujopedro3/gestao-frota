@@ -82,8 +82,10 @@ Testes novos, por comportamento: lote > 256 KB → 413 e 200 KB passa; outra rot
 
 ## 9. Situação
 
-🟡 Publicada; aguardando os testes nos aparelhos reais. Em produção, um corpo de 300 KB **sem login** recebe 401 (a segurança responde antes do limite de tamanho, e o corpo não é lido); o 413 com sessão está coberto pelo `LimiteDoCorpoIntegracaoTest`.
+✅ **Aprovada pelo usuário em 09/12/2026**, depois de testar no iPhone ("pelo que testei no iOS está correto"). Registro do que essa aprovação cobre e do que não cobre:
+- **iPhone:** testado pelo usuário, sem falhas relatadas. Os itens de **persistência ao longo de dias** (B6: 3 dias sem abrir; B7: fila de um dia para o outro) não podiam estar prontos no dia da publicação; ficam como observação contínua. Se o iPhone pedir login ou perder a fila depois de alguns dias, isso vira correção.
+- **Android:** não relatado. O Chromium confirmou que o app é instalável e abre offline, mas um aparelho Android real não foi testado.
 
 ## 10. Posso seguir para a próxima fase?
 
-Ainda não recomendo: primeiro a publicação desta fase (push, que o Render publica) e os testes do roteiro no seu Android e iPhone. A Fase 10 pode ser planejada em paralelo, se você preferir.
+Sim: o usuário aprovou e pediu para prosseguir. Próximo passo: plano da Fase 10.
