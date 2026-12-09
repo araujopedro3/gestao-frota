@@ -53,6 +53,15 @@ class ArquiteturaTest {
     @ArchTest
     static final ArchRule backupSoPelaAplicacao = soPelaAplicacao("backup");
 
+    @ArchTest
+    static final ArchRule notificacoesSoPelaAplicacao = soPelaAplicacao("notificacoes");
+
+    /** Notificações ficam na ponta (10.7): ouvem os eventos das viagens, e ninguém depende delas. */
+    @ArchTest
+    static final ArchRule ninguemDependeDasNotificacoes = noClasses()
+        .that().resideOutsideOfPackage("br.com.gestaofrota.notificacoes..")
+        .should().dependOnClassesThat().resideInAPackage("br.com.gestaofrota.notificacoes..");
+
     /**
      * A ferramenta de backup roda fora do Spring (GitHub Actions): não usa outros módulos nem o Spring, e nenhuma
      * classe do sistema a chama. Ela conversa com o banco só por JDBC e pelos programas pg_dump/pg_restore.

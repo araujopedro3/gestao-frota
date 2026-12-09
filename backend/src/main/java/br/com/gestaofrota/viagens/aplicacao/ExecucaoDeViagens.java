@@ -48,10 +48,12 @@ public class ExecucaoDeViagens {
     private final RegistroDeAlteracoes alteracoes;
     private final ConsultaDeViagens consulta;
     private final Clock relogio;
+    private final org.springframework.context.ApplicationEventPublisher eventos;
 
     ExecucaoDeViagens(ViagemRepositorio viagens, RegistroKmRepositorio registrosKm, CaminhoesParaViagens caminhoes,
                       UsuariosParaOutrosModulos usuarios, HistoricoDeViagens historico, Auditoria auditoria,
-                      RegistroDeAlteracoes alteracoes, ConsultaDeViagens consulta, Clock relogio) {
+                      RegistroDeAlteracoes alteracoes, ConsultaDeViagens consulta, Clock relogio,
+                      org.springframework.context.ApplicationEventPublisher eventos) {
         this.viagens = viagens;
         this.registrosKm = registrosKm;
         this.caminhoes = caminhoes;
@@ -61,6 +63,7 @@ public class ExecucaoDeViagens {
         this.alteracoes = alteracoes;
         this.consulta = consulta;
         this.relogio = relogio;
+        this.eventos = eventos;
     }
 
     @Transactional
@@ -100,6 +103,8 @@ public class ExecucaoDeViagens {
                     "diferenca", registro.getDivergencia()), ator.usuarioId(), ator.dispositivoId());
         }
         auditar(ator, v, "INICIO", detalhes, t.justificativa());
+        eventos.publishEvent(new ViagemMudouDeEtapa(v.getId(), ViagemMudouDeEtapa.Etapa.INICIADA, v.getMotoristaId(),
+            ator.usuarioId()));
         alteracoes.registrar(RegistroDeAlteracoes.Entidade.VIAGEM, v.getId(), v.getMotoristaId());
         return new Resultado<>(consulta.paraQuem(ator, v), avisos);
     }
@@ -128,6 +133,8 @@ public class ExecucaoDeViagens {
         historico.registrar(v.getId(), v.getMotoristaId(), HistoricoDeViagens.Evento.FINALIZADA, detalhes,
             ator.usuarioId(), ator.dispositivoId());
         auditar(ator, v, "FINALIZACAO", detalhes, t.justificativa());
+        eventos.publishEvent(new ViagemMudouDeEtapa(v.getId(), ViagemMudouDeEtapa.Etapa.FINALIZADA, v.getMotoristaId(),
+            ator.usuarioId()));
         alteracoes.registrar(RegistroDeAlteracoes.Entidade.VIAGEM, v.getId(), v.getMotoristaId());
         // O KM do caminhão mudou: as próximas viagens planejadas com ele mostram outra referência de KM na saída,
         // então também precisam chegar de novo ao aparelho de quem vai dirigi-las.

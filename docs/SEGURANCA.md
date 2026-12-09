@@ -154,6 +154,9 @@ Cada registro guarda **quem** (usuário), **de onde** (aparelho), **o quê** (en
 | Ameaça | Mitigação |
 |---|---|
 | Motorista troca o ID na URL para ver outra viagem | Consulta filtrada pelo dono → 404 |
+| Inscrição de push com endereço interno, para o servidor fazer requisições por alguém (SSRF) | Só HTTPS e só os serviços de push dos navegadores (Google, Apple, Mozilla, Microsoft); sem seguir redirecionamento; chave do aparelho validada como ponto P-256 (D-056) |
+| Notificação expõe dado financeiro na tela bloqueada | O texto leva só rota, placa, motorista, data e hora; o teste decifra a mensagem e confere que o frete não vai junto. A mensagem é cifrada para o aparelho (RFC 8291): o serviço de push não lê |
+| Celular dividido recebe os avisos da pessoa anterior | Ao sair da conta, a inscrição é cancelada; se outra pessoa ativar no mesmo aparelho, a inscrição passa para ela |
 | Motorista inspeciona o JSON em busca do frete | O campo não existe no DTO; teste de contrato com lista de chaves permitidas |
 | Cadastro com `"papel": "GESTOR"` | O DTO de cadastro não tem esse campo; teste específico |
 | Dois "primeiros cadastros" simultâneos | `UPDATE` condicional atômico na tabela `sistema` + teste de concorrência |

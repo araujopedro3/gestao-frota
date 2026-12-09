@@ -98,6 +98,13 @@ Paginação com `?pagina=0&tamanho=50` (máximo de 200). Filtros de período com
 - `GET /pendencias-da-frota` → recusas de motoristas ainda não tratadas: `{id, motorista, tipo, entidade, entidadeId, viagemId, viagem, codigo, mensagem, dados, criadoEmDispositivo, processadoEm, podeLancar}`.
 - `POST /pendencias-da-frota/{id}/lancar-como-administrativa` `{justificativa}` → `{despesaId}` (só `REGISTRAR_DESPESA`, senão 422 `NAO_E_DESPESA`; mesmo ID da despesa do aparelho). `POST /pendencias-da-frota/{id}/arquivar` `{justificativa}`. Tratada duas vezes → 409 `PENDENCIA_JA_TRATADA`.
 
+**Notificações (etapa 10.7, D-056; qualquer pessoa logada, cada uma só a própria inscrição):**
+- `GET /api/notificacoes/chave` → `{chavePublica}` (VAPID, base64 de URL), ou `null` quando o envio está desligado no servidor.
+- `GET /api/notificacoes/inscricao?endpoint=` → `{ativo}`: este aparelho está ativo para quem pergunta.
+- `POST /api/notificacoes/inscricao` com o `PushSubscription.toJSON()` do navegador (`{endpoint, keys: {p256dh, auth}}`) → 204. Endereço fora dos serviços de push conhecidos ou chave inválida → 400 `INSCRICAO_INVALIDA`; envio desligado → 422 `NOTIFICACOES_DESLIGADAS`. Se o aparelho já era de outra pessoa, a inscrição passa para quem ativou.
+- `POST /api/notificacoes/inscricao/cancelar` `{endpoint}` → 204 (só desativa a inscrição de quem pede).
+- Mensagem entregue ao aparelho (cifrada, aes128gcm): `{titulo, corpo, url, tag}`. Sem valores.
+
 **Painel (Fase 7, D-038; só online):**
 - `GET /painel?de=AAAA-MM-DD&ate=AAAA-MM-DD[&caminhaoId=][&motoristaId=]` → `{de, ate, resultado, caixa, aReceberGeral, emAndamento, planejadas, mensal[], porCategoria[], porCaminhao[], porMotorista[], viagens[]}`.
   - `resultado` = `{viagens, frete, despesas, lucro, margemPercentual, km, fretePorKm, custoPorKm, consumoKmPorLitro}`: só viagens **concluídas**, pela data da **chegada**, ou pelo dia da finalização (Brasília, relógio do servidor) quando a chegada informada é posterior a ele (D-054). É essa a data que `viagens[].dataChegada` traz; despesas não canceladas da viagem, de qualquer data.

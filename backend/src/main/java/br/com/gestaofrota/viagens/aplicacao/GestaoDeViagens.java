@@ -97,6 +97,8 @@ public class GestaoDeViagens {
         auditoria.registrar(Auditoria.Registro.de(ator.usuarioId(), ator.dispositivoId(), "VIAGEM", v.getId(),
             "CRIACAO").comAntesEDepois(null, retrato(v)));
         alteracoes.registrar(RegistroDeAlteracoes.Entidade.VIAGEM, v.getId(), v.getMotoristaId());
+        eventos.publishEvent(new ViagemMudouDeEtapa(v.getId(), ViagemMudouDeEtapa.Etapa.CRIADA, v.getMotoristaId(),
+            ator.usuarioId()));
         return new Resultado<>(gestor(ator, v), avisos);
     }
 

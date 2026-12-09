@@ -42,6 +42,14 @@ Em **Minha conta → Este aparelho**:
 
 Quando houver uma versão nova, aparece **"Nova versão do aplicativo disponível."** Toque em **Atualizar agora** quando for conveniente (de preferência com tudo enviado). Nada é perdido: a fila continua guardada.
 
+## Notificações
+
+- Em **Menu → Minha conta → Notificações**, toque em **Ativar notificações** e aceite o pedido do aparelho.
+- **Motorista:** recebe um aviso quando uma viagem nova for passada para ele. **Gestor:** quando uma viagem for iniciada ou finalizada.
+- **iPhone:** só funciona com o aplicativo instalado na tela de início (iOS 16.4 ou mais novo) e aberto pelo ícone. No Safari comum, a opção não aparece.
+- O aviso nunca mostra valores. Ao sair da conta, o aparelho deixa de receber.
+- Se aparecer "bloqueadas", libere as notificações do aplicativo nas configurações do celular.
+
 ## Sair da conta
 
 - **Motorista:** "Sair" desconecta a conta, mas os dados continuam no celular para a próxima entrada.

@@ -343,3 +343,14 @@ Critérios: peso, funcionamento offline, licença livre, manutenção ativa. **L
 - **Custo aceito:** no iPhone, salvar o PDF passa pela tela de impressão (Compartilhar, Salvar em Arquivos). Não é um download direto.
 - **Fica para a 10.8:** as referências dos anexos no comprovante.
 
+### D-056 — Notificações Web Push com fila no banco e criptografia própria (etapa 10.7)
+- **Quem recebe:** o motorista, quando uma viagem nova é dele (criada ou passada para ele); os gestores, quando uma viagem é iniciada ou finalizada. Quem fez a ação não recebe. Só recebe quem ativou em "Minha conta".
+- **Garantias:** o módulo de viagens publica `ViagemMudouDeEtapa` dentro da transação, e a notificação é gravada na **mesma transação** (tabela `notificacoes`, migração V9). Se a ação for desfeita, a notificação some junto. Reenvios idempotentes não publicam o evento. Uma ação offline é notificada uma vez, quando chega ao servidor.
+- **Envio:** periódico, com tentativas em 1, 5, 15 e 60 minutos. Depois de 5 tentativas ou 24 horas, desiste. Resposta 404 ou 410 desativa a inscrição. O reenvio leva a mesma etiqueta (`tag`), e o aparelho substitui em vez de duplicar.
+- **Custo do Neon:** o envio só consulta o banco quando sabe que há algo a enviar (depois de um evento, na hora de uma tentativa marcada ou quando o servidor liga). Consultar a cada poucos segundos manteria o Neon acordado e gastaria as horas gratuitas.
+- **Sem biblioteca nova:** a cifra (RFC 8291/8188) e o VAPID (RFC 8292) usam só o que o Java traz. A cifra foi conferida byte a byte contra o exemplo do apêndice A da RFC 8291. A alternativa era uma biblioteca de terceiros sem manutenção, que traz outras dependências junto.
+- **Privacidade:** o texto leva só rota, placa, motorista, data e hora, nunca valores, porque aparece na tela bloqueada. A mensagem é cifrada para o aparelho, e o serviço de push não consegue lê-la.
+- **Segurança:** o servidor só envia para os serviços de push dos navegadores, por HTTPS e sem seguir redirecionamento (evita SSRF). Ao sair da conta, a inscrição do aparelho é cancelada.
+- **Configuração:** VAPID_PUBLICA, VAPID_PRIVADA e VAPID_CONTATO no Render. Sem elas, nada é gravado nem enviado, e a tela explica isso.
+- **Limites:** no iPhone, só funciona com o app instalado na tela de início (iOS 16.4 ou mais novo). A entrega depende do serviço de push do fabricante, que pode atrasar com o celular em economia de bateria.
+

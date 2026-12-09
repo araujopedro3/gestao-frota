@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { EVENTO_BANCO_APAGADO, apagarDadosSeNadaPendente, esquecerConexao, lembrarPerfil, perfilParaAbrirOffline } from '../dados-locais/banco.ts'
+import { esquecerNotificacoesAoSair } from '../servicos/notificacoes.ts'
 import { ApiErro, aoExpirarSessao, api, definirDono, definirToken, renovarSessao, sairDaSessao } from '../servicos/api.ts'
 import { dadosDoAparelho } from '../servicos/aparelho.ts'
 import { Contexto } from './contexto.ts'
@@ -82,6 +83,8 @@ export function ProvedorDeSessao({ children }: { children: ReactNode }) {
   const sair = useCallback(async () => {
     try {
       if (usuario) await esquecerConexao(usuario.id).catch(() => undefined)
+      // Antes de encerrar a sessão (ainda com o token): num celular dividido, a próxima pessoa não recebe os avisos.
+      await esquecerNotificacoesAoSair().catch(() => undefined)
       await sairDaSessao()
     } catch {
       // Sem internet: o cookie fica no navegador até expirar, mas este aparelho já não abre mais a conta sozinho.

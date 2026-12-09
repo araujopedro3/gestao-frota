@@ -23,6 +23,7 @@ Nada importante fica no disco ou na memória do servidor: o Render pode reinicia
 | `BCRYPT_CUSTO` | não | `10` | ~0,8 s por login com 0,1 CPU |
 | `SESSAO_ACESSO`, `SESSAO_RENOVACAO` | não | `30m`, `30d` | Duração das sessões |
 | `COOKIE_SEGURO` | não | `true` (padrão) | Nunca `false` em produção |
+| `VAPID_PUBLICA`, `VAPID_PRIVADA`, `VAPID_CONTATO` | não | chaves geradas para a produção; contato = endereço do site | Notificações push (D-056). Sem as três, ficam desligadas. A privada é segredo. Trocar as chaves obriga cada aparelho a ativar de novo |
 | `BANCO_LIMITE_MB` | não | `1024` (padrão) | Limite para o aviso de espaço (D-046). Mude se o plano do Neon mudar. |
 
 O modelo completo, com comentários, está em `.env.example`.

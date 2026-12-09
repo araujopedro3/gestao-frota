@@ -406,3 +406,64 @@ D-055: o PDF é gerado pelo navegador com os dados do aparelho, e funciona sem i
 - O Safari e o iPhone: a tela de impressão e o Salvar em Arquivos.
 - O download da planilha pelo botão, no navegador. A rota tem teste de integração.
 
+## Etapa 10.7 — Notificações (Web Push gratuito)
+
+### 1. O que foi feito
+- **Motorista:** recebe "Nova viagem para você" (rota e placa) quando uma viagem é criada para ele ou passada para ele.
+- **Gestor:** recebe "Viagem iniciada" ou "Viagem finalizada" (motorista, placa, rota, data e hora). Quem fez a ação não recebe.
+- **Ativação:** em "Minha conta → Notificações", com explicação para cada situação:
+  - iPhone sem o app instalado;
+  - bloqueadas;
+  - sem suporte;
+  - ainda não configuradas no servidor.
+- **Ao sair da conta,** a inscrição do aparelho é cancelada.
+- **Servidor:** módulo novo `notificacoes`, com:
+  - fila no banco gravada na mesma transação do evento;
+  - envio com novas tentativas;
+  - criptografia Web Push e VAPID escritas com o Java, sem biblioteca nova.
+
+### 2. Arquivos
+- **Migração:** `V9__notificacoes_push.sql`, com as tabelas `inscricoes_push` e `notificacoes`, como foi aprovado. Só acrescenta.
+- **Back-end:**
+  - `notificacoes/` (`WebPush`, `Notificacoes`, `EnvioDeNotificacoes`, `CanalPush`, `ConfiguracaoPush`, `ConfigNotificacoes`, `NotificacoesController`);
+  - `viagens/aplicacao/ViagemMudouDeEtapa.java`, publicado em `GestaoDeViagens.criar` e em `ExecucaoDeViagens.iniciar` e `finalizar`;
+  - `application.properties`;
+  - `ArquiteturaTest` (2 regras novas).
+- **Front-end:** `sw/sw.js` (push e toque), `servicos/notificacoes.ts` e o teste dele, `MinhaConta.tsx`, `SessaoContexto.tsx`.
+- **Docs:** API, DECISOES (D-056), SEGURANCA, OPERACAO, INSTALACAO, `.env.example` e este relatório.
+
+### 3. Decisões
+D-056.
+
+### 4. Testes (executados)
+- **Back-end completo (`mvnw verify`):** **187, 0 falhas, 0 pulados**.
+- **`WebPushTest`:**
+  - a cifra sai **idêntica, byte a byte, ao exemplo do apêndice A da RFC 8291**;
+  - a assinatura VAPID confere;
+  - só são aceitos os serviços de push conhecidos;
+  - a chave inválida é recusada.
+- **`NotificacoesIntegracaoTest` (PostgreSQL real; o teste decifra cada mensagem como o navegador):**
+  - viagem nova avisa o motorista, sem o frete na mensagem;
+  - início avisa a gestora, com data e hora;
+  - reenvio idempotente não repete a notificação;
+  - erro 503 marca nova tentativa em 1 minuto, e ela é entregue depois;
+  - 410 desativa a inscrição;
+  - cada pessoa mexe só na própria inscrição, e a inscrição passa para quem ativou no mesmo aparelho;
+  - endereço interno (SSRF) é recusado;
+  - sem login, 401.
+- **Conferência do teste:** com a publicação do evento retirada de propósito, o teste falha.
+- **Front-end:** 138 testes. Os novos cobrem o estado do navegador (iPhone sem instalar, bloqueadas, sem suporte) e a conversão da chave.
+- **Ponta a ponta real (Chromium, sistema local, serviço de push real do Google, FCM):**
+  - a gestora e o Zé ativaram pela tela;
+  - o servidor enviou pelo FCM;
+  - **as notificações chegaram aos navegadores:** "Viagem iniciada · Ze Motorista · RVG2A26 · Cascavel/PR → Curitiba/PR · 09/12/2026 às 16:17" e "Nova viagem para você · Cascavel/PR → Curitiba/PR · caminhão RVG2A26".
+  - Na primeira rodada, a inscrição do Zé chegou depois da criação da viagem, e corretamente não houve aviso. O script foi ajustado para esperar a inscrição.
+
+### 5. Não testado
+- **iPhone e Android reais:** a entrega pelo serviço da Apple e a tela bloqueada.
+- **O toque na notificação abrindo a viagem:** o código existe, mas não foi exercitado no navegador.
+- **Produção:** depende de configurar as três variáveis VAPID no Render.
+
+### 6. Pendência do dono
+Configurar no Render `VAPID_PUBLICA`, `VAPID_PRIVADA` e `VAPID_CONTATO`, que estão no arquivo de chaves gerado fora do repositório. Sem elas, a tela mostra "ainda não foram configuradas no servidor".
+

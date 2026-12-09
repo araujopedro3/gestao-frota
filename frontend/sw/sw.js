@@ -53,3 +53,39 @@ self.addEventListener('fetch', (evento) => {
     return guardado ?? fetch(pedido)
   })())
 })
+
+// ------------------------------------------------------------------ notificações (etapa 10.7, D-056)
+// A mensagem chega cifrada; o navegador decifra e entrega {titulo, corpo, url, tag}. O iPhone exige mostrar uma
+// notificação para cada push. A etiqueta (tag) faz um reenvio substituir a anterior em vez de duplicar.
+self.addEventListener('push', (evento) => {
+  let dados = {}
+  try {
+    dados = evento.data ? evento.data.json() : {}
+  } catch {
+    dados = {}
+  }
+  evento.waitUntil(self.registration.showNotification(dados.titulo || 'Gestão de Frota', {
+    body: dados.corpo || '',
+    tag: dados.tag,
+    icon: '/icone-192.png',
+    data: { url: dados.url || '/' },
+  }))
+})
+
+// Toque na notificação: abre (ou traz para frente) o aplicativo na viagem. Só caminhos do próprio aplicativo.
+self.addEventListener('notificationclick', (evento) => {
+  evento.notification.close()
+  const destino = new URL(evento.notification.data?.url || '/', self.location.origin)
+  if (destino.origin !== self.location.origin) return
+  evento.waitUntil((async () => {
+    const janelas = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    for (const janela of janelas) {
+      if ('focus' in janela) {
+        await janela.focus()
+        if ('navigate' in janela) await janela.navigate(destino.href).catch(() => undefined)
+        return
+      }
+    }
+    await self.clients.openWindow(destino.href)
+  })())
+})

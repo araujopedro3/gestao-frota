@@ -4,6 +4,9 @@ import { Aviso, Botao, Campo, PlacaDeCodigos } from '../componentes/ui.tsx'
 import { api } from '../servicos/api.ts'
 import { formatarDataHora } from '../servicos/formato.ts'
 import { useSessao } from '../sessao/contexto.ts'
+import {
+  ativarNotificacoes, desativarNotificacoes, estadoNotificacoes, type EstadoNotificacoes,
+} from '../servicos/notificacoes.ts'
 
 interface SessaoAberta {
   id: string
@@ -18,6 +21,7 @@ export default function MinhaConta() {
   return (
     <>
       <h1 className="text-3xl font-bold">Minha conta</h1>
+      <Notificacoes gestor={usuario?.papel === 'GESTOR'} />
       <TrocarSenha />
       <Sessoes />
       <EsteAparelho />
@@ -32,6 +36,60 @@ function Secao({ titulo, children }: { titulo: string; children: ReactNode }) {
       <h2 className="text-xl font-bold">{titulo}</h2>
       {children}
     </section>
+  )
+}
+
+const EXPLICACAO: Record<EstadoNotificacoes, string> = {
+  SEM_SUPORTE: 'Este navegador não oferece notificações. No Android, use o Chrome; no computador, Chrome, Edge ou Firefox.',
+  INSTALAR_PRIMEIRO: 'No iPhone, as notificações só funcionam com o aplicativo instalado: Compartilhar → "Adicionar à Tela de Início". Depois, abra pelo ícone e volte aqui (iOS 16.4 ou mais novo).',
+  DESLIGADAS_NO_SERVIDOR: 'As notificações ainda não foram configuradas no servidor.',
+  BLOQUEADAS: 'As notificações estão bloqueadas para este aplicativo. Libere nas configurações do aparelho e volte aqui.',
+  INATIVAS: 'Desligadas neste aparelho.',
+  ATIVAS: 'Ligadas neste aparelho.',
+}
+
+function Notificacoes({ gestor }: { gestor: boolean }) {
+  const [estado, setEstado] = useState<EstadoNotificacoes | null>(null)
+  const [erro, setErro] = useState<string | null>(null)
+  const [ocupado, setOcupado] = useState(false)
+
+  useEffect(() => {
+    let ativo = true
+    estadoNotificacoes().then((e) => { if (ativo) setEstado(e) })
+      .catch(() => { if (ativo) setErro('Sem conexão agora: não deu para conferir as notificações.') })
+    return () => { ativo = false }
+  }, [])
+
+  const executar = (acao: () => Promise<void>) => {
+    setOcupado(true)
+    setErro(null)
+    // A ação começa aqui, no toque: o iPhone só mostra o pedido de permissão se ele vier direto do toque.
+    acao().then(() => estadoNotificacoes()).then(setEstado)
+      .catch((e: unknown) => setErro(e instanceof Error ? e.message : 'Não foi possível mudar as notificações.'))
+      .finally(() => setOcupado(false))
+  }
+
+  return (
+    <Secao titulo="Notificações">
+      <p>
+        {gestor
+          ? 'Receba um aviso quando uma viagem for iniciada ou finalizada.'
+          : 'Receba um aviso quando uma viagem nova for passada para você.'}
+        {' '}O aviso não mostra valores.
+      </p>
+      {estado && <p className="font-semibold">{EXPLICACAO[estado]}</p>}
+      {erro && <Aviso tipo="erro">{erro}</Aviso>}
+      {estado === 'INATIVAS' && (
+        <Botao disabled={ocupado} onClick={() => executar(ativarNotificacoes)}>
+          {ocupado ? 'Ativando…' : 'Ativar notificações'}
+        </Botao>
+      )}
+      {estado === 'ATIVAS' && (
+        <Botao variante="secundario" disabled={ocupado} onClick={() => executar(desativarNotificacoes)}>
+          {ocupado ? 'Desativando…' : 'Desativar neste aparelho'}
+        </Botao>
+      )}
+    </Secao>
   )
 }
 
