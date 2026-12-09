@@ -1,5 +1,7 @@
 import { useCallback, useState } from 'react'
 import { Link, useParams } from 'react-router'
+import { AnexosDoLancamento, AvisoDosAnexos } from '../componentes/Anexos.tsx'
+import { useAnexosDaViagem } from '../componentes/useAnexosDaViagem.ts'
 import { FormDespesa, ListaDespesas, SeloPendente } from '../componentes/Lancamentos.tsx'
 import { DetalhesNaFicha } from '../componentes/DetalhesDaViagem.tsx'
 import { LembreteDeFinalizacao } from '../componentes/LembreteDeFinalizacao.tsx'
@@ -31,6 +33,7 @@ export default function ViagemDoMotorista() {
   const { banco, registrar } = useSincronizacao()
   const [retorno, setRetorno] = useState<Retorno | null>(null)
   const [lancando, setLancando] = useState(false)
+  const anexos = useAnexosDaViagem(id)
 
   const dados = useLocal(async () => {
     const [viagem, despesas, historico, fila, todas] = await Promise.all([
@@ -144,7 +147,13 @@ export default function ViagemDoMotorista() {
           responsavel={(d) => (d.responsavelId ? 'Multa sob sua responsabilidade' : null)}
           cancelar={async (d, motivo) => {
             concluir(await registrar({ tipo: 'CANCELAR_DESPESA', viagemId: v.id, despesaId: d.id, motivo }))
-          }} />
+          }}
+          extra={(d) => (
+            // Vê os anexos de todas as despesas da viagem; anexa só nas que ele lançou (D-057).
+            <AnexosDoLancamento anexos={anexos} alvo="DESPESA" alvoId={d.id} pendente={d.pendente}
+              podeAnexar={!d.cancelada && d.lancadaPorVoce !== false} podeRemover={(a) => a.enviadoPorVoce} />
+          )} />
+        {despesas.length > 0 && <AvisoDosAnexos anexos={anexos} />}
       </section>
 
       <section aria-labelledby="t-historico" className="flex flex-col gap-3">

@@ -17,7 +17,9 @@ public class ErroAplicacao extends RuntimeException {
         REGRA_VIOLADA,
         MUITAS_TENTATIVAS,
         /** O recurso pedido deixou de existir de vez (ex.: cursor de sincronização antigo demais). HTTP 410. */
-        EXPIRADO
+        EXPIRADO,
+        /** Um serviço externo de que a operação depende está fora do ar (ex.: Google Drive dos anexos). HTTP 503. */
+        INDISPONIVEL
     }
 
     private final Categoria categoria;
@@ -49,6 +51,10 @@ public class ErroAplicacao extends RuntimeException {
 
     public static ErroAplicacao conflito(String codigo, String mensagem) {
         return new ErroAplicacao(Categoria.CONFLITO, codigo, mensagem);
+    }
+
+    public static ErroAplicacao indisponivel(String codigo, String mensagem) {
+        return new ErroAplicacao(Categoria.INDISPONIVEL, codigo, mensagem);
     }
 
     public Categoria categoria() {

@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { DetalhesNaFicha } from '../componentes/DetalhesDaViagem.tsx'
+import { useAnexosDaViagem, type AnexosDaViagem } from '../componentes/useAnexosDaViagem.ts'
 import { Aviso, Botao } from '../componentes/ui.tsx'
 import { useLocal, useSincronizacao } from '../dados-locais/contexto.ts'
 import { useFrota } from '../dados-locais/useFrota.ts'
@@ -55,6 +56,7 @@ export function ComprovanteDoMotorista() {
   const { id = '' } = useParams()
   const { banco } = useSincronizacao()
   const { usuario } = useSessao()
+  const anexos = useAnexosDaViagem(id)
   const dados = useLocal(async () => {
     const [viagem, despesas, fila] = await Promise.all([
       banco.viagens.get(id), banco.despesas.where('viagemId').equals(id).toArray(), banco.fila.orderBy('ordem').toArray(),
@@ -68,7 +70,7 @@ export function ComprovanteDoMotorista() {
   if (dados === null) return <SemViagem voltar={voltar} />
   const { v, despesas } = dados
   return (
-    <FolhaDoComprovante voltar={voltar} despesas={despesas} versao="Via do motorista"
+    <FolhaDoComprovante voltar={voltar} despesas={despesas} versao="Via do motorista" anexos={anexos}
       dados={{ ...v, placa: v.caminhao.placa, modelo: v.caminhao.modelo, motorista: usuario?.nome ?? '—' }} />
   )
 }
@@ -77,6 +79,7 @@ export function ComprovanteDoGestor() {
   const { id = '' } = useParams()
   const { banco } = useSincronizacao()
   const frota = useFrota()
+  const anexos = useAnexosDaViagem(id)
   const eventos = useLocal(() => banco.historico.where('viagemId').equals(id).toArray(), [banco, id])
   const v = useMemo(() => (frota ? viagensDoGestor(frota).find((x) => x.id === id) : undefined), [frota, id])
 
@@ -86,7 +89,7 @@ export function ComprovanteDoGestor() {
   const despesas = despesasComFila(v.id, frota.despesas, frota.fila)
   const historico = historicoComFila(v.id, eventos ?? [], frota.fila)
   return (
-    <FolhaDoComprovante voltar={voltar} despesas={despesas} versao="Via do gestor" viagemId={v.id}
+    <FolhaDoComprovante voltar={voltar} despesas={despesas} versao="Via do gestor" viagemId={v.id} anexos={anexos}
       dados={{ ...v, placa: v.caminhao.placa, modelo: v.caminhao.modelo, motorista: v.motorista.nome }}
       financeiro={{
         valores: v, frete: v.valorFrete, despesas: v.totalDespesas, recebido: v.totalRecebido,
@@ -108,14 +111,17 @@ function SemViagem({ voltar }: { voltar: string }) {
   )
 }
 
-export function FolhaDoComprovante({ dados: v, despesas, versao, voltar, financeiro, viagemId }: {
+export function FolhaDoComprovante({ dados: v, despesas, versao, voltar, financeiro, viagemId, anexos }: {
   dados: DadosDaFolha
   despesas: DespesaLocal[]
   versao: string
   voltar: string
   financeiro?: Financeiro
   viagemId?: string
+  /** Anexos da viagem (10.8): o nome de cada arquivo aparece embaixo do lançamento. Só com internet. */
+  anexos?: AnexosDaViagem
 }) {
+  const anexosDe = (id: string) => (anexos?.lista?.anexos ?? []).filter((a) => a.alvoId === id)
   const [baixando, setBaixando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
   const [emitidoEm] = useState(() => new Date().toISOString())
@@ -209,6 +215,7 @@ export function FolhaDoComprovante({ dados: v, despesas, versao, voltar, finance
                     {d.cancelada && (
                       <span className="block">Cancelada{d.motivoCancelamento ? `: ${d.motivoCancelamento}` : ''}</span>
                     )}
+                    <ListaDeAnexos nomes={anexosDe(d.id).map((a) => a.nomeOriginal)} />
                   </td>
                   <td className={`py-1 text-right align-top whitespace-nowrap ${d.cancelada ? 'line-through' : ''}`}>
                     {formatarMoeda(d.valor)}
@@ -233,6 +240,7 @@ export function FolhaDoComprovante({ dados: v, despesas, versao, voltar, finance
                       <span className={r.estornado ? 'line-through' : ''}>{NOME_FORMA[r.forma]}</span>
                       {r.descricao && <span className="block text-asfalto-suave">{r.descricao}</span>}
                       {r.estornado && <span className="block">Estornado{r.motivoEstorno ? `: ${r.motivoEstorno}` : ''}</span>}
+                      <ListaDeAnexos nomes={anexosDe(r.id).map((a) => a.nomeOriginal)} />
                     </td>
                     <td className={`py-1 text-right align-top whitespace-nowrap ${r.estornado ? 'line-through' : ''}`}>
                       {formatarMoeda(r.valor)}
@@ -252,6 +260,10 @@ export function FolhaDoComprovante({ dados: v, despesas, versao, voltar, finance
               ))}
             </ol>
           </Bloco>
+        )}
+
+        {anexos && (anexos.situacao === 'SEM_INTERNET' || anexos.situacao === 'ERRO') && (
+          <p className="text-sm text-asfalto-suave">Os anexos dos lançamentos não aparecem aqui: o aparelho está sem internet.</p>
         )}
 
         {temPendente && (
@@ -283,6 +295,11 @@ function Resultado({ f, km, pesoKg, despesas }: { f: Financeiro; km: number | nu
       </dl>
     </Bloco>
   )
+}
+
+function ListaDeAnexos({ nomes }: { nomes: string[] }) {
+  if (nomes.length === 0) return null
+  return <span className="block text-sm">Anexo{nomes.length > 1 ? 's' : ''}: {nomes.join(', ')}</span>
 }
 
 function Bloco({ titulo, children }: { titulo: string; children: ReactNode }) {

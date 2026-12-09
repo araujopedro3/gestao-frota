@@ -48,6 +48,7 @@ public class TratadorDeErros {
             case REGRA_VIOLADA -> HttpStatus.UNPROCESSABLE_CONTENT;
             case MUITAS_TENTATIVAS -> HttpStatus.TOO_MANY_REQUESTS;
             case EXPIRADO -> HttpStatus.GONE;
+            case INDISPONIVEL -> HttpStatus.SERVICE_UNAVAILABLE;
         };
     }
 
@@ -70,6 +71,13 @@ public class TratadorDeErros {
     ResponseEntity<ProblemDetail> versao(ObjectOptimisticLockingFailureException e) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(problema(HttpStatus.CONFLICT, "VERSAO_DESATUALIZADA",
             "Outra pessoa alterou este registro. Recarregue para ver a versão atual."));
+    }
+
+    /** Arquivo maior que o limite de envio (anexos, etapa 10.8). */
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    ResponseEntity<ProblemDetail> arquivoGrande(org.springframework.web.multipart.MaxUploadSizeExceededException e) {
+        return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE).body(problema(HttpStatus.CONTENT_TOO_LARGE,
+            "ARQUIVO_GRANDE", "O arquivo passa de 5 MB."));
     }
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)

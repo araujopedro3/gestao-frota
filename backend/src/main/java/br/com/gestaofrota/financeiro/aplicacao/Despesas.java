@@ -376,6 +376,25 @@ public class Despesas {
         }
     }
 
+    /**
+     * Para os anexos (etapa 10.8): de que viagem é a despesa e se quem pede pode anexar nela. Ver segue a mesma
+     * regra da lista (o motorista vê as despesas das viagens dele, D-051; senão 404). Anexar: o gestor em qualquer
+     * despesa válida; o motorista só nas que ele lançou.
+     */
+    public record AlvoDeAnexo(UUID viagemId, boolean podeAnexar) {
+    }
+
+    @Transactional(readOnly = true)
+    public AlvoDeAnexo paraAnexo(UsuarioAutenticado ator, UUID despesaId) {
+        Despesa d = encontrar(despesaId);
+        if (ator.ehMotorista()) {
+            viagens.buscarDoMotorista(d.getViagemId(), ator.usuarioId());
+            return new AlvoDeAnexo(d.getViagemId(), d.valida() && ator.usuarioId().equals(d.getCriadoPor()));
+        }
+        viagens.buscar(d.getViagemId());
+        return new AlvoDeAnexo(d.getViagemId(), d.valida());
+    }
+
     private Despesa encontrar(UUID id) {
         return despesas.findById(id).orElseThrow(() -> ErroAplicacao.naoEncontrado("Despesa não encontrada."));
     }

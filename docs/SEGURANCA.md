@@ -156,6 +156,9 @@ Cada registro guarda **quem** (usuário), **de onde** (aparelho), **o quê** (en
 | Motorista troca o ID na URL para ver outra viagem | Consulta filtrada pelo dono → 404 |
 | Inscrição de push com endereço interno, para o servidor fazer requisições por alguém (SSRF) | Só HTTPS e só os serviços de push dos navegadores (Google, Apple, Mozilla, Microsoft); sem seguir redirecionamento; chave do aparelho validada como ponto P-256 (D-056) |
 | Notificação expõe dado financeiro na tela bloqueada | O texto leva só rota, placa, motorista, data e hora; o teste decifra a mensagem e confere que o frete não vai junto. A mensagem é cifrada para o aparelho (RFC 8291): o serviço de push não lê |
+| Motorista abre o comprovante de um recebimento pelo ID | Anexo de recebimento devolve 404 ao motorista (lista, download e envio); teste de integração e teste de ponta a ponta no navegador |
+| Arquivo malicioso enviado como anexo (HTML/SVG com script renomeado para .jpg) | Tipo conferido pelos primeiros bytes (só JPEG, PNG, WebP e PDF); resposta com `X-Content-Type-Options: nosniff` e `Content-Security-Policy: sandbox`; nome limpo (sem pasta nem caracteres de controle) |
+| Acesso ao Drive além do necessário | Escopo `drive.file`: o sistema só enxerga os arquivos que ele mesmo criou; o refresh token fica só no Render; nenhum arquivo é público |
 | Celular dividido recebe os avisos da pessoa anterior | Ao sair da conta, a inscrição é cancelada; se outra pessoa ativar no mesmo aparelho, a inscrição passa para ela |
 | Motorista inspeciona o JSON em busca do frete | O campo não existe no DTO; teste de contrato com lista de chaves permitidas |
 | Cadastro com `"papel": "GESTOR"` | O DTO de cadastro não tem esse campo; teste específico |

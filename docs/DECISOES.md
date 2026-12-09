@@ -354,3 +354,12 @@ Critérios: peso, funcionamento offline, licença livre, manutenção ativa. **L
 - **Configuração:** VAPID_PUBLICA, VAPID_PRIVADA e VAPID_CONTATO no Render. Sem elas, nada é gravado nem enviado, e a tela explica isso.
 - **Limites:** no iPhone, só funciona com o app instalado na tela de início (iOS 16.4 ou mais novo). A entrega depende do serviço de push do fabricante, que pode atrasar com o celular em economia de bateria.
 
+### D-057 — Anexos no Google Drive da conta A, pela API web (etapa 10.8)
+- **Onde:** os arquivos ficam no Drive da conta A (15 GB grátis); o banco guarda só os dados de cada arquivo (tabela `anexos`, migração V10). Foram descartados o disco do Render, apagado a cada publicação, e o banco Neon, com pouco espaço e que incharia o backup.
+- **Acesso:** refresh token OAuth da conta A, com o escopo `drive.file` (só os arquivos criados pelo sistema). O app OAuth precisa estar "Em produção"; em modo de teste, o token expira em 7 dias. Sem biblioteca do Google: o cliente HTTP do Java e a API web v3.
+- **Quem vê e quem anexa:** segue as listas do financeiro (D-051). O motorista vê os anexos das despesas da viagem dele e anexa só nas que lançou. Recebimento é só do gestor, e o motorista recebe 404 até pelo ID.
+- **Arquivo:** o tipo é conferido pelo conteúdo, e só são aceitos JPEG, PNG, WebP e PDF. O limite é 5 MB, e a foto é reduzida no celular para 1600 px e JPEG 80% (cerca de 300 KB). São até 10 anexos por lançamento.
+- **Ordem:** o arquivo vai primeiro ao Drive e só depois a linha é gravada, porque o Drive não participa da transação. Se a gravação falhar, sobra um arquivo sem uso na pasta, o que é inofensivo e fica registrado no log. O envio repetido com o mesmo ID não manda o arquivo de novo.
+- **Sem exclusão física:** a remoção pede motivo, fica na auditoria e esconde o anexo; o arquivo continua no Drive.
+- **Etapas:** 10.8a (esta) funciona só com internet. Na 10.8b, a foto tirada sem sinal fica no aparelho e sobe depois, e o backup copia a pasta para o Drive B.
+

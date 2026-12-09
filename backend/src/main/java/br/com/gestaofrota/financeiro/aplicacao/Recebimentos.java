@@ -72,6 +72,16 @@ public class Recebimentos {
             .map(RecebimentoResumo::de).toList();
     }
 
+    /** Para os anexos (etapa 10.8): só o gestor; de que viagem é e se ainda aceita anexo (não estornado). */
+    @Transactional(readOnly = true)
+    public Despesas.AlvoDeAnexo paraAnexo(UsuarioAutenticado ator, UUID recebimentoId) {
+        ator.exigirGestor();
+        Recebimento r = recebimentos.findById(recebimentoId)
+            .orElseThrow(() -> ErroAplicacao.naoEncontrado("Recebimento não encontrado."));
+        viagens.buscar(r.getViagemId());
+        return new Despesas.AlvoDeAnexo(r.getViagemId(), r.valido());
+    }
+
     /** Registro vindo da sincronização (gestor offline): campos em texto, no formato da API. */
     @Transactional
     public RecebimentoResumo registrarDeTexto(UsuarioAutenticado ator, UUID viagemId, UUID id, String valor,

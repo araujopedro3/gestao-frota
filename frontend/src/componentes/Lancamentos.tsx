@@ -117,12 +117,14 @@ export function LinhaFinanceira({ titulo, valor, descricao, anulada, motivo, pen
 }
 
 export function ListaDespesas({ despesas, urlCancelar, cancelar, podeCancelar = () => true, aoMudar, responsavel,
-  definirResponsavel, etiqueta }: {
+  definirResponsavel, etiqueta, extra }: {
   despesas: (Despesa & { pendente?: boolean })[]; podeCancelar?: (d: Despesa) => boolean; aoMudar: (avisos: string[]) => void
   /** Online (gestor): URL do cancelamento. Offline (motorista): ação que grava na fila. */
   urlCancelar?: (d: Despesa) => string; cancelar?: (d: Despesa, motivo: string) => Promise<void | string[]>
   /** Marca extra na linha (ex.: "Lançada pelo gestor" na tela do motorista), ou null. */
   etiqueta?: (d: Despesa) => string | null
+  /** Conteúdo a mais no fim da linha (ex.: os anexos da despesa, etapa 10.8). */
+  extra?: (d: Despesa & { pendente?: boolean }) => ReactNode
   /** Texto do responsável pela multa ("Responsável: Zé"), ou null para não mostrar. */
   responsavel?: (d: Despesa) => string | null
   /** Só o gestor: escolher quem responde pela multa. */
@@ -152,6 +154,7 @@ export function ListaDespesas({ despesas, urlCancelar, cancelar, podeCancelar = 
               : <FormMotivo titulo="Cancelar despesa" botao="Cancelar despesa" perigo compacto url={urlCancelar!(d)}
                   aoConcluir={aoMudar} />
           )}
+          {extra?.(d)}
         </LinhaFinanceira>
       ))}
     </ul>

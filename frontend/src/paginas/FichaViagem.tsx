@@ -3,6 +3,8 @@ import { Link, useLocation, useParams } from 'react-router'
 import {
   FormDespesa, FormMotivo, LinhaFinanceira, ListaDespesas, SeloPendente, type Concluir,
 } from '../componentes/Lancamentos.tsx'
+import { AnexosDoLancamento, AvisoDosAnexos } from '../componentes/Anexos.tsx'
+import { useAnexosDaViagem } from '../componentes/useAnexosDaViagem.ts'
 import { LembreteDeFinalizacao } from '../componentes/LembreteDeFinalizacao.tsx'
 import { CamposDeDetalhes, DetalhesNaFicha } from '../componentes/DetalhesDaViagem.tsx'
 import { detalhesIniciais, detalhesParaApi, type FormDetalhes } from '../servicos/detalhesViagem.ts'
@@ -45,6 +47,7 @@ export default function FichaViagem() {
   const eventos = useLocal(() => banco.historico.where('viagemId').equals(id).toArray(), [banco, id])
   const [avisos, setAvisos] = useState<string[]>((local.state as { avisos?: string[] } | null)?.avisos ?? [])
   const [painel, setPainel] = useState<Painel>(null)
+  const anexos = useAnexosDaViagem(id)
 
   const v = useMemo(() => (frota ? viagensDoGestor(frota).find((x) => x.id === id) : undefined), [frota, id])
 
@@ -183,7 +186,12 @@ export default function FichaViagem() {
             aoDefinir: (d, novo, justificativa) => enviar({ tipo: 'CORRIGIR_DESPESA', viagemId: v.id, despesaId: d.id,
               campos: { responsavelId: { base: d.responsavelId ?? null, novo } },
               ...(justificativa ? { justificativa } : {}) }) }}
-          cancelar={(d, motivo) => enviar({ tipo: 'CANCELAR_DESPESA', viagemId: v.id, despesaId: d.id, motivo })} />
+          cancelar={(d, motivo) => enviar({ tipo: 'CANCELAR_DESPESA', viagemId: v.id, despesaId: d.id, motivo })}
+          extra={(d) => (
+            <AnexosDoLancamento anexos={anexos} alvo="DESPESA" alvoId={d.id} pendente={d.pendente}
+              podeAnexar={!d.cancelada} podeRemover={() => true} />
+          )} />
+        <AvisoDosAnexos anexos={anexos} />
       </section>
 
       <section aria-labelledby="t-recebimentos" className="flex flex-col gap-3">
@@ -206,6 +214,8 @@ export default function FichaViagem() {
                 <FormMotivo titulo="Estornar" botao="Estornar" perigo compacto aoConcluir={concluir}
                   aoEnviar={(motivo) => enviar({ tipo: 'ESTORNAR_RECEBIMENTO', viagemId: v.id, recebimentoId: r.id, motivo })} />
               )}
+              <AnexosDoLancamento anexos={anexos} alvo="RECEBIMENTO" alvoId={r.id} pendente={r.pendente}
+                podeAnexar={!r.estornado} podeRemover={() => true} />
             </LinhaFinanceira>
           ))}
         </ul>

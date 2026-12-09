@@ -50,6 +50,13 @@ Quando houver uma versão nova, aparece **"Nova versão do aplicativo disponíve
 - O aviso nunca mostra valores. Ao sair da conta, o aparelho deixa de receber.
 - Se aparecer "bloqueadas", libere as notificações do aplicativo nas configurações do celular.
 
+## Anexar comprovantes
+
+- Na despesa (ou no recebimento, para o gestor), toque em **Anexar foto ou PDF**. No celular, dá para tirar a foto
+  na hora. A foto é reduzida antes de enviar, para economizar internet.
+- Por enquanto, os anexos precisam de internet.
+- O motorista anexa nas despesas que ele lançou e vê os anexos de todas as despesas da viagem.
+
 ## Sair da conta
 
 - **Motorista:** "Sair" desconecta a conta, mas os dados continuam no celular para a próxima entrada.

@@ -98,6 +98,15 @@ Paginação com `?pagina=0&tamanho=50` (máximo de 200). Filtros de período com
 - `GET /pendencias-da-frota` → recusas de motoristas ainda não tratadas: `{id, motorista, tipo, entidade, entidadeId, viagemId, viagem, codigo, mensagem, dados, criadoEmDispositivo, processadoEm, podeLancar}`.
 - `POST /pendencias-da-frota/{id}/lancar-como-administrativa` `{justificativa}` → `{despesaId}` (só `REGISTRAR_DESPESA`, senão 422 `NAO_E_DESPESA`; mesmo ID da despesa do aparelho). `POST /pendencias-da-frota/{id}/arquivar` `{justificativa}`. Tratada duas vezes → 409 `PENDENCIA_JA_TRATADA`.
 
+**Anexos (etapa 10.8, D-057; só com internet):**
+- `GET /api/anexos?viagemId=` → `{ativo, anexos: [{id, alvo: DESPESA|RECEBIMENTO, alvoId, tipo, tamanhoBytes, nomeOriginal, enviadoEm, enviadoPorVoce}]}`. `ativo: false` quando o Drive não foi configurado. O motorista recebe só os anexos de despesas das viagens dele (viagem de outro: 404).
+- `POST /api/anexos` (multipart): `id` (UUID gerado no aparelho), `alvo`, `alvoId` e `arquivo` → 201 com o anexo. Reenvio com o mesmo `id` e o mesmo conteúdo devolve o mesmo anexo; com outro conteúdo, 409 `ID_JA_USADO`.
+  - O motorista anexa só nas despesas que ele lançou. Lançamento cancelado ou de outra pessoa: 422 `ANEXO_NAO_PERMITIDO`.
+  - Tipo pelo conteúdo: 400 `TIPO_NAO_ACEITO`. Mais de 5 MB: 413 ou 400 `ARQUIVO_GRANDE`. Mais de 10 por lançamento: 422 `LIMITE_DE_ANEXOS`.
+  - Drive desligado: 422 `ANEXOS_DESLIGADOS`. Drive fora do ar: 503 `ARMAZENAMENTO_INDISPONIVEL`, e nada é gravado.
+- `GET /api/anexos/{id}/arquivo` → o arquivo, com `nosniff`, `sandbox` e `Cache-Control: private, no-store`. Quem não pode ver (inclusive o motorista, para anexo de recebimento) ou anexo removido: 404.
+- `POST /api/anexos/{id}/remover` `{motivo}` (de 5 a 500 caracteres) → 204. Pode remover o gestor ou quem enviou. O anexo some das listas; o arquivo continua no Drive, e a remoção fica na auditoria.
+
 **Notificações (etapa 10.7, D-056; qualquer pessoa logada, cada uma só a própria inscrição):**
 - `GET /api/notificacoes/chave` → `{chavePublica}` (VAPID, base64 de URL), ou `null` quando o envio está desligado no servidor.
 - `GET /api/notificacoes/inscricao?endpoint=` → `{ativo}`: este aparelho está ativo para quem pergunta.

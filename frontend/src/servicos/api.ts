@@ -57,13 +57,15 @@ type Metodo = 'GET' | 'POST' | 'PATCH' | 'DELETE'
 async function enviar(metodo: Metodo, caminho: string, corpo: unknown, limiteMs: number,
                       extras: Record<string, string> = {}): Promise<Response> {
   const cabecalhos: Record<string, string> = { ...extras }
-  if (corpo !== undefined) cabecalhos['Content-Type'] = 'application/json'
+  const formulario = typeof FormData !== 'undefined' && corpo instanceof FormData
+  if (corpo !== undefined && !formulario) cabecalhos['Content-Type'] = 'application/json'
   if (tokenAcesso) cabecalhos.Authorization = `Bearer ${tokenAcesso}`
   try {
     return await fetch(`/api${caminho}`, {
       method: metodo,
       headers: cabecalhos,
-      body: corpo === undefined ? undefined : JSON.stringify(corpo),
+      // FormData (anexos): o navegador monta o multipart e o Content-Type com a fronteira.
+      body: corpo === undefined ? undefined : formulario ? (corpo as FormData) : JSON.stringify(corpo),
       credentials: 'same-origin',
       cache: 'no-store',
       signal: AbortSignal.timeout(limiteMs),
@@ -154,6 +156,11 @@ export async function baixarArquivo(caminho: string, limiteMs = 60_000): Promise
   a.click()
   a.remove()
   setTimeout(() => URL.revokeObjectURL(url), 10_000)
+}
+
+/** Lê um arquivo da API (ex.: foto de um anexo) com a sessão, para mostrar na tela. */
+export async function lerArquivo(caminho: string, limiteMs = 60_000): Promise<Blob> {
+  return (await responder('GET', caminho, undefined, limiteMs)).blob()
 }
 
 /** Encerra a sessão no servidor (apaga o cookie) e esquece o token. */

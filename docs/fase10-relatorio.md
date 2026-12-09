@@ -19,7 +19,7 @@ O pedido original, já filtrado, está em [fase10-atualizacao.md](fase10-atualiz
 | 10.5 | Identidade visual e logo | 🟡 Publicada em 09/12/2026 (CI 48348742212 verde); aguardando o teste do usuário |
 | 10.6 | Comprovante PDF e Excel da viagem | ⏳ |
 | 10.7 | Notificações (Web Push) | ⏳ |
-| 10.8 | Anexos no Google Drive | ⏳ (depende das contas do dono) |
+| 10.8 | Anexos no Google Drive | 10.8a feita (com internet); 10.8b pendente (sem sinal e backup); falta o dono configurar o Drive |
 
 ---
 
@@ -474,3 +474,72 @@ Configurar no Render `VAPID_PUBLICA`, `VAPID_PRIVADA` e `VAPID_CONTATO`, que est
   - **Causa:** `rclone version | head -1` sob `pipefail`. O `head` fecha a leitura cedo, o rclone recebe SIGPIPE e o passo sai com o código 141. A falha é intermitente e também ameaçava o backup noturno, que usa o mesmo script.
   - **Na segunda rodada do mesmo commit:** sucesso.
   - **Correção:** trocar `head -1` por `awk 'NR == 1'`, que lê a saída inteira. Reproduzido localmente: com `head`, 141; com `awk`, 0.
+
+## Etapa 10.8a — Anexos de comprovantes (com internet)
+
+### 1. O que foi feito
+- **Anexar:** foto ou PDF em despesas (gestor e motorista) e em recebimentos (só o gestor), pelo botão "Anexar foto ou PDF" na linha do lançamento. No celular, dá para tirar a foto na hora.
+- **Redução da foto:** feita no aparelho antes do envio (1600 px, JPEG). No teste, uma foto de 3000 × 4000 (415 KB) virou 1200 × 1600 (32 KB).
+- **Ver:** "Ver foto" mostra a foto na própria linha; "Carregar PDF" e depois "Abrir PDF".
+- **Remover:** com motivo, sem apagar o arquivo.
+- **Comprovante (10.6):** lista o nome dos anexos embaixo de cada lançamento.
+- **Servidor:** módulo novo `anexos`, com:
+  - o tipo conferido pelo conteúdo;
+  - reenvio sem duplicar;
+  - limite de 10 por lançamento;
+  - cliente do Google Drive sem biblioteca (token, pasta, envio e leitura).
+- **Token da conta A:** script `infra/anexos/gerar-token-drive.mjs` e guia `docs/ANEXOS-DRIVE.md`.
+
+### 2. Arquivos
+- **Migração:** `V10__anexos.sql`, com a tabela `anexos`, como foi aprovado. Só acrescenta.
+- **Back-end:**
+  - `anexos/` (`Anexos`, `TipoDeArquivo`, `ArmazenamentoDeArquivos`, `GoogleDrive`, `ConfigAnexos`, `AnexosController`);
+  - `Despesas.paraAnexo` e `Recebimentos.paraAnexo`, que mantêm a regra de quem vê no financeiro;
+  - `ErroAplicacao.INDISPONIVEL` (503) e o tratamento de arquivo grande (413);
+  - na CSP, `img-src` passou a aceitar `blob:`, para mostrar a foto;
+  - `application.properties` (limite de 5 MB e variáveis `DRIVE_*`).
+- **Front-end:** `servicos/anexos.ts`, `componentes/Anexos.tsx`, `componentes/useAnexosDaViagem.ts`, `api.ts` (envio de FormData e leitura de arquivo), `Lancamentos.tsx`, `ViagemDoMotorista.tsx`, `FichaViagem.tsx`, `Comprovante.tsx`.
+- **Docs:** ANEXOS-DRIVE (novo), API, DECISOES (D-057), SEGURANCA, OPERACAO, INSTALACAO, `.env.example` e este relatório.
+
+### 3. Decisões
+D-057.
+
+### 4. Testes (executados)
+- **Back-end completo (`mvnw verify`):** **196, 0 falhas, 0 pulados**.
+- **`AnexosIntegracaoTest` (PostgreSQL real, Drive em memória):**
+  - o motorista anexa na despesa dele, mas não na do gestor, cujos anexos ele vê;
+  - **o motorista não anexa, não lista e não abre anexo de recebimento (404)**;
+  - outro motorista recebe 404;
+  - o tipo é conferido pelo conteúdo (texto com nome .jpg é recusado);
+  - o reenvio não manda o arquivo de novo ao Drive; o mesmo ID com outro conteúdo dá 409;
+  - na remoção, o motorista não remove o do gestor, o motivo é obrigatório e o arquivo continua no Drive, com auditoria de envio e remoção;
+  - Drive fora do ar dá 503 e nada é gravado;
+  - limite de 10, Drive desligado e acesso sem login (401).
+- **Conferência do teste:** com o filtro do motorista retirado de propósito, o teste falha.
+- **`GoogleDriveTest` (servidor HTTP local no papel do Google):**
+  - formato do pedido de token;
+  - busca e criação da pasta, uma vez só;
+  - envio multipart com a pasta e as propriedades;
+  - leitura;
+  - identificador estranho recusado;
+  - token reaproveitado e renovado depois de 401.
+- **`TipoDeArquivoTest`:** JPEG, PNG, WebP e PDF aceitos; WAV, SVG e arquivo curto recusados; o nome é limpo.
+- **Front-end:** 144 testes. Os novos cobrem a redução de dimensões, o nome do envio, o tamanho, o componente (quem vê o botão de anexar e o de remover, lançamento pendente, desligado e sem internet) e os anexos no comprovante.
+- **Ponta a ponta real (Chromium, servidor local apontando para um "Google" falso na máquina):**
+  - o Zé, no celular, anexou uma foto de 3000 × 4000, que chegou ao "Drive" com 1200 × 1600 e 32 KB, com a pasta e as propriedades certas, e abriu a foto na tela;
+  - a gestora viu a foto do Zé e anexou um PDF no recebimento, e o comprovante listou os dois;
+  - pela API, a lista do Zé não traz o PDF do recebimento, e o pedido dele pelo ID deu 404.
+- **Script do token:** testado só com um cliente falso. Ele monta o endereço com o escopo `drive.file` e recusa uma resposta com `state` errado, sem gravar nada.
+
+### 5. Não testado
+- **O Google Drive real.** Depende da configuração do dono (ANEXOS-DRIVE.md); o cliente foi testado contra um servidor que imita o Google.
+- **A câmera de iPhone e Android reais,** e fotos HEIC do iPhone: o Safari converte para JPEG ao escolher a foto, mas isso não foi conferido.
+- **Duas pessoas anexando ao mesmo tempo no 10º anexo:** pode passar um 11º. É raro e foi aceito.
+
+### 6. Problemas encontrados
+- Nenhum no sistema. No script de ponta a ponta, a rota de inspeção do "Google" falso exigia token; li o log dele no lugar.
+
+### 7. Pendências
+- **Dono:** configurar o Drive pelo guia ANEXOS-DRIVE.md (as três variáveis `DRIVE_*` no Render).
+- **10.8b:** foto tirada sem sinal, guardada no aparelho e enviada depois; cópia da pasta para o Drive B no backup.
+

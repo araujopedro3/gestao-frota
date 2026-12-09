@@ -56,6 +56,15 @@ class ArquiteturaTest {
     @ArchTest
     static final ArchRule notificacoesSoPelaAplicacao = soPelaAplicacao("notificacoes");
 
+    @ArchTest
+    static final ArchRule anexosSoPelaAplicacao = soPelaAplicacao("anexos");
+
+    /** Anexos ficam na ponta (10.8): usam o financeiro para saber quem vê, e ninguém depende deles. */
+    @ArchTest
+    static final ArchRule ninguemDependeDosAnexos = noClasses()
+        .that().resideOutsideOfPackage("br.com.gestaofrota.anexos..")
+        .should().dependOnClassesThat().resideInAPackage("br.com.gestaofrota.anexos..");
+
     /** Notificações ficam na ponta (10.7): ouvem os eventos das viagens, e ninguém depende delas. */
     @ArchTest
     static final ArchRule ninguemDependeDasNotificacoes = noClasses()
