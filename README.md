@@ -1,15 +1,25 @@
 # Gestão de Frota de Caminhões
 
-Sistema para controlar viagens, motoristas, caminhões, despesas, recebimentos e resultados financeiros de uma frota. Funciona como **PWA offline-first**: o aplicativo continua utilizável sem internet e sincroniza quando a conexão volta.
+Sistema para controlar viagens, motoristas, caminhões, despesas, recebimentos e resultados financeiros de uma frota. Funciona como **PWA offline-first**: instalado no celular, o aplicativo continua utilizável sem internet e sincroniza quando a conexão volta.
 
-> **Situação atual:** esqueleto técnico no ar no Render; Fases 1 (viabilidade) e 2 (especificação) concluídas. **Nenhuma funcionalidade de negócio está implementada ainda.** Veja [docs/ROADMAP.md](docs/ROADMAP.md).
+**No ar:** https://gestao-frota-j3n1.onrender.com (planos gratuitos do Render e do Neon; o primeiro acesso do dia pode levar até um minuto).
+
+> **Situação (09/12/2026):** Fases 1 a 7 aprovadas. Fase 8 (backup) implementada, falta a configuração com as contas do dono. Fase 9 (PWA final e produção) implementada, faltam os testes em Android e iPhone reais. Detalhes em [docs/ROADMAP.md](docs/ROADMAP.md).
+
+## O que o sistema faz
+
+- **Motorista:** vê as próprias viagens, inicia e finaliza com KM, lança despesas (com litros no abastecimento), tudo **sem internet** se preciso. Nunca recebe frete, recebimentos nem lucro (a separação é feita no servidor).
+- **Gestor:** cadastra caminhões, motoristas e viagens; aprova cadastros; registra recebimentos; resolve conflitos e pendências da sincronização; acompanha o **painel** (lucro, custo/KM, consumo, por caminhão e motorista) e exporta relatórios em Excel. Também funciona offline.
+- **Segurança e confiabilidade:** sessões com renovação e revogação por aparelho, limite de tentativas, auditoria, nenhuma exclusão física de viagens, despesas ou recebimentos, backup cifrado diário com teste de restauração mensal.
+
+Para instalar no celular: [docs/INSTALACAO.md](docs/INSTALACAO.md).
 
 ## Stack
 
 | Camada | Tecnologia |
 |---|---|
 | Back-end | Java 21, Spring Boot 4.2 ([D-003](docs/DECISOES.md)), Spring Security, Spring Data JPA/Hibernate, Flyway, Bean Validation |
-| Front-end | React 19, TypeScript, Vite, PWA (Service Worker + IndexedDB, a partir da Fase 5) |
+| Front-end | React 19, TypeScript, Vite, Tailwind, PWA (Service Worker próprio + IndexedDB com Dexie) |
 | Banco | PostgreSQL 17 (Neon no plano gratuito) |
 | Testes | JUnit 5, Mockito, Testcontainers (PostgreSQL real), Vitest |
 | Hospedagem | Render (Docker, plano gratuito, Virginia) + Neon (us-east-1) — confirmado na Fase 1 |
@@ -26,11 +36,14 @@ gestao-frota/
 │       ├── viagens/         viagens e histórico
 │       ├── financeiro/      despesas, recebimentos, cálculos
 │       ├── sincronizacao/   push/pull offline, idempotência, conflitos
+│       ├── relatorios/      painel do gestor e exportação em Excel
+│       ├── backup/          ferramenta de backup, estado do backup e espaço no banco
 │       └── auditoria/       trilha de auditoria
 ├── frontend/                React + TypeScript + Vite (PWA)
 ├── docs/                    documentação técnica, decisões e relatórios de fase
+├── infra/                   SQL de operação (papel do backup, recuperação do gestor)
 ├── poc/fase1-viabilidade/   prova de conceito DESCARTÁVEL da Fase 1 (medições)
-├── .github/workflows/       CI (testes back-end, front-end e build da imagem)
+├── .github/workflows/       CI, backup diário e teste de restauração mensal
 ├── Dockerfile               imagem única de produção (API + front-end + PWA)
 ├── docker-compose.yml       PostgreSQL de desenvolvimento
 └── .env.example             variáveis de ambiente documentadas
@@ -63,7 +76,7 @@ npm run dev
 
 ```bash
 cd backend  && ./mvnw verify      # exige Docker (Testcontainers sobe um PostgreSQL real)
-cd frontend && npm test && npm run build
+cd frontend && npm test && npm run build && npx oxlint
 ```
 
 ## Imagem de produção
@@ -75,6 +88,12 @@ docker run -p 8080:8080 --env-file .env gestao-frota
 
 ## Documentação
 
+Operação e uso:
+- [docs/OPERACAO.md](docs/OPERACAO.md): produção, variáveis, publicação, o que vigiar, incidentes, recuperação do gestor
+- [docs/INSTALACAO.md](docs/INSTALACAO.md): instalar no Android e no iPhone
+- [docs/BACKUP.md](docs/BACKUP.md): backup cifrado, teste de restauração e configuração
+
+Projeto:
 - [docs/ROADMAP.md](docs/ROADMAP.md): fases e situação de cada uma
 - [docs/ARQUITETURA.md](docs/ARQUITETURA.md): organização do código e princípios
 - [docs/DECISOES.md](docs/DECISOES.md): registro de decisões técnicas

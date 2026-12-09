@@ -113,6 +113,7 @@ Paginação com `?pagina=0&tamanho=50` (máximo de 200). Filtros de período com
 
 **Backup (Fase 8, D-041; só online):**
 - `GET /backup` → `{situacao (OK|NUNCA|FALHOU|ATRASADO), ultimoSucessoEm, ultimaExecucao {em, sucesso, etapa}, ultimoTesteRestauracao {em, sucesso, etapa}}`. `ATRASADO` = último sucesso há mais de 36 h; a falha mais recente tem prioridade. A mensagem técnica do erro **não** sai na API (fica no log do Actions). Motorista → 403.
+- `GET /espaco` (Fase 9) → `{situacao (OK|ATENCAO|CRITICO), usadoBytes, limiteBytes, percentual}`. `usadoBytes` = `pg_database_size` do banco atual; `limiteBytes` vem de `BANCO_LIMITE_MB` (padrão 1024). `ATENCAO` a partir de 70%, `CRITICO` a partir de 90%. Motorista → 403.
 
 ---
 

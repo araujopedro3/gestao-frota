@@ -107,7 +107,7 @@ Ficam **fora do push** e exigem conexão (D-008): login, criação de conta, red
   - se a dependência **já foi processada**, com qualquer resultado, a operação é **revalidada contra o estado atual** (§9.5).
 
   Exemplo: `INICIAR_VIAGEM` foi recusada porque o gestor cancelou a viagem. A despesa que dependia dela é processada, encontra a viagem cancelada e é recusada com `VIAGEM_CANCELADA`, que é o motivo verdadeiro, em vez de um genérico "dependência falhou".
-- Limite por lote: 100 operações ou 256 KB.
+- Limite por lote: 100 operações ou 256 KB. Acima de 256 KB o servidor responde **413 `CORPO_GRANDE`** (Fase 9). O aparelho monta lotes de até **200 KB** (`loteQueCabe`), sem mudar a ordem, e sempre com pelo menos uma operação; com isso, uma fila longa de textos grandes vira vários envios em vez de um 413 eterno.
 
 ### 3.5 Resposta
 
@@ -330,7 +330,7 @@ Os testes de cada cenário estão em [TESTES.md](TESTES.md).
 - Recusas guardam `dados` em `operacoes_processadas` para a lista do gestor (Fase 6).
 - Pull só para o motorista nesta fase (o gestor recebe 403 `SINCRONIZACAO_SO_MOTORISTA`). Itens: `{entidade, id, tipo: ATUALIZADA|REMOVIDA, dados}`; `dados` some quando `REMOVIDA`. Formatos idênticos aos da API online do motorista (o teste compara um com o outro).
 - Cursor: base64url de `v1|<época>|S|<seq>` (incremental) ou `v1|<época>|I|<seqAnotado>|<posição>` (primeira carga em páginas de 200). Época diferente → 410 `EPOCA_ALTERADA`; cursor malformado ou à frente do servidor → 410 `CURSOR_INVALIDO`.
-- **Não implementado:** o limite de 256 KB por lote (só o de 100 operações); fica para a Fase 9 (endurecimento).
+- **Implementado na Fase 9:** o limite de 256 KB por lote (servidor) e o corte por tamanho no aparelho (§3.4).
 
 **Aparelho** (`frontend/src/dados-locais/`).
 - `banco.ts`: Dexie 4, um banco `frota-u-<id>` por usuário com `viagens`, `despesas`, `historico`, `fila`, `confirmadas`, `pendencias`, `meta`; `frota-global` só com perfis (id, nome, papel).

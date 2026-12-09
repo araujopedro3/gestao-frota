@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { avisoDoBackup, type EstadoBackup } from './backup.ts'
+import { avisoDoBackup, avisoDoEspaco, type EstadoBackup } from './backup.ts'
 
 const ok: EstadoBackup = {
   situacao: 'OK',
@@ -37,5 +37,19 @@ describe('faixa de aviso do backup', () => {
       ...ok, ultimoTesteRestauracao: { em: '2026-12-01T06:00:00Z', sucesso: false, etapa: 'teste-restauracao' },
     })
     expect(a?.titulo).toBe('O teste de restauração de 01/12/2026, 03:00 falhou.')
+  })
+})
+
+describe('aviso de espaço no banco (Fase 9)', () => {
+  const mb = 1024 * 1024
+  it('fica quieto abaixo de 70%', () => {
+    expect(avisoDoEspaco({ situacao: 'OK', usadoBytes: 80 * mb, limiteBytes: 1024 * mb, percentual: 7 })).toBeNull()
+  })
+  it('avisa com o percentual e os MB', () => {
+    expect(avisoDoEspaco({ situacao: 'ATENCAO', usadoBytes: 750 * mb, limiteBytes: 1024 * mb, percentual: 73 }))
+      .toEqual({ titulo: 'O banco de dados está enchendo',
+        detalhe: '73% usado (750 MB de 1.024 MB). Planeje o arquivamento ou a mudança de plano.' })
+    expect(avisoDoEspaco({ situacao: 'CRITICO', usadoBytes: 950 * mb, limiteBytes: 1024 * mb, percentual: 92 })?.titulo)
+      .toBe('O banco de dados está quase cheio')
   })
 })

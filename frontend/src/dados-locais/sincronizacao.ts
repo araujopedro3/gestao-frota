@@ -13,6 +13,24 @@ export type Chamada = <T>(metodo: 'GET' | 'POST', caminho: string, corpo?: unkno
 /** O Render gratuito pode levar mais de 30 s para acordar; a sincronização espera até 90 s. */
 export const LIMITE_MS = 90_000
 const TAMANHO_DO_LOTE = 100
+/** O servidor recusa lotes acima de 256 KB (413); 200 KB deixa folga para o resto do JSON. */
+const BYTES_DO_LOTE = 200 * 1024
+
+/**
+ * Pega do começo da lista o maior lote que cabe em 100 operações e 200 KB, sem mudar a ordem. Sempre leva pelo
+ * menos uma operação: uma sozinha nunca chega perto do limite (os textos têm no máximo 1.000 caracteres).
+ */
+export function loteQueCabe<T>(itens: T[], comoEnviado: (item: T) => unknown): T[] {
+  const lote: T[] = []
+  let bytes = 0
+  for (const item of itens) {
+    const tamanho = new TextEncoder().encode(JSON.stringify(comoEnviado(item))).length + 1
+    if (lote.length > 0 && (lote.length >= TAMANHO_DO_LOTE || bytes + tamanho > BYTES_DO_LOTE)) break
+    lote.push(item)
+    bytes += tamanho
+  }
+  return lote
+}
 const DIAS_DE_CONFIRMADAS = 7
 
 interface Alteracao {
@@ -84,8 +102,8 @@ async function enviarFila(banco: BancoDoUsuario, chamar: Chamada, r: Relatorio):
   // Lotes até a fila acabar. As ADIADAS ficam para a próxima rodada: se um lote só tiver adiadas, para aqui.
   const jaTentadas = new Set<string>()
   for (;;) {
-    const lote = (await banco.fila.orderBy('ordem').toArray()).filter((o) => !jaTentadas.has(o.id))
-      .slice(0, TAMANHO_DO_LOTE)
+    const lote = loteQueCabe((await banco.fila.orderBy('ordem').toArray()).filter((o) => !jaTentadas.has(o.id)),
+      paraEnvio)
     if (lote.length === 0) return
     const resposta = await chamar<{ resultados: ResultadoOperacao[] }>('POST', '/sync/push',
       { operacoes: lote.map(paraEnvio) }, LIMITE_MS)
@@ -119,8 +137,9 @@ async function enviarFila(banco: BancoDoUsuario, chamar: Chamada, r: Relatorio):
 
 async function reenviarConfirmadas(banco: BancoDoUsuario, chamar: Chamada, r: Relatorio): Promise<void> {
   const confirmadas = await banco.confirmadas.orderBy('confirmadaEm').toArray()
-  for (let i = 0; i < confirmadas.length; i += TAMANHO_DO_LOTE) {
-    const lote: Operacao[] = confirmadas.slice(i, i + TAMANHO_DO_LOTE).map((c) => c.operacao)
+  for (let i = 0; i < confirmadas.length;) {
+    const lote: Operacao[] = loteQueCabe(confirmadas.slice(i), (c) => c.operacao).map((c) => c.operacao)
+    i += lote.length
     const resposta = await chamar<{ resultados: ResultadoOperacao[] }>('POST', '/sync/push', { operacoes: lote },
       LIMITE_MS)
     for (const res of resposta.resultados) {

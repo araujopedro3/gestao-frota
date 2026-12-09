@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 const api = vi.hoisted(() => vi.fn())
 vi.mock('../servicos/api.ts', () => ({ api }))
 
-import { AvisoDeBackup } from './AvisoDeBackup.tsx'
+import { AvisoDeBackup, AvisoDeEspaco } from './AvisoDeBackup.tsx'
 
 describe('faixa do backup na tela do gestor', () => {
   afterEach(() => { cleanup(); api.mockReset() })
@@ -35,5 +35,16 @@ describe('faixa do backup na tela do gestor', () => {
     render(<AvisoDeBackup />)
     await waitFor(() => expect(api).toHaveBeenCalled())
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+})
+
+describe('faixa de espaço no banco (Fase 9)', () => {
+  afterEach(() => { cleanup(); api.mockReset() })
+
+  it('aparece acima de 70% do limite', async () => {
+    api.mockResolvedValue({ situacao: 'ATENCAO', usadoBytes: 750 * 1048576, limiteBytes: 1024 * 1048576, percentual: 73 })
+    render(<AvisoDeEspaco />)
+    expect((await screen.findByRole('alert')).textContent).toContain('73% usado')
+    expect(api).toHaveBeenCalledWith('GET', '/gestor/espaco')
   })
 })

@@ -256,3 +256,28 @@ Critérios: peso, funcionamento offline, licença livre, manutenção ativa. **L
 - "O arquivo chegou ao Drive" não prova nada; a impressão digital prova que os dados voltam iguais.
 
 **Consequência:** a conexão do backup precisa ser a **direta** do Neon (host sem `-pooler`), porque o instantâneo exige uma transação aberta. A ferramenta recusa o pooler com uma mensagem clara.
+
+### D-043 — Gestor que toca em "Sair" leva os dados da frota embora do aparelho
+**Contexto:** a D-016 (sem criptografia local) foi reavaliada na Fase 9 e mantida: uma chave guardada no próprio aparelho quase não protege, e um PIN a cada abertura fica como ideia para a Fase 10. Faltava um jeito simples de não deixar fretes, recebimentos e lucro num celular emprestado ou vendido.
+**Decisão:** quando o **gestor** toca em "Sair", o banco local dele (`frota-u-<id>`) e o perfil offline são apagados, **desde que nada esteja na fila nem recusado**. Com algo pendente, nada é apagado: a tela já pede confirmação ("registros ainda não foram enviados") e a fila é enviada quando ele entrar de novo. O **motorista** mantém os dados: não recebe dado financeiro restrito e precisa reabrir offline na estrada.
+**Consequências:** o gestor que entra de novo naquele aparelho baixa a frota outra vez (uma carga inicial). Fechar o aplicativo sem tocar em "Sair" não apaga nada.
+
+### D-044 — Limite do corpo no servidor (256 KB / 64 KB) e lote por tamanho no aparelho
+**Decisão:** um filtro (`LimiteDoCorpo`) recusa com **413 `CORPO_GRANDE`** os envios acima de 256 KB em `/api/sync/push` e de 64 KB nas demais rotas, antes de o JSON ser lido. O aparelho monta lotes de no máximo 100 operações **e** 200 KB.
+**Por quê:** com 512 MB de RAM, um corpo gigante (por erro ou de propósito) não pode chegar ao Jackson. A folga de 56 KB no aparelho cobre o envelope do JSON e as diferenças de contagem de bytes.
+
+### D-045 — Recuperação do único gestor por um script SQL com pgcrypto
+**Contexto:** D-007 deixou para a Fase 9 o caso "único gestor perdeu a senha e os códigos".
+**Decisão:** `infra/recuperacao/recuperar-gestor.sql`, rodado pelo dono no SQL Editor do Neon. Um único bloco `DO` confere que o e-mail é de um gestor ativo, grava o hash BCrypt (custo 10) gerado pelo `pgcrypto` dentro do próprio banco, encerra as sessões, libera o limite de tentativas e registra na auditoria. A extensão é criada e removida pelo próprio script.
+**Por quê:** nenhum código novo no servidor (uma "rota de recuperação" seria uma porta a mais) e nenhuma ferramenta a instalar. O teste `RecuperacaoManualDoGestorTest` roda o arquivo real e faz login com a senha nova, o que prova que o hash do pgcrypto (`$2a$`) é aceito pelo BCrypt do Spring.
+**Consequência:** a senha temporária fica no histórico do SQL Editor; o guia manda trocá-la logo depois.
+
+### D-046 — Aviso de espaço pelo tamanho do banco, a partir de 70%
+**Decisão:** `GET /api/gestor/espaco` mede `pg_database_size(current_database())` contra `BANCO_LIMITE_MB` (padrão 1024) e o gestor vê uma faixa a partir de 70% (90% = crítico). A consulta é leve e só acontece com o gestor usando o aplicativo (abre + a cada 30 min).
+**Por quê:** a API do Neon daria o número exato que ele cobra, mas exigiria uma chave de API guardada no Render. A medida do PostgreSQL é parecida; a folga de 30% cobre a diferença.
+
+### D-047 — Instalação, servidor dormindo e domínio (Fase 9)
+- **Convite de instalação:** Android e Chrome no computador recebem o botão "Instalar aplicativo" (evento `beforeinstallprompt`, capturado em `main.tsx` porque chega antes de qualquer tela); o iPhone recebe os 3 passos do Safari. "Agora não" esconde o convite por 30 dias; em "Minha conta" ele continua disponível.
+- **Ícones:** PNGs gerados uma vez do `icone.svg` com o Chromium já instalado, sem dependência nova. O desenho definitivo fica para a Fase 10.
+- **Render dormindo:** aceito (LIMITACOES.md). Um "pinger" a cada 10 min gastaria ~4.300 min/mês de Actions (limite grátis: 2.000) ou exigiria conta num serviço externo.
+- **Domínio curto:** fora desta fase. É pago e precisa de autorização; OPERACAO.md §8 diz o que seria preciso.

@@ -157,3 +157,22 @@ export async function perfilParaAbrirOffline(): Promise<PerfilLocal | null> {
   const todos = await bancoGlobal().perfis.orderBy('ultimoAcesso').reverse().toArray()
   return todos.find((p) => p.conectado) ?? null
 }
+
+/**
+ * Gestor tocou em "Sair" (D-043): os dados da frota (fretes, recebimentos, lucro) saem deste aparelho, desde que
+ * nada esteja esperando envio nem recusado. Com algo pendente, NADA é apagado: a fila é enviada quando ele entrar
+ * de novo. Devolve true se apagou.
+ *
+ * O banco é fechado sem reabertura automática antes de ser apagado: uma sincronização que ainda esteja terminando
+ * falha em vez de recriar o banco vazio por baixo.
+ */
+export async function apagarDadosSeNadaPendente(usuarioId: string): Promise<boolean> {
+  const banco = bancoDo(usuarioId)
+  const [fila, pendencias] = await Promise.all([banco.fila.count(), banco.pendencias.count()])
+  if (fila > 0 || pendencias > 0) return false
+  abertos.delete(usuarioId)
+  banco.close({ disableAutoOpen: true })
+  await Dexie.delete(banco.name)
+  await bancoGlobal().perfis.delete(usuarioId)
+  return true
+}

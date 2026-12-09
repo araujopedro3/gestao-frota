@@ -64,3 +64,15 @@ export function avisoDoBackup(e: EstadoBackup): Aviso | null {
   }
   return null
 }
+
+/** Espaço no banco (Fase 9): GET /api/gestor/espaco. */
+export interface EspacoNoBanco { situacao: 'OK' | 'ATENCAO' | 'CRITICO'; usadoBytes: number; limiteBytes: number; percentual: number }
+
+export function avisoDoEspaco(e: EspacoNoBanco): Aviso | null {
+  if (e.situacao === 'OK') return null
+  const mb = (b: number) => `${Math.round(b / (1024 * 1024)).toLocaleString('pt-BR')} MB`
+  const uso = `${e.percentual}% usado (${mb(e.usadoBytes)} de ${mb(e.limiteBytes)}).`
+  return e.situacao === 'CRITICO'
+    ? { titulo: 'O banco de dados está quase cheio', detalhe: `${uso} Ao encher, nada novo é gravado. Veja docs/OPERACAO.md.` }
+    : { titulo: 'O banco de dados está enchendo', detalhe: `${uso} Planeje o arquivamento ou a mudança de plano.` }
+}

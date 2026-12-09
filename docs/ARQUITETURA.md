@@ -39,7 +39,7 @@
 | `viagens` | Viagens, estados, histórico | 4 |
 | `financeiro` | Despesas, recebimentos, estornos, invariantes financeiras | 4 |
 | `sincronizacao` | Push (idempotência, ordem, dependências), pull (sequência, cursor, filtro por papel), conflitos, pendências da frota, log | 5–6 |
-| `backup` | Ferramenta de linha de comando do backup (`ferramenta`, roda no GitHub Actions, sem Spring) e a consulta da faixa de aviso do gestor (`aplicacao`/`api`). D-041, D-042, [BACKUP.md](BACKUP.md) | 8 |
+| `backup` | Ferramenta de linha de comando do backup (`ferramenta`, roda no GitHub Actions, sem Spring) e as faixas de aviso do gestor: estado do backup e espaço no banco (`aplicacao`/`api`). D-041, D-042, D-046, [BACKUP.md](BACKUP.md) | 8, 9 |
 | `relatorios` | Painel do gestor e planilha, só leitura e só online (D-038; a D-013 previa o cálculo no aparelho) | 7 |
 
 ### 2.2 Camadas dentro de cada módulo

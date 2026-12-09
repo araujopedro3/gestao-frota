@@ -16,7 +16,9 @@ function servicoOffline(): Plugin {
     apply: 'build',
     generateBundle(_opcoes, pacote) {
       const doBuild = Object.keys(pacote).filter((f) => !f.endsWith('.map') && f !== 'index.html')
-      const arquivos = ['/', '/index.html', '/icone.svg', '/manifest.webmanifest', ...doBuild.map((f) => `/${f}`)]
+      const publicos = ['/icone.svg', '/icone-192.png', '/icone-512.png', '/icone-maskable-512.png', '/apple-touch-icon.png',
+        '/manifest.webmanifest']
+      const arquivos = ['/', '/index.html', ...publicos, ...doBuild.map((f) => `/${f}`)]
       const versao = createHash('sha256').update(arquivos.join('\n'))
         .update(String((pacote['index.html'] as { source?: string } | undefined)?.source ?? '')).digest('hex').slice(0, 12)
       const modelo = readFileSync(new URL('./sw/sw.js', import.meta.url), 'utf8')

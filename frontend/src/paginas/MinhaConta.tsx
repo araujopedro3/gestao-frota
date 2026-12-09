@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { EsteAparelho } from '../componentes/Instalacao.tsx'
 import { Aviso, Botao, Campo, PlacaDeCodigos } from '../componentes/ui.tsx'
 import { api } from '../servicos/api.ts'
 import { formatarDataHora } from '../servicos/formato.ts'
@@ -19,6 +20,7 @@ export default function MinhaConta() {
       <h1 className="text-3xl font-bold">Minha conta</h1>
       <TrocarSenha />
       <Sessoes />
+      <EsteAparelho />
       {usuario?.papel === 'GESTOR' && <CodigosDeEmergencia />}
     </>
   )

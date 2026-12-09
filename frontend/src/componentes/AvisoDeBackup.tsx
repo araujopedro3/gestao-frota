@@ -1,24 +1,28 @@
 import { useEffect, useState } from 'react'
 import { api } from '../servicos/api.ts'
-import { avisoDoBackup, type Aviso, type EstadoBackup } from '../servicos/backup.ts'
+import { avisoDoBackup, avisoDoEspaco, type Aviso, type EspacoNoBanco, type EstadoBackup } from '../servicos/backup.ts'
 
 /**
- * Faixa vermelha para o gestor quando o backup falhou, está atrasado, nunca rodou ou o teste de restauração falhou
- * (Fase 8). Consulta ao abrir e a cada 30 minutos. Sem conexão, não mostra nada (não dá para saber).
+ * Consulta o servidor ao abrir e a cada 30 minutos e guarda o aviso calculado. Sem conexão, mantém o que já
+ * estava (não dá para saber).
  */
-export function AvisoDeBackup() {
+function useAvisoDoServidor<T>(caminho: string, regra: (e: T) => Aviso | null): Aviso | null {
   const [aviso, setAviso] = useState<Aviso | null>(null)
   useEffect(() => {
     let atual = true
     const consultar = () => {
-      api<EstadoBackup>('GET', '/gestor/backup')
-        .then((e) => { if (atual) setAviso(avisoDoBackup(e)) })
-        .catch(() => { /* offline ou servidor dormindo: mantém o que já estava */ })
+      api<T>('GET', caminho)
+        .then((e) => { if (atual) setAviso(regra(e)) })
+        .catch(() => { /* offline ou servidor dormindo */ })
     }
     consultar()
     const relogio = window.setInterval(consultar, 30 * 60_000)
     return () => { atual = false; window.clearInterval(relogio) }
-  }, [])
+  }, [caminho, regra])
+  return aviso
+}
+
+function Faixa({ aviso }: { aviso: Aviso | null }) {
   if (!aviso) return null
   return (
     <div role="alert" className="border-b-2 border-sinal bg-sinal-claro print:hidden">
@@ -28,4 +32,14 @@ export function AvisoDeBackup() {
       </div>
     </div>
   )
+}
+
+/** Faixa vermelha para o gestor quando o backup falhou, está atrasado, nunca rodou ou o teste falhou (Fase 8). */
+export function AvisoDeBackup() {
+  return <Faixa aviso={useAvisoDoServidor<EstadoBackup>('/gestor/backup', avisoDoBackup)} />
+}
+
+/** Faixa para o gestor quando o banco passa de 70% do limite do plano (Fase 9). */
+export function AvisoDeEspaco() {
+  return <Faixa aviso={useAvisoDoServidor<EspacoNoBanco>('/gestor/espaco', avisoDoEspaco)} />
 }

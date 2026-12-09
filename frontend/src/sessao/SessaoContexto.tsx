@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { esquecerConexao, lembrarPerfil, perfilParaAbrirOffline } from '../dados-locais/banco.ts'
+import { apagarDadosSeNadaPendente, esquecerConexao, lembrarPerfil, perfilParaAbrirOffline } from '../dados-locais/banco.ts'
 import { ApiErro, aoExpirarSessao, api, definirToken, renovarSessao, sairDaSessao } from '../servicos/api.ts'
 import { dadosDoAparelho } from '../servicos/aparelho.ts'
 import { Contexto } from './contexto.ts'
@@ -67,6 +67,9 @@ export function ProvedorDeSessao({ children }: { children: ReactNode }) {
       // Sem internet: o cookie fica no navegador até expirar, mas este aparelho já não abre mais a conta sozinho.
     } finally {
       setUsuario(null)
+      // Gestor: os dados financeiros da frota saem deste aparelho, se nada estiver pendente (D-043). O motorista
+      // mantém os dele: não recebe dado financeiro restrito e precisa reabrir offline na estrada.
+      if (usuario?.papel === 'GESTOR') await apagarDadosSeNadaPendente(usuario.id).catch(() => false)
     }
   }, [usuario])
 

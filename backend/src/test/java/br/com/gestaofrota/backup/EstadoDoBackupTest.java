@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import br.com.gestaofrota.PostgresTeste;
 import br.com.gestaofrota.RelogioDeTeste;
+import br.com.gestaofrota.backup.aplicacao.EspacoNoBanco;
 import br.com.gestaofrota.backup.aplicacao.EstadoDoBackup;
 import br.com.gestaofrota.backup.aplicacao.EstadoDoBackup.Execucao;
 import br.com.gestaofrota.backup.aplicacao.EstadoDoBackup.Situacao;
@@ -87,6 +88,33 @@ class EstadoDoBackupTest {
     void motoristaNaoVeOEstadoDoBackup() throws Exception {
         var motorista = c.motorista("Motorista Sem Backup");
         api.getCom(motorista.tokenAcesso(), "/api/gestor/backup").andExpect(status().isForbidden());
+    }
+
+    // ---------------------------------------------------------------- espaço no banco (Fase 9)
+
+    @Test
+    void regraDoEspaco() {
+        long gb = 1024L * 1024 * 1024;
+        assertThat(EspacoNoBanco.calcular(gb * 69 / 100, gb).situacao()).isEqualTo(EspacoNoBanco.Situacao.OK);
+        assertThat(EspacoNoBanco.calcular(gb * 70 / 100 + 1, gb).situacao()).isEqualTo(EspacoNoBanco.Situacao.ATENCAO);
+        assertThat(EspacoNoBanco.calcular(gb * 95 / 100, gb).situacao()).isEqualTo(EspacoNoBanco.Situacao.CRITICO);
+        assertThat(EspacoNoBanco.calcular(gb * 2, gb).percentual()).isEqualTo(100);
+    }
+
+    @Test
+    void gestorVeOEspacoMedidoNoPostgres() throws Exception {
+        JsonNode e = api.ler(api.getCom(c.gestor(), "/api/gestor/espaco").andExpect(status().isOk()));
+        long usado = e.get("usadoBytes").asLong();
+        long real = jdbc.sql("SELECT pg_database_size(current_database())").query(Long.class).single();
+        assertThat(usado).isPositive().isCloseTo(real, org.assertj.core.data.Percentage.withPercentage(5));
+        assertThat(e.get("limiteBytes").asLong()).isEqualTo(1024L * 1024 * 1024);
+        assertThat(e.get("situacao").asString()).isEqualTo("OK");
+    }
+
+    @Test
+    void motoristaNaoVeOEspaco() throws Exception {
+        var motorista = c.motorista("Motorista Sem Espaco");
+        api.getCom(motorista.tokenAcesso(), "/api/gestor/espaco").andExpect(status().isForbidden());
     }
 
     private JsonNode estado() throws Exception {

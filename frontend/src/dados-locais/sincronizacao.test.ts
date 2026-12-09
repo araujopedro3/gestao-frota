@@ -155,3 +155,20 @@ describe('ciclo de sincronização', () => {
     expect((await reaberto.fila.toArray()).map((o) => o.id)).toEqual([op.id])
   })
 })
+
+describe('tamanho do lote (Fase 9)', () => {
+  it('corta em 100 operações ou 200 KB, sem mudar a ordem', async () => {
+    const { loteQueCabe } = await import('./sincronizacao.ts')
+    const pequenas = Array.from({ length: 150 }, (_, i) => ({ n: i }))
+    expect(loteQueCabe(pequenas, (x) => x).map((x) => x.n)).toEqual(Array.from({ length: 100 }, (_, i) => i))
+
+    const grandes = Array.from({ length: 10 }, (_, i) => ({ n: i, texto: 'x'.repeat(60 * 1024) }))
+    expect(loteQueCabe(grandes, (x) => x).map((x) => x.n)).toEqual([0, 1, 2])
+  })
+
+  it('sempre envia pelo menos uma operação', async () => {
+    const { loteQueCabe } = await import('./sincronizacao.ts')
+    expect(loteQueCabe([{ texto: 'x'.repeat(300 * 1024) }], (x) => x)).toHaveLength(1)
+    expect(loteQueCabe([], (x) => x)).toEqual([])
+  })
+})

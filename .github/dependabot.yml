@@ -1,0 +1,25 @@
+# Fase 9: atualizações de dependências chegam como pull request (nada é aplicado sozinho; o CI roda em cada um).
+# Uma vez por mês e agrupadas por ecossistema, para não virar ruído num projeto de uma pessoa.
+# Alertas de segurança (Dependabot alerts) chegam fora desse calendário, assim que publicados.
+version: 2
+updates:
+  - package-ecosystem: maven
+    directory: /backend
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 3
+    groups:
+      backend: { patterns: ["*"] }
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 3
+    groups:
+      frontend: { patterns: ["*"] }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    groups:
+      acoes: { patterns: ["*"] }
+  - package-ecosystem: docker
+    directory: /
+    schedule: { interval: monthly }
