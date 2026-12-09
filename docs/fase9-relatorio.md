@@ -1,6 +1,6 @@
 # Fase 9 — PWA final e produção: relatório
 
-Plano aprovado em 09/12/2026 com as recomendações A a D. **Situação: implementada e testada localmente (e com o Chromium real); faltam os testes em Android e iPhone reais, que dependem do dono.** Ainda não publicada.
+Plano aprovado em 09/12/2026 com as recomendações A a D. **Situação: implementada e testada localmente (e com o Chromium real); faltam os testes em Android e iPhone reais, que dependem do dono.** **Publicada em 09/12/2026** (commit `037bcef`; CI verde com 155 testes no back-end e 0 pulados; produção servindo o manifest novo, os ícones PNG e o `apple-touch-icon`; `/api/gestor/espaco` sem login → 401).
 
 ## 1. O que foi feito
 
@@ -82,7 +82,7 @@ Testes novos, por comportamento: lote > 256 KB → 413 e 200 KB passa; outra rot
 
 ## 9. Situação
 
-🟡 Implementada e testada no computador; aguardando publicação e os testes nos aparelhos reais.
+🟡 Publicada; aguardando os testes nos aparelhos reais. Em produção, um corpo de 300 KB **sem login** recebe 401 (a segurança responde antes do limite de tamanho, e o corpo não é lido); o 413 com sessão está coberto pelo `LimiteDoCorpoIntegracaoTest`.
 
 ## 10. Posso seguir para a próxima fase?
 
