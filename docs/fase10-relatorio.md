@@ -350,3 +350,59 @@ Ver D-052. Sem migração e sem mudança no back-end.
   - build e oxlint sem erros.
 - **Não testado:** a correção de datas pelo gestor com data futura, que só tem a regra no domínio; o seletor de data do Safari com o limite `max`.
 
+## Etapa 10.6 — Comprovante da viagem (PDF) e planilha da viagem (Excel)
+
+### 1. O que foi feito
+- **Botões:**
+  - viagem concluída, na tela do motorista: **"Comprovante da viagem (PDF)"**;
+  - na ficha do gestor: **"Comprovante (PDF e Excel)"**.
+- **Página do comprovante:**
+  - botão "Imprimir ou salvar em PDF";
+  - explicação do caminho no iPhone;
+  - na tela do gestor, também "Planilha da viagem (Excel)".
+- **Via do motorista:**
+  - viagem, caminhão, motorista, datas e KM;
+  - consumo médio, ou "não é possível calcular";
+  - coleta e entrega;
+  - observações;
+  - despesas que ele vê (D-051), com total; as canceladas aparecem riscadas e fora do total.
+- **Via do gestor:** tudo isso, mais o resultado (frete, despesas, lucro, margem, recebido, a receber, frete e custo por km), o valor da carga, os recebimentos e o histórico.
+- **Itens ainda não enviados** aparecem com `*` e uma nota.
+- **Servidor:** `GET /api/gestor/viagens/{id}/planilha`, com as abas Viagem, Despesas e Recebimentos.
+
+### 2. Arquivos
+- **Novos:**
+  - `frontend/src/paginas/Comprovante.tsx` e `Comprovante.test.tsx`;
+  - `backend/.../relatorios/aplicacao/FichaDaViagem.java`;
+  - `backend/.../relatorios/api/PlanilhaDaViagem.java` e `PlanilhaDaViagemController.java`.
+- **Alterados:**
+  - `App.tsx` (rotas);
+  - `FichaViagem.tsx` e `ViagemDoMotorista.tsx` (botões);
+  - `ui.tsx` (`CLASSE_BOTAO_LINK`);
+  - `PlanilhaDoPainel.java` (auxiliares visíveis no pacote);
+  - `PainelIntegracaoTest.java`;
+  - docs: API.md, DECISOES.md (D-055) e este relatório.
+- **Sem migração.**
+
+### 3. Decisões
+D-055: o PDF é gerado pelo navegador com os dados do aparelho, e funciona sem internet; o Excel é gerado no servidor.
+
+### 4. Testes (executados)
+- Back-end completo (`mvnw verify`): **179, 0 falhas, 0 pulados**.
+- **Back-end:** `planilhaDaViagemConfereComAFicha`, com números feitos à mão:
+  - lucro 6.400,00, margem 64,00%, a receber 4.000,00, consumo 2,50 km/L;
+  - despesa cancelada marcada com o motivo;
+  - 403 para o motorista e 404 para viagem inexistente.
+- **ArquiteturaTest** passa: o módulo de relatórios continua só lendo por SQL.
+- **Front-end:** 135 testes, 0 falhas.
+  - Via do motorista: sem internet, com total e consumo, e nenhum dos textos Frete, Lucro, Prejuízo, Margem, Recebimentos, Recebido e A receber.
+  - Via do gestor: resultado, recebimentos e histórico.
+- **Navegador (Chromium, sistema local), celular e computador:**
+  - capturas de tela das duas vias;
+  - PDFs gerados pelo próprio navegador, em A4.
+  - A primeira versão cortava a coluna Valor no celular. Corrigida: categoria, litros e descrição ficam numa coluna só.
+
+### 5. Não testado
+- O Safari e o iPhone: a tela de impressão e o Salvar em Arquivos.
+- O download da planilha pelo botão, no navegador. A rota tem teste de integração.
+

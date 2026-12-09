@@ -201,6 +201,68 @@ class PainelIntegracaoTest {
         assertThat(p.get("viagens").get(0).get("dataChegada").asString()).isEqualTo(hoje.toString());
     }
 
+    /**
+     * 10.6: planilha de UMA viagem, para o gestor. Frete 10.000,00; combustível 3.000,00 com 400 L; pedágio
+     * 600,00; uma despesa cancelada de 999,99 (aparece marcada, fora do total); recebido 6.000,00 e um estorno.
+     * 1.000 km. Lucro 6.400,00, margem 64,00%, a receber 4.000,00, consumo 2,50 km/L.
+     */
+    @Test
+    void planilhaDaViagemConfereComAFicha() throws Exception {
+        var ana = c.motorista("Ana Planilha");
+        String cam = c.caminhao(300_000).get("id").asString();
+        String v = criar(ana, cam, "10000.00");
+        transicao(v, "iniciar", 300_000, mesPassado);
+        despesaGestor(v, "COMBUSTIVEL", "3000.00", "400.000", mesPassado);
+        despesaGestor(v, "PEDAGIO", "600.00", null, mesPassado);
+        String errada = despesaGestor(v, "OUTROS", "999.99", null, mesPassado);
+        api.postCom(c.gestor(), "/api/gestor/despesas/" + errada + "/cancelar", Map.of("motivo", "Lançada duas vezes"))
+            .andExpect(status().isOk());
+        transicao(v, "finalizar", 301_000, mesPassado.plusDays(2));
+        recebimento(v, "6000.00");
+        String estorno = recebimento(v, "100.00");
+        api.postCom(c.gestor(), "/api/gestor/recebimentos/" + estorno + "/estornar", Map.of("motivo", "Valor errado"))
+            .andExpect(status().isOk());
+
+        byte[] xlsx = api.getCom(c.gestor(), "/api/gestor/viagens/" + v + "/planilha")
+            .andExpect(status().isOk())
+            .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.containsString(".xlsx")))
+            .andReturn().getResponse().getContentAsByteArray();
+        try (var wb = new XSSFWorkbook(new ByteArrayInputStream(xlsx))) {
+            List<String> abas = new ArrayList<>();
+            wb.forEach(s -> abas.add(s.getSheetName()));
+            assertThat(abas).containsExactly("Viagem", "Despesas", "Recebimentos");
+            Map<String, Object> viagem = rotulos(wb.getSheet("Viagem"));
+            assertThat(viagem).containsEntry("Motorista", "Ana Planilha").containsEntry("Frete", 10000.00)
+                .containsEntry("Despesas", 3600.00).containsEntry("Lucro", 6400.00).containsEntry("Margem (%)", 64.00)
+                .containsEntry("Recebido", 6000.00).containsEntry("A receber", 4000.00)
+                .containsEntry("KM rodados", 1000.0).containsEntry("Consumo (km/L)", 2.50);
+            Sheet despesas = wb.getSheet("Despesas");
+            assertThat(despesas.getLastRowNum()).isEqualTo(3);                      // cabeçalho + 3 despesas
+            assertThat(despesas.getRow(3).getCell(6).getStringCellValue()).contains("Lançada duas vezes");
+            assertThat(wb.getSheet("Recebimentos").getLastRowNum()).isEqualTo(2);
+        }
+
+        // Só o gestor; viagem inexistente é 404.
+        api.getCom(ana.tokenAcesso(), "/api/gestor/viagens/" + v + "/planilha").andExpect(status().isForbidden());
+        api.getCom(c.gestor(), "/api/gestor/viagens/" + UUID.randomUUID() + "/planilha").andExpect(status().isNotFound());
+    }
+
+    /** Rótulo da coluna A → valor da coluna B (texto ou número). */
+    static Map<String, Object> rotulos(Sheet s) {
+        Map<String, Object> m = new HashMap<>();
+        s.forEach(r -> {
+            if (r.getCell(0) == null || r.getCell(1) == null) {
+                return;
+            }
+            var c = r.getCell(1);
+            m.put(r.getCell(0).getStringCellValue(), switch (c.getCellType()) {
+                case NUMERIC -> c.getNumericCellValue();
+                default -> c.getStringCellValue();
+            });
+        });
+        return m;
+    }
+
     @Test
     void soOGestorVeOPainelEOPeriodoEConferido() throws Exception {
         var m = c.motorista("Curioso");

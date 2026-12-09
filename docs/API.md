@@ -109,6 +109,7 @@ Paginação com `?pagina=0&tamanho=50` (máximo de 200). Filtros de período com
   - `viagens[]` = `{id, dataChegada, origem, destino, placa, motorista, frete, despesas, lucro, recebido, km}`, mais recente primeiro.
   - Dinheiro em texto decimal; indicador sem base para o cálculo → `null`. Arredondamento meio-para-cima, 2 casas.
   - Erros 400: `PERIODO_OBRIGATORIO`, `PERIODO_INVERTIDO`, `PERIODO_LONGO` (mais de 60 meses). Motorista → 403.
+- `GET /viagens/{id}/planilha` (etapa 10.6, D-055) → `.xlsx` de UMA viagem, com as abas Viagem (dados e resultado), Despesas e Recebimentos. Despesas canceladas e recebimentos estornados aparecem marcados, fora dos totais. 404 se a viagem não existe; 403 para o motorista.
 - `GET /painel/planilha` (mesmos parâmetros) → arquivo `.xlsx` com as abas Resumo, Mensal, Despesas por categoria, Por caminhão, Por motorista e Viagens. Dinheiro como número com formato de moeda.
 
 **Backup (Fase 8, D-041; só online):**

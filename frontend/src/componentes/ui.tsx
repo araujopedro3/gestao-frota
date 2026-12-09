@@ -16,6 +16,9 @@ const VARIANTES: Record<Variante, string> = {
   perigo: 'bg-superficie text-sinal border-2 border-sinal hover:bg-sinal-claro',
 }
 
+/** Link com cara de botão secundário (ex.: abrir o comprovante): navega, então é <a>, não <button>. */
+export const CLASSE_BOTAO_LINK = `inline-flex min-h-12 items-center justify-center rounded-full px-5 text-base font-semibold transition hover:-translate-y-px ${VARIANTES.secundario}`
+
 export function Botao({ variante = 'principal', className = '', ...props }:
   ButtonHTMLAttributes<HTMLButtonElement> & { variante?: Variante }) {
   return (

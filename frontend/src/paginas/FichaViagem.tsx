@@ -8,7 +8,7 @@ import { CamposDeDetalhes, DetalhesNaFicha } from '../componentes/DetalhesDaViag
 import { detalhesIniciais, detalhesParaApi, type FormDetalhes } from '../servicos/detalhesViagem.ts'
 import { Placa } from '../componentes/Placa.tsx'
 import { CampoCidade } from '../componentes/CampoCidade.tsx'
-import { Aviso, Avisos, Botao, Campo, CampoNumero, Dado, Selecao, Texto } from '../componentes/ui.tsx'
+import { Aviso, Avisos, Botao, CLASSE_BOTAO_LINK, Campo, CampoNumero, Dado, Selecao, Texto } from '../componentes/ui.tsx'
 import { useExecucao } from '../componentes/useExecucao.ts'
 import { useLocal, useSincronizacao } from '../dados-locais/contexto.ts'
 import { useEnviar, useFrota } from '../dados-locais/useFrota.ts'
@@ -151,6 +151,9 @@ export default function FichaViagem() {
         {v.status === 'EM_ANDAMENTO' && <Botao onClick={() => abrir('finalizar')}>Finalizar pelo motorista</Botao>}
         {v.status !== 'CANCELADA' && <Botao variante="secundario" onClick={() => abrir('editar')}>Editar</Botao>}
         {v.kmInicial !== null && <Botao variante="secundario" onClick={() => abrir('corrigirKm')}>Corrigir KM</Botao>}
+        {v.status === 'CONCLUIDA' && (
+          <Link to={`/viagens/${v.id}/comprovante`} className={CLASSE_BOTAO_LINK}>Comprovante (PDF e Excel)</Link>
+        )}
         {!encerrada && <Botao variante="perigo" onClick={() => abrir('cancelar')}>Cancelar viagem</Botao>}
       </div>
 

@@ -152,7 +152,7 @@ final class PlanilhaDoPainel {
 
     // ------------------------------------------------------------------ apoio
 
-    private record Estilos(CellStyle moeda, CellStyle decimal, CellStyle inteiro, CellStyle data, CellStyle cabecalho,
+    record Estilos(CellStyle moeda, CellStyle decimal, CellStyle inteiro, CellStyle data, CellStyle cabecalho,
                            CellStyle titulo) {
         Estilos(XSSFWorkbook wb) {
             this(estilo(wb, "\"R$\" #,##0.00;[Red]-\"R$\" #,##0.00"), estilo(wb, "#,##0.00"), estilo(wb, "#,##0"),
@@ -181,13 +181,13 @@ final class PlanilhaDoPainel {
         }
     }
 
-    private static void titulo(Sheet s, int linha, String texto, Estilos e) {
+    static void titulo(Sheet s, int linha, String texto, Estilos e) {
         Cell c = s.createRow(linha).createCell(0);
         c.setCellValue(texto);
         c.setCellStyle(e.titulo());
     }
 
-    private static void cabecalho(Sheet s, Estilos e, String... nomes) {
+    static void cabecalho(Sheet s, Estilos e, String... nomes) {
         Row r = s.createRow(0);
         for (int i = 0; i < nomes.length; i++) {
             Cell c = r.createCell(i);
@@ -205,7 +205,7 @@ final class PlanilhaDoPainel {
     }
 
     /** Vazio (célula em branco com "—") quando não há base para o cálculo: nunca um zero inventado. */
-    private static void numero(Row r, int coluna, BigDecimal v, CellStyle estilo) {
+    static void numero(Row r, int coluna, BigDecimal v, CellStyle estilo) {
         Cell c = r.createCell(coluna);
         if (v == null) {
             c.setCellValue("—");
@@ -217,13 +217,13 @@ final class PlanilhaDoPainel {
         c.setCellStyle(estilo);
     }
 
-    private static void data(Row r, int coluna, LocalDate d, CellStyle estilo) {
+    static void data(Row r, int coluna, LocalDate d, CellStyle estilo) {
         Cell c = r.createCell(coluna);
         c.setCellValue(d);
         c.setCellStyle(estilo);
     }
 
-    private static void larguras(Sheet s, int... caracteres) {
+    static void larguras(Sheet s, int... caracteres) {
         for (int i = 0; i < caracteres.length; i++) {
             s.setColumnWidth(i, caracteres[i] * 256);
         }

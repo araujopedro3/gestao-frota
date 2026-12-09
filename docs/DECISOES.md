@@ -336,3 +336,10 @@ Critérios: peso, funcionamento offline, licença livre, manutenção ativa. **L
 - **Daqui para frente:** saída e chegada não podem ser depois de hoje (`DATA_NO_FUTURO`, regra V2a), no aparelho e no servidor, inclusive na correção de datas pelo gestor. A previsão tem o campo próprio (data prevista de entrega, 10.3).
 - **Risco aceito:** um celular com o relógio adiantado, sem internet, pode aceitar uma data que o servidor depois recusa. A operação vai para Pendências, como as outras recusas.
 
+### D-055 — Comprovante da viagem montado no aparelho; planilha da viagem no servidor (etapa 10.6)
+- **Comprovante em PDF:** uma página do app pronta para impressão, salva em PDF pelo próprio navegador (o mesmo recurso do Painel). É montada com os dados do aparelho, então **funciona sem internet**, e não precisa de biblioteca nova.
+- **Separação por papel:** a via do motorista é montada com os dados que o servidor mandou para ele, que nunca trazem frete, recebimentos ou lucro (§6). A parte financeira só existe na via do gestor. Há teste de componente conferindo que a via do motorista não mostra nenhum desses textos.
+- **Planilha da viagem (Excel):** gerada no servidor, com o Apache POI que já é usado na planilha do Painel. Usa as mesmas regras do Painel: despesas não canceladas, recebimentos não estornados, divisão com 2 casas arredondando meio para cima. Exige internet.
+- **Custo aceito:** no iPhone, salvar o PDF passa pela tela de impressão (Compartilhar, Salvar em Arquivos). Não é um download direto.
+- **Fica para a 10.8:** as referências dos anexos no comprovante.
+

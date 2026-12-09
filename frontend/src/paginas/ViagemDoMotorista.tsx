@@ -4,7 +4,7 @@ import { FormDespesa, ListaDespesas, SeloPendente } from '../componentes/Lancame
 import { DetalhesNaFicha } from '../componentes/DetalhesDaViagem.tsx'
 import { LembreteDeFinalizacao } from '../componentes/LembreteDeFinalizacao.tsx'
 import { Placa } from '../componentes/Placa.tsx'
-import { Aviso, Avisos, Botao, Campo, CampoNumero, Dado, Texto } from '../componentes/ui.tsx'
+import { Aviso, Avisos, Botao, CLASSE_BOTAO_LINK, Campo, CampoNumero, Dado, Texto } from '../componentes/ui.tsx'
 import { useExecucao } from '../componentes/useExecucao.ts'
 import { useLocal, useSincronizacao, type ResultadoRegistro } from '../dados-locais/contexto.ts'
 import { despesasComFila, historicoComFila, viagemComFila, type DespesaLocal, type ViagemLocal } from '../dados-locais/visao.ts'
@@ -95,6 +95,10 @@ export default function ViagemDoMotorista() {
             setLancando(true)
             requestAnimationFrame(() => document.getElementById('t-despesas')?.scrollIntoView?.({ behavior: 'smooth' }))
           }} />
+      )}
+
+      {v.status === 'CONCLUIDA' && (
+        <Link to={`/minhas-viagens/${v.id}/comprovante`} className={CLASSE_BOTAO_LINK}>Comprovante da viagem (PDF)</Link>
       )}
 
       <section aria-labelledby="t-dados" className="bg-superficie p-4">

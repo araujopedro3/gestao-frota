@@ -6,6 +6,7 @@ import Decisoes from './paginas/Decisoes.tsx'
 import Aguardando from './paginas/Aguardando.tsx'
 import Caminhoes from './paginas/Caminhoes.tsx'
 import Casca from './paginas/Casca.tsx'
+import { ComprovanteDoGestor, ComprovanteDoMotorista } from './paginas/Comprovante.tsx'
 import CriarConta from './paginas/CriarConta.tsx'
 import Entrar from './paginas/Entrar.tsx'
 import FichaViagem from './paginas/FichaViagem.tsx'
@@ -44,10 +45,12 @@ function Rotas() {
       <Route element={logado(<Casca />)}>
         <Route index element={gestor ? <Navigate to="/painel" replace /> : <MinhasViagens />} />
         <Route path="minhas-viagens/:id" element={soMotorista(<ViagemDoMotorista />)} />
+        <Route path="minhas-viagens/:id/comprovante" element={soMotorista(<ComprovanteDoMotorista />)} />
         <Route path="pendencias" element={<Pendencias />} />
         <Route path="painel" element={soGestor(<Painel />)} />
         <Route path="viagens" element={soGestor(<Viagens />)} />
         <Route path="viagens/:id" element={soGestor(<FichaViagem />)} />
+        <Route path="viagens/:id/comprovante" element={soGestor(<ComprovanteDoGestor />)} />
         <Route path="caminhoes" element={soGestor(<Caminhoes />)} />
         <Route path="alertas-km" element={soGestor(<AlertasKm />)} />
         <Route path="decisoes" element={soGestor(<Decisoes />)} />
