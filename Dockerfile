@@ -2,7 +2,7 @@
 # Funciona igual no Render e numa VPS Linux. Ajustes de JVM medidos na Fase 1 (docs/fase1-viabilidade.md).
 
 # 1) Front-end
-FROM node:24-alpine AS frontend
+FROM node:26-alpine AS frontend
 WORKDIR /app
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-fund --no-audit
