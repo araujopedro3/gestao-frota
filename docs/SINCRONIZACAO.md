@@ -296,6 +296,21 @@ Os testes de cada cenário estão em [TESTES.md](TESTES.md).
 
 ---
 
+## 13. O que a Fase 6 implementou (etapa 1: conflitos e Pendências da frota)
+
+**Servidor.**
+- `CamposComBase` (módulo compartilhado) faz a combinação por campo da §6.1. `GestaoDeViagens.editarPorCampos` e `Despesas.corrigirPorCampos` aplicam os campos sem disputa e devolvem os conflitantes, sem gravá-los. As regras continuam: frete abaixo do recebido é **recusa** (`FRETE_ABAIXO_DO_RECEBIDO`), não conflito.
+- Push: `ALTERAR_VIAGEM` (gestor) entrou. `CORRIGIR_DESPESA` com terceiro valor e transição já feita com outros valores viram `CONFLITO`, substituindo D-027/D-028 (D-031). Na transição, um conflito **por campo** que difere (KM e/ou data), com base vazia. Conflitos e registro da operação na mesma transação do efeito.
+- Tabela `conflitos` (V4): um por campo; só muda **uma vez**, de ABERTO para RESOLVIDO e só nas colunas da resolução (gatilho); nunca se apaga.
+- Resolução (`Conflitos.resolver`, online): o gestor manda o valor atual que viu; se mudou, 409 `VALOR_MUDOU`. Aplica pelo mesmo caso de uso, com justificativa, e gera auditoria `CONFLITO/RESOLUCAO`.
+- Pendências da frota (`PendenciasDaFrota`): recusas de **motoristas** ainda não tratadas. Lançar como despesa administrativa (DS8, mesmo ID da despesa do aparelho, para um reenvio não duplicar) ou arquivar, sempre com justificativa. O tratamento grava as colunas `tratada_*` (V4), uma única vez; o gatilho novo libera só elas.
+
+**Aparelho do motorista.** `CONFLITO` não é recusa: sai da fila como confirmada, e a tela mostra o aviso "o gestor vai decidir qual valor fica". Não aparece nas Pendências do motorista.
+
+**Gestor (online).** Aba "Decisões (n)" com os conflitos (antes das mudanças / fica agora / proposta; manter, usar a proposta ou digitar outro valor, com justificativa) e as Pendências da frota (lançar como administrativa ou arquivar).
+
+**Ainda não (etapa 2):** gestor offline (banco local, pull do gestor, as demais operações do gestor no push). Conflito em `motoristaId`/`caminhaoId` mostra o identificador, não o nome; só acontece quando o gestor offline existir.
+
 ## 12. O que a Fase 5 implementou e definiu
 
 **Servidor** (`sincronizacao/aplicacao`: `EnvioDeOperacoes`, `ConsultaDeAlteracoes`, `HashDeOperacao`; migração `V3__sincronizacao.sql`).

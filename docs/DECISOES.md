@@ -183,3 +183,15 @@ Critérios: peso, funcionamento offline, licença livre, manutenção ativa. **L
 **Decisão:** o autocompletar de cidade usa a lista oficial do IBGE (5.571 municípios no formato `Cidade/UF`), baixada uma vez da API pública e guardada em `frontend/src/dados/municipios.json`. Ela é carregada em arquivo separado, só quando um campo de cidade aparece.
 **Motivo:** funciona offline e não depende de um serviço externo em tempo de uso. São 100 KB (32 KB comprimidos) que o motorista nem baixa. Para atualizar, quando surgir município novo, basta gerar o arquivo de novo.
 
+### D-031 — Valores diferentes no mesmo dado viram conflito, não recusa (substitui D-027 e D-028 em parte)
+**Decisão:** a partir da Fase 6, a correção de despesa com um terceiro valor e a transição de viagem já feita com outros KM ou data geram **CONFLITO** por campo, para o gestor decidir. Mesmos valores continuam aceitos sem efeito. Para o motorista, `CONFLITO` não é recusa: a operação sai da fila e a tela avisa que o gestor vai decidir.
+**Motivo:** na Fase 5, a recusa deixava o problema com quem não pode resolvê-lo (o motorista). O conflito guarda as três versões (base, servidor e proposta) e leva a decisão a quem pode tomá-la, sem sobrescrever nada em silêncio.
+
+### D-032 — Resolver conflito confere o valor que o gestor viu
+**Decisão:** a resolução manda `atualVisto`. Se o valor do servidor mudou desde que a tela abriu, a resposta é 409 `VALOR_MUDOU` e o gestor decide de novo.
+**Motivo:** sem isso, um segundo conflito no mesmo campo, ou uma edição feita em outra aba, seria apagado por uma decisão tomada sobre um valor velho.
+
+### D-033 — Despesa da pendência lançada com o mesmo identificador
+**Decisão:** "Lançar como administrativa" cria a despesa com o **mesmo ID** que o aparelho do motorista gerou.
+**Motivo:** se o motorista reenviar a despesa, por exemplo pela tela de Pendências dele, o servidor recusa o ID repetido em vez de duplicar o gasto.
+

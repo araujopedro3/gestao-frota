@@ -16,6 +16,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class UsuariosParaOutrosModulos {
 
     public record Pessoa(UUID id, String nome, Papel papel, boolean ativo) {
+
+        /** Para outros módulos perguntarem o papel sem depender do domínio de usuários. */
+        public boolean ehMotorista() {
+            return papel == Papel.MOTORISTA;
+        }
     }
 
     private final UsuarioRepositorio usuarios;

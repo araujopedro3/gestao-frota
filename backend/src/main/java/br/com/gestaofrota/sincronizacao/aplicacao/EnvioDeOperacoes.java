@@ -1,10 +1,13 @@
 package br.com.gestaofrota.sincronizacao.aplicacao;
 
 import br.com.gestaofrota.auditoria.aplicacao.Auditoria;
+import br.com.gestaofrota.compartilhado.aplicacao.CamposComBase;
 import br.com.gestaofrota.compartilhado.dominio.ErroAplicacao;
 import br.com.gestaofrota.financeiro.aplicacao.Despesas;
 import br.com.gestaofrota.usuarios.aplicacao.UsuarioAutenticado;
 import br.com.gestaofrota.viagens.aplicacao.ExecucaoDeViagens;
+import br.com.gestaofrota.viagens.aplicacao.GestaoDeViagens;
+import br.com.gestaofrota.viagens.aplicacao.ViagensParaSincronizacao;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -48,18 +51,35 @@ public class EnvioDeOperacoes {
     /** O que volta ao aparelho para cada operação (§3.5). Campos nulos não são enviados. */
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     public record Resultado(UUID id, Situacao situacao, Boolean repetida, List<String> avisos, String codigo,
-                            String mensagem, String sugestao) {
+                            String mensagem, String sugestao, List<UUID> conflitos, List<String> aplicados) {
 
         static Resultado aceita(UUID id, List<String> avisos) {
-            return new Resultado(id, Situacao.ACEITA, null, avisos.isEmpty() ? null : avisos, null, null, null);
+            return new Resultado(id, Situacao.ACEITA, null, avisos.isEmpty() ? null : avisos, null, null, null, null,
+                null);
         }
 
         static Resultado rejeitada(UUID id, String codigo, String mensagem) {
-            return new Resultado(id, Situacao.REJEITADA, null, null, codigo, mensagem, SUGESTOES.get(codigo));
+            return new Resultado(id, Situacao.REJEITADA, null, null, codigo, mensagem, SUGESTOES.get(codigo), null,
+                null);
+        }
+
+        /** Parte aplicada (campos sem disputa) e parte aguardando o gestor (§3.5). */
+        static Resultado emConflito(UUID id, List<UUID> conflitos, List<String> aplicados, List<String> avisos) {
+            return new Resultado(id, Situacao.CONFLITO, null, avisos.isEmpty() ? null : avisos, "CONFLITO",
+                "Outra pessoa mudou o mesmo dado enquanto você estava sem conexão. O gestor vai decidir qual valor fica.",
+                null, conflitos, aplicados);
         }
 
         Resultado comoRepetida() {
-            return new Resultado(id, situacao, true, avisos, codigo, mensagem, sugestao);
+            return new Resultado(id, situacao, true, avisos, codigo, mensagem, sugestao, conflitos, aplicados);
+        }
+    }
+
+    /** Efeito de uma operação aceita: avisos e, se houve, os campos em disputa. */
+    private record Efeito(List<String> avisos, List<UUID> conflitos, List<String> aplicados) {
+
+        static Efeito de(List<String> avisos) {
+            return new Efeito(avisos, List.of(), List.of());
         }
     }
 
@@ -81,6 +101,9 @@ public class EnvioDeOperacoes {
 
     private final br.com.gestaofrota.usuarios.aplicacao.UsuariosParaOutrosModulos usuarios;
     private final ExecucaoDeViagens execucao;
+    private final GestaoDeViagens gestao;
+    private final ViagensParaSincronizacao viagens;
+    private final Conflitos conflitos;
     private final Despesas despesas;
     private final Auditoria auditoria;
     private final JdbcClient jdbc;
@@ -89,10 +112,14 @@ public class EnvioDeOperacoes {
     private final Clock relogio;
 
     EnvioDeOperacoes(br.com.gestaofrota.usuarios.aplicacao.UsuariosParaOutrosModulos usuarios,
-                     ExecucaoDeViagens execucao, Despesas despesas, Auditoria auditoria, JdbcClient jdbc,
+                     ExecucaoDeViagens execucao, GestaoDeViagens gestao, ViagensParaSincronizacao viagens,
+                     Conflitos conflitos, Despesas despesas, Auditoria auditoria, JdbcClient jdbc,
                      JsonMapper json, TransactionTemplate transacao, Clock relogio) {
         this.usuarios = usuarios;
         this.execucao = execucao;
+        this.gestao = gestao;
+        this.viagens = viagens;
+        this.conflitos = conflitos;
         this.despesas = despesas;
         this.auditoria = auditoria;
         this.jdbc = jdbc;
@@ -145,17 +172,27 @@ public class EnvioDeOperacoes {
         for (UUID dependencia : op.dependeDe() == null ? List.<UUID>of() : op.dependeDe()) {
             if (buscar(ator.usuarioId(), dependencia).isEmpty()) {
                 return new Resultado(op.id(), Situacao.ADIADA, null, null, "DEPENDENCIA_PENDENTE",
-                    "Aguardando uma operação anterior.", null);
+                    "Aguardando uma operação anterior.", null, null, null);
             }
         }
 
         try {
             return transacao.execute(s -> {
-                Resultado r = Resultado.aceita(op.id(), executar(ator, op));
+                Efeito ef = executar(ator, op);
+                Resultado r = ef.conflitos().isEmpty() ? Resultado.aceita(op.id(), ef.avisos())
+                    : Resultado.emConflito(op.id(), ef.conflitos(), ef.aplicados(), ef.avisos());
                 registrar(ator, op, hash, r, null);
                 return r;
             });
         } catch (ErroAplicacao e) {
+            if (e.codigo().equals("VIAGEM_JA_INICIADA") || e.codigo().equals("VIAGEM_JA_FINALIZADA")) {
+                try {
+                    return transacao.execute(s -> transicaoEmConflito(ator, op, hash,
+                        e.codigo().equals("VIAGEM_JA_INICIADA")));
+                } catch (DataIntegrityViolationException corrida) {
+                    return depoisDaCorrida(ator, op, hash, corrida);
+                }
+            }
             // A transação do efeito foi desfeita; a recusa é registrada em outra, junto com os dados da operação
             // (para a lista de pendências do gestor, Fase 6).
             Resultado r = Resultado.rejeitada(op.id(), e.codigo(), e.getMessage());
@@ -192,21 +229,21 @@ public class EnvioDeOperacoes {
 
     // ------------------------------------------------------------------ execução de cada tipo (§3.2)
 
-    private List<String> executar(UsuarioAutenticado ator, Operacao op) {
+    private Efeito executar(UsuarioAutenticado ator, Operacao op) {
         JsonNode d = op.dados() == null ? json.createObjectNode() : op.dados();
         Instant noAparelho = op.criadoEmDispositivo() == null ? null : op.criadoEmDispositivo().toInstant();
         return switch (op.tipo()) {
             case "INICIAR_VIAGEM" -> {
                 exigirEntidade(op, "VIAGEM");
-                yield execucao.iniciar(ator, op.entidadeId(), new ExecucaoDeViagens.Transicao(
+                yield Efeito.de(execucao.iniciar(ator, op.entidadeId(), new ExecucaoDeViagens.Transicao(
                     inteiro(d, "kmInicial", "km"), data(d, "dataSaida", "data"), texto(d, "justificativa"),
-                    noAparelho)).avisos();
+                    noAparelho)).avisos());
             }
             case "FINALIZAR_VIAGEM" -> {
                 exigirEntidade(op, "VIAGEM");
-                yield execucao.finalizar(ator, op.entidadeId(), new ExecucaoDeViagens.Transicao(
+                yield Efeito.de(execucao.finalizar(ator, op.entidadeId(), new ExecucaoDeViagens.Transicao(
                     inteiro(d, "kmFinal", "km"), data(d, "dataChegada", "data"), texto(d, "justificativa"),
-                    noAparelho)).avisos();
+                    noAparelho)).avisos());
             }
             case "REGISTRAR_DESPESA" -> {
                 exigirEntidade(op, "DESPESA");
@@ -214,29 +251,77 @@ public class EnvioDeOperacoes {
                 for (String c : List.of("categoria", "valor", "litros", "data", "descricao")) {
                     campos.put(c, texto(d, c));
                 }
-                yield despesas.lancarDeTexto(ator, uuid(d, "viagemId"), op.entidadeId(), campos, noAparelho,
-                    texto(d, "justificativa")).avisos();
+                yield Efeito.de(despesas.lancarDeTexto(ator, uuid(d, "viagemId"), op.entidadeId(), campos,
+                    noAparelho, texto(d, "justificativa")).avisos());
             }
             case "CORRIGIR_DESPESA" -> {
                 exigirEntidade(op, "DESPESA");
-                Map<String, Despesas.Campo> campos = new LinkedHashMap<>();
-                JsonNode c = d.path("campos");
-                if (!c.isObject() || c.isEmpty()) {
-                    throw ErroAplicacao.dadosInvalidos("NADA_A_CORRIGIR", "Nenhum campo para corrigir.");
-                }
-                for (String nome : c.propertyNames()) {
-                    campos.put(nome, new Despesas.Campo(texto(c.get(nome), "base"), texto(c.get(nome), "novo")));
-                }
-                yield despesas.corrigirPorCampos(ator, op.entidadeId(), campos, texto(d, "justificativa")).avisos();
+                var r = despesas.corrigirPorCampos(ator, op.entidadeId(), campos(d), texto(d, "justificativa"));
+                yield comConflitos(ator, op, "DESPESA", despesas.viagemDa(op.entidadeId()), r);
             }
             case "CANCELAR_DESPESA" -> {
                 exigirEntidade(op, "DESPESA");
                 despesas.cancelar(ator, op.entidadeId(), texto(d, "motivo"));
-                yield List.of();
+                yield Efeito.de(List.of());
+            }
+            case "ALTERAR_VIAGEM" -> {
+                exigirEntidade(op, "VIAGEM");
+                var r = gestao.editarPorCampos(ator, op.entidadeId(), campos(d), texto(d, "justificativa"));
+                yield comConflitos(ator, op, "VIAGEM", op.entidadeId(), r);
             }
             default -> throw ErroAplicacao.regra("TIPO_NAO_SUPORTADO",
                 "Esta operação ainda não pode ser feita sem conexão. Faça-a pela tela, com internet.");
         };
+    }
+
+    /** {@code {"campos": {"valorFrete": {"base": "10000.00", "novo": "11000.00"}}}} (§6.1). */
+    private static Map<String, CamposComBase.Campo> campos(JsonNode d) {
+        JsonNode c = d.path("campos");
+        if (!c.isObject() || c.isEmpty()) {
+            throw ErroAplicacao.dadosInvalidos("NADA_A_CORRIGIR", "Nenhum campo para alterar.");
+        }
+        Map<String, CamposComBase.Campo> campos = new LinkedHashMap<>();
+        for (String nome : c.propertyNames()) {
+            campos.put(nome, new CamposComBase.Campo(texto(c.get(nome), "base"), texto(c.get(nome), "novo")));
+        }
+        return campos;
+    }
+
+    private Efeito comConflitos(UsuarioAutenticado ator, Operacao op, String entidade, UUID viagemId,
+                                CamposComBase.ResultadoPorCampos r) {
+        List<UUID> ids = r.conflitos().isEmpty() ? List.of() : conflitos.registrar(ator, op.id(), entidade,
+            op.entidadeId(), viagemId, r.conflitos(), r.alteradoPor(), r.alteradoEm());
+        return new Efeito(r.avisos(), ids, r.aplicados());
+    }
+
+    /**
+     * A viagem já foi iniciada/finalizada por outra pessoa com outros valores (ex.: o gestor finalizou em nome do
+     * motorista com KM 82.300 e chega a finalização offline do motorista com 82.250). Fase 6: em vez de recusa,
+     * um conflito por campo diferente (KM e/ou data), para o gestor decidir. A base é "vazio": o aparelho via a
+     * viagem ainda sem esse registro.
+     */
+    private Resultado transicaoEmConflito(UsuarioAutenticado ator, Operacao op, byte[] hash, boolean inicio) {
+        JsonNode d = op.dados() == null ? json.createObjectNode() : op.dados();
+        var registrada = viagens.transicao(op.entidadeId(), inicio);
+        String campoKm = inicio ? "kmInicial" : "kmFinal";
+        String campoData = inicio ? "dataSaida" : "dataChegada";
+        String kmProposto = String.valueOf(inteiro(d, campoKm, "km"));
+        String dataProposta = data(d, campoData, "data").toString();
+        String kmServidor = registrada.km() == null ? null : registrada.km().toString();
+        String dataServidor = registrada.data() == null ? null : registrada.data().toString();
+        List<CamposComBase.CampoEmConflito> lista = new ArrayList<>();
+        if (!CamposComBase.iguais(kmServidor, kmProposto, true)) {
+            lista.add(new CamposComBase.CampoEmConflito(campoKm, null, kmServidor, kmProposto));
+        }
+        if (!CamposComBase.iguais(dataServidor, dataProposta, false)) {
+            lista.add(new CamposComBase.CampoEmConflito(campoData, null, dataServidor, dataProposta));
+        }
+        // Corrida: entre a recusa e esta leitura, os valores ficaram iguais aos pedidos. É o mesmo fato.
+        Resultado r = lista.isEmpty() ? Resultado.aceita(op.id(), List.of())
+            : Resultado.emConflito(op.id(), conflitos.registrar(ator, op.id(), "VIAGEM", op.entidadeId(),
+                op.entidadeId(), lista, registrada.por(), registrada.em()), List.of(), List.of());
+        registrar(ator, op, hash, r, null);
+        return r;
     }
 
     // ------------------------------------------------------------------ operacoes_processadas

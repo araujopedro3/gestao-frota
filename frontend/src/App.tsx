@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { AvisoDeVersao } from './componentes/AvisoDeVersao.tsx'
 import AlertasKm from './paginas/AlertasKm.tsx'
+import Decisoes from './paginas/Decisoes.tsx'
 import Aguardando from './paginas/Aguardando.tsx'
 import Caminhoes from './paginas/Caminhoes.tsx'
 import Casca from './paginas/Casca.tsx'
@@ -47,6 +48,7 @@ function Rotas() {
         <Route path="viagens/:id" element={soGestor(<FichaViagem />)} />
         <Route path="caminhoes" element={soGestor(<Caminhoes />)} />
         <Route path="alertas-km" element={soGestor(<AlertasKm />)} />
+        <Route path="decisoes" element={soGestor(<Decisoes />)} />
         <Route path="usuarios" element={soGestor(<Usuarios />)} />
         <Route path="conta" element={<MinhaConta />} />
       </Route>

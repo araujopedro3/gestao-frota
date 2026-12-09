@@ -30,6 +30,9 @@ export interface ResultadoOperacao {
   codigo?: string
   mensagem?: string
   sugestao?: string
+  /** CONFLITO: os conflitos abertos para o gestor e os campos que foram aplicados mesmo assim. */
+  conflitos?: string[]
+  aplicados?: string[]
 }
 
 /** O que a tela pede; o resto (IDs, autor, dependências) é preenchido aqui. */

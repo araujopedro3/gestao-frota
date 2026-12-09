@@ -65,6 +65,19 @@ describe('ciclo de sincronização', () => {
     expect((await b.pendencias.get(d2.id))?.resultado.mensagem).toBe('A viagem foi cancelada pelo gestor.')
   })
 
+  it('conflito não é recusa: sai da fila como confirmada, com o aviso de que o gestor vai decidir', async () => {
+    const b = novoBanco()
+    const a = await enfileirar(b, iniciar(), autor(b))
+    const s = servidor({ decidir: () => ({ situacao: 'CONFLITO', conflitos: ['c1'], aplicados: [] }) })
+
+    const r = await sincronizar(b, s.chamar)
+
+    expect(r).toMatchObject({ enviadas: 1, recusadas: 0, avisos: { [a.id]: ['CONFLITO'] } })
+    expect(await b.fila.count()).toBe(0)
+    expect(await b.pendencias.count()).toBe(0)
+    expect((await b.confirmadas.get(a.id))?.resultado.conflitos).toEqual(['c1'])
+  })
+
   it('adiada continua na fila, e a rodada não fica em laço reenviando', async () => {
     const b = novoBanco()
     const d = await enfileirar(b, despesa('10.00'), autor(b))

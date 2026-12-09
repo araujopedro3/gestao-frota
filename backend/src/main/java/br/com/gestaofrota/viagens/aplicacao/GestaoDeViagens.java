@@ -1,7 +1,9 @@
 package br.com.gestaofrota.viagens.aplicacao;
 
 import br.com.gestaofrota.auditoria.aplicacao.Auditoria;
+import br.com.gestaofrota.compartilhado.aplicacao.CamposComBase;
 import br.com.gestaofrota.compartilhado.aplicacao.RegistroDeAlteracoes;
+import br.com.gestaofrota.compartilhado.dominio.Dinheiro;
 import br.com.gestaofrota.compartilhado.dominio.ErroAplicacao;
 import br.com.gestaofrota.frota.aplicacao.CaminhoesParaViagens;
 import br.com.gestaofrota.usuarios.aplicacao.UsuarioAutenticado;
@@ -19,6 +21,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -222,6 +225,116 @@ public class GestaoDeViagens {
             "CORRECAO_KM").comAntesEDepois(antes, depois).comJustificativa(justificativa.strip()));
         alteracoes.registrar(RegistroDeAlteracoes.Entidade.VIAGEM, v.getId(), v.getMotoristaId());
         return new Resultado<>(gestor(ator, v), List.of());
+    }
+
+    // ------------------------------------------------------------------ edição por campos (Fase 6, §6.1)
+
+    /** Campos que o gestor pode mudar com valor-base (ALTERAR_VIAGEM e resolução de conflitos). */
+    public static final Set<String> CAMPOS = Set.of("cliente", "origem", "destino", "carga", "pesoKg", "observacoes",
+        "valorFrete", "motoristaId", "caminhaoId", "dataSaida", "dataChegada", "kmInicial", "kmFinal");
+    private static final Set<String> NUMERICOS = Set.of("pesoKg", "valorFrete", "kmInicial", "kmFinal");
+
+    /** Valores atuais dos campos, em texto no formato da API (o mesmo do valor-base que o aparelho manda). */
+    @Transactional(readOnly = true)
+    public Map<String, String> valoresDosCampos(UUID id) {
+        return comoTexto(viagens.findById(id).orElseThrow(() -> ErroAplicacao.naoEncontrado("Viagem não encontrada.")));
+    }
+
+    /**
+     * Aplica os campos cujo valor-base confere e devolve os demais como conflito, sem gravar nada neles. Os campos
+     * aplicados passam pelas MESMAS regras da edição pela tela ({@link #editar} e {@link #corrigirKm}): o frete
+     * continua sem poder ficar abaixo do recebido (R5), e isso é recusa, não conflito.
+     */
+    @Transactional
+    public CamposComBase.ResultadoPorCampos editarPorCampos(UsuarioAutenticado ator, UUID id,
+                                                           Map<String, CamposComBase.Campo> campos,
+                                                           String justificativa) {
+        ator.exigirGestor();
+        if (campos == null || campos.isEmpty()) {
+            throw ErroAplicacao.dadosInvalidos("NADA_A_CORRIGIR", "Nenhum campo para alterar.");
+        }
+        for (String nome : campos.keySet()) {
+            if (!CAMPOS.contains(nome)) {
+                throw ErroAplicacao.dadosInvalidos("CAMPO_DESCONHECIDO", "Campo desconhecido: " + nome + ".");
+            }
+        }
+        Viagem v = bloquear(id);
+        UUID alteradoPor = v.getAtualizadoPor();
+        Instant alteradoEm = v.getAtualizadoEm();
+        var combinacao = CamposComBase.combinar(comoTexto(v), campos, NUMERICOS);
+        Map<String, String> a = combinacao.aplicar();
+        List<String> avisos = new ArrayList<>();
+
+        boolean mudaDados = a.keySet().stream().anyMatch(Set.of("cliente", "origem", "destino", "carga", "pesoKg",
+            "observacoes")::contains);
+        Viagem.DadosOperacionais dados = !mudaDados ? null : new Viagem.DadosOperacionais(
+            a.getOrDefault("cliente", v.getCliente()), a.getOrDefault("origem", v.getOrigem()),
+            a.getOrDefault("destino", v.getDestino()), a.getOrDefault("carga", v.getCarga()),
+            a.containsKey("pesoKg") ? Dinheiro.lerOpcional(a.get("pesoKg"), "peso") : v.getPesoKg(),
+            a.getOrDefault("observacoes", v.getObservacoes()));
+        BigDecimal frete = a.containsKey("valorFrete") ? Dinheiro.ler(a.get("valorFrete"), "frete") : null;
+        UUID motorista = a.containsKey("motoristaId") ? uuidDoCampo(a.get("motoristaId"), "motoristaId") : null;
+        UUID caminhao = a.containsKey("caminhaoId") ? uuidDoCampo(a.get("caminhaoId"), "caminhaoId") : null;
+        LocalDate saida = a.containsKey("dataSaida") ? dataDoCampo(a.get("dataSaida")) : null;
+        LocalDate chegada = a.containsKey("dataChegada") ? dataDoCampo(a.get("dataChegada")) : null;
+        if (dados != null || frete != null || motorista != null || caminhao != null || saida != null
+            || chegada != null) {
+            avisos.addAll(editar(ator, id, new Edicao(v.getVersao(), dados, frete, motorista, caminhao, saida, chegada,
+                justificativa)).avisos());
+        }
+        Integer kmInicial = a.containsKey("kmInicial") ? kmDoCampo(a.get("kmInicial")) : null;
+        Integer kmFinal = a.containsKey("kmFinal") ? kmDoCampo(a.get("kmFinal")) : null;
+        if (kmInicial != null || kmFinal != null) {
+            if (justificativa == null || justificativa.strip().length() < 5) {
+                throw ErroAplicacao.dadosInvalidos("JUSTIFICATIVA_OBRIGATORIA",
+                    "Para corrigir o KM, informe a justificativa (pelo menos 5 caracteres).");
+            }
+            corrigirKm(ator, id, kmInicial, kmFinal, justificativa);
+        }
+        return new CamposComBase.ResultadoPorCampos(combinacao.aplicados(), combinacao.conflitos(), avisos,
+            alteradoPor, alteradoEm);
+    }
+
+    private static Map<String, String> comoTexto(Viagem v) {
+        Map<String, String> m = new LinkedHashMap<>();
+        m.put("cliente", v.getCliente());
+        m.put("origem", v.getOrigem());
+        m.put("destino", v.getDestino());
+        m.put("carga", v.getCarga());
+        m.put("pesoKg", Dinheiro.texto(v.getPesoKg()));
+        m.put("observacoes", v.getObservacoes());
+        m.put("valorFrete", Dinheiro.texto(v.getValorFrete()));
+        m.put("motoristaId", v.getMotoristaId().toString());
+        m.put("caminhaoId", v.getCaminhaoId().toString());
+        m.put("dataSaida", v.getDataSaida() == null ? null : v.getDataSaida().toString());
+        m.put("dataChegada", v.getDataChegada() == null ? null : v.getDataChegada().toString());
+        m.put("kmInicial", v.getKmInicial() == null ? null : v.getKmInicial().toString());
+        m.put("kmFinal", v.getKmFinal() == null ? null : v.getKmFinal().toString());
+        return m;
+    }
+
+    private static UUID uuidDoCampo(String t, String campo) {
+        try {
+            return UUID.fromString(t);
+        } catch (RuntimeException e) {
+            throw ErroAplicacao.dadosInvalidos("OPERACAO_INVALIDA", "Identificador inválido em " + campo + ".");
+        }
+    }
+
+    private static LocalDate dataDoCampo(String t) {
+        try {
+            return LocalDate.parse(t);
+        } catch (RuntimeException e) {
+            throw ErroAplicacao.dadosInvalidos("DATA_INVALIDA", "Data inválida: " + t + ".");
+        }
+    }
+
+    private static Integer kmDoCampo(String t) {
+        try {
+            return Integer.valueOf(t);
+        } catch (RuntimeException e) {
+            throw ErroAplicacao.dadosInvalidos("KM_INVALIDO", "KM inválido: " + t + ".");
+        }
     }
 
     // ------------------------------------------------------------------ apoio

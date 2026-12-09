@@ -386,6 +386,8 @@ public class Viagem extends EntidadeComIdAtribuido {
     public String getMotivoCancelamento() { return motivoCancelamento; }
     public Instant getCanceladoEm() { return canceladoEm; }
     public long getVersao() { return versao; }
+    public UUID getAtualizadoPor() { return atualizadoPor; }
+    public Instant getAtualizadoEm() { return atualizadoEm; }
     public Instant getCriadoEm() { return criadoEm; }
 
     public DadosOperacionais dados() {

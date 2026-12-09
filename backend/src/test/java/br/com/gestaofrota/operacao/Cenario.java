@@ -21,6 +21,7 @@ import tools.jackson.databind.JsonNode;
 public class Cenario {
 
     private static final AtomicReference<ClienteApi.Sessao> GESTOR = new AtomicReference<>();
+    private static final AtomicReference<String> EMAIL_GESTOR = new AtomicReference<>();
     private static final Random SORTE = new Random();
 
     public final ClienteApi api;
@@ -42,8 +43,15 @@ public class Cenario {
             api.cadastrar("Gestora Operação", email, ClienteApi.SENHA, ClienteApi.ipUnico())
                 .andExpect(status().isCreated());
             GESTOR.set(api.entrar(email, ClienteApi.SENHA));
+            EMAIL_GESTOR.set(email);
         }
         return GESTOR.get().tokenAcesso();
+    }
+
+    /** O mesmo gestor entrando num aparelho novo (ex.: o celular e o computador do escritório, cada um offline). */
+    public synchronized ClienteApi.Sessao gestorNoAparelho() throws Exception {
+        gestor();
+        return api.entrar(EMAIL_GESTOR.get(), ClienteApi.SENHA, UUID.randomUUID());
     }
 
     public ClienteApi.Sessao motorista(String nome) throws Exception {

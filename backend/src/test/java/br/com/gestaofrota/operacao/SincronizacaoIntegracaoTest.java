@@ -151,17 +151,16 @@ class SincronizacaoIntegracaoTest {
         JsonNode r = push(m, igual, diferente);
 
         assertThat(r.get(0).get("situacao").asString()).isEqualTo("ACEITA");
-        assertThat(r.get(1).get("situacao").asString()).isEqualTo("REJEITADA");
-        assertThat(r.get(1).get("codigo").asString()).isEqualTo("VIAGEM_JA_FINALIZADA");
-        assertThat(r.get(1).get("mensagem").asString()).contains("100.800").contains("/");
-        assertThat(r.get(1).get("sugestao").asString()).isNotBlank();
+        // Fase 6: valores diferentes viram CONFLITO só no campo que diverge (o KM; a data é a mesma), para o gestor
+        // decidir. Até lá, fica o que o gestor registrou.
+        assertThat(r.get(1).get("situacao").asString()).isEqualTo("CONFLITO");
+        assertThat(r.get(1).get("conflitos")).hasSize(1);
         JsonNode ficha = api.ler(api.getCom(m.tokenAcesso(), "/api/motorista/viagens/" + viagem));
         assertThat(ficha.get("kmFinal").asInt()).isEqualTo(100_800);
         assertThat(contar("historico_viagens WHERE viagem_id = '" + viagem + "' AND evento = 'FINALIZADA'")).isEqualTo(1);
-        // A recusa guarda o que o motorista tentou: é o que o gestor verá em "Pendências da frota" (Fase 6).
-        String guardado = jdbc.sql("SELECT dados::text FROM operacoes_processadas WHERE operacao_id = :o")
-            .param("o", UUID.fromString(diferente.get("id").toString())).query(String.class).single();
-        assertThat(guardado).contains("100750");
+        assertThat(contar("conflitos WHERE entidade_id = '" + viagem + "' AND campo = 'kmFinal' "
+            + "AND valor_servidor #>> '{}' = '100800' AND valor_proposto #>> '{}' = '100750' AND valor_base IS NULL"))
+            .isEqualTo(1);
     }
 
     /** Despesa lançada offline numa viagem que o gestor cancelou: recusa com o que fazer. */
@@ -259,8 +258,9 @@ class SincronizacaoIntegracaoTest {
         var conflitante = op(m, "CORRIGIR_DESPESA", "DESPESA", despesa, Map.of("campos",
             Map.of("valor", Map.of("base", "320.00", "novo", "330.00"))));
         JsonNode r = push(m, conflitante);
-        assertThat(r.get(0).get("situacao").asString()).isEqualTo("REJEITADA");
-        assertThat(r.get(0).get("codigo").asString()).isEqualTo("DESPESA_ALTERADA");
+        // Fase 6: terceiro valor no mesmo campo vira CONFLITO (antes, recusa DESPESA_ALTERADA); o servidor mantém 350.
+        assertThat(r.get(0).get("situacao").asString()).isEqualTo("CONFLITO");
+        assertThat(r.get(0).get("conflitos")).hasSize(1);
         assertThat(despesaAtual(m, viagem, despesa).get("valor").asString()).isEqualTo("350.00");
 
         // Cancelar o que já foi cancelado (por outra pessoa) é o mesmo efeito: aceito sem mudar nada.

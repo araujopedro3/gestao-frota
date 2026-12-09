@@ -89,7 +89,14 @@ Paginação com `?pagina=0&tamanho=50` (máximo de 200). Filtros de período com
 `PATCH /despesas/{id}` · `POST /despesas/{id}/cancelar` `{motivo}` · `POST /recebimentos/{id}/estornar` `{motivo}`
 
 ### Quilometragem, conflitos, pendências e auditoria
-`GET /alertas-km` · `POST /registros-km/{id}/aceitar` `{justificativa}` · `GET /conflitos?situacao=ABERTO` · `POST /conflitos/{id}/resolver` `{resolucao, valorManual?, justificativa}` · `GET /pendencias` · `POST /pendencias/{id}/lancar-como-despesa` · `POST /pendencias/{id}/arquivar` `{justificativa}` · `GET /auditoria?entidade&entidadeId&usuarioId&de&ate` (online, D-008)
+`GET /alertas-km` · `POST /registros-km/{id}/aceitar` `{justificativa}` · `GET /auditoria?entidade&entidadeId&usuarioId&de&ate` (online, D-008)
+
+**Conflitos e Pendências da frota (implementados na Fase 6, etapa 1; só online, decisão B):**
+- `GET /atencao` → `{conflitos, pendencias}`: números para o menu "Decisões".
+- `GET /conflitos` → conflitos abertos: `{id, entidade (VIAGEM|DESPESA), entidadeId, viagemId, viagem ("Origem → Destino"), campo, base, servidor (valor quando surgiu), atual (lido agora), proposto, propostoPor, criadoEm, servidorAlteradoPor, servidorAlteradoEm, contexto}`. Valores em texto no formato da API, ou `null`.
+- `POST /conflitos/{id}/resolver` `{resolucao: MANTER_SERVIDOR|APLICAR_PROPOSTO|VALOR_MANUAL, valor?, atualVisto, justificativa}`. Aplica pelo mesmo caso de uso da tela (as regras valem: frete abaixo do recebido → 422). `atualVisto` diferente do valor atual → 409 `VALOR_MUDOU`; já resolvido → 409 `CONFLITO_JA_RESOLVIDO`. Gera auditoria `CONFLITO/RESOLUCAO`.
+- `GET /pendencias-da-frota` → recusas de motoristas ainda não tratadas: `{id, motorista, tipo, entidade, entidadeId, viagemId, viagem, codigo, mensagem, dados, criadoEmDispositivo, processadoEm, podeLancar}`.
+- `POST /pendencias-da-frota/{id}/lancar-como-administrativa` `{justificativa}` → `{despesaId}` (só `REGISTRAR_DESPESA`, senão 422 `NAO_E_DESPESA`; mesmo ID da despesa do aparelho). `POST /pendencias-da-frota/{id}/arquivar` `{justificativa}`. Tratada duas vezes → 409 `PENDENCIA_JA_TRATADA`.
 
 **Não há endpoint de painel nem de indicadores:** eles são calculados no aparelho (D-013).
 
@@ -168,6 +175,7 @@ O teste de contrato (TESTES.md §3) compara as chaves **recursivamente** com est
 
 **Situação (Fase 5):** implementado para o motorista. Detalhes do que foi definido na implementação: SINCRONIZACAO.md §12.
 
-- `POST /api/sync/push` com `{"operacoes": [ … ]}` (até 100; mais que isso → 400 `LOTE_GRANDE`). Resposta 200 `{"resultados": [{"id", "situacao", "repetida"?, "avisos"?, "codigo"?, "mensagem"?, "sugestao"?}]}`, na ordem do lote. Recusas de regra **não** viram erro HTTP: vêm como `REJEITADA` dentro do 200. Um erro inesperado devolve 500 e o aparelho reenvia o lote inteiro (as já gravadas voltam como `repetida`).
-- Códigos próprios do push: `IDENTIDADE_INVALIDA`, `CONTEUDO_DIVERGENTE`, `DEPENDENCIA_PENDENTE` (com `ADIADA`), `TIPO_NAO_SUPORTADO`, `FORMATO_NAO_SUPORTADO`, `OPERACAO_INVALIDA`, `VIAGEM_JA_INICIADA`, `VIAGEM_JA_FINALIZADA`, `DESPESA_ALTERADA`; os demais são os mesmos das rotas online (`VIAGEM_CANCELADA`, `NAO_ENCONTRADO`…).
-- `GET /api/sync/pull` sem cursor = primeira carga. Resposta `{"cursor", "temMais", "alteracoes": [{"entidade": "VIAGEM|DESPESA|HISTORICO_VIAGEM|USUARIO", "id", "tipo": "ATUALIZADA|REMOVIDA", "dados"?}]}`. 410 com `EPOCA_ALTERADA` ou `CURSOR_INVALIDO` (nova categoria `EXPIRADO` de erro). Gestor → 403 `SINCRONIZACAO_SO_MOTORISTA` até a Fase 6.
+- `POST /api/sync/push` com `{"operacoes": [ … ]}` (até 100; mais que isso → 400 `LOTE_GRANDE`). Resposta 200 `{"resultados": [{"id", "situacao", "repetida"?, "avisos"?, "codigo"?, "mensagem"?, "sugestao"?, "conflitos"?, "aplicados"?}]}`, na ordem do lote. Recusas de regra **não** viram erro HTTP: vêm como `REJEITADA` dentro do 200. Um erro inesperado devolve 500 e o aparelho reenvia o lote inteiro (as já gravadas voltam como `repetida`).
+- Códigos próprios do push: `IDENTIDADE_INVALIDA`, `CONTEUDO_DIVERGENTE`, `DEPENDENCIA_PENDENTE` (com `ADIADA`), `TIPO_NAO_SUPORTADO`, `FORMATO_NAO_SUPORTADO`, `OPERACAO_INVALIDA`; os demais são os mesmos das rotas online (`VIAGEM_CANCELADA`, `NAO_ENCONTRADO`…).
+- `GET /api/sync/pull` sem cursor = primeira carga. Resposta `{"cursor", "temMais", "alteracoes": [{"entidade": "VIAGEM|DESPESA|HISTORICO_VIAGEM|USUARIO", "id", "tipo": "ATUALIZADA|REMOVIDA", "dados"?}]}`. 410 com `EPOCA_ALTERADA` ou `CURSOR_INVALIDO` (nova categoria `EXPIRADO` de erro). Gestor → 403 `SINCRONIZACAO_SO_MOTORISTA` até a etapa 2 da Fase 6.
+- **Fase 6, etapa 1:** a situação `CONFLITO` passou a existir (código `CONFLITO`, com `conflitos` = IDs abertos e `aplicados` = campos aplicados mesmo assim). Viram conflito: `CORRIGIR_DESPESA` com um terceiro valor no campo (antes `DESPESA_ALTERADA`), início/fim de viagem já feitos com outros KM ou data (antes `VIAGEM_JA_INICIADA`/`VIAGEM_JA_FINALIZADA`) e a nova operação `ALTERAR_VIAGEM` (gestor) `{"campos": {"valorFrete": {"base", "novo"}, …}, "justificativa"?}`, com os campos `cliente, origem, destino, carga, pesoKg, observacoes, valorFrete, motoristaId, caminhaoId, dataSaida, dataChegada, kmInicial, kmFinal` (KM exige justificativa).

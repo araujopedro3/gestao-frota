@@ -145,6 +145,7 @@ export const TEXTO_AVISO: Record<string, string> = {
   KM_DIVERGENTE: 'O KM informado é diferente do último KM conhecido do caminhão. O gestor vai conferir.',
   PESO_ACIMA_DA_CAPACIDADE: 'O peso da carga passa da capacidade cadastrada do caminhão.',
   DATA_FORA_DO_PERIODO: 'A data da despesa está fora do período da viagem.',
+  CONFLITO: 'Outra pessoa mudou o mesmo dado enquanto você estava sem conexão. O gestor vai decidir qual valor fica.',
 }
 
 /** Hoje em São Paulo, no formato aaaa-mm-dd que o campo de data e a API usam. */

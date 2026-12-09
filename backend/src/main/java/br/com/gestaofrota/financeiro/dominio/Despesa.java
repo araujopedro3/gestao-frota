@@ -148,6 +148,8 @@ public class Despesa extends EntidadeComIdAtribuido {
     public Instant getCriadoEm() { return criadoEm; }
     public String getMotivoCancelamento() { return motivoCancelamento; }
     public long getVersao() { return versao; }
+    public UUID getAtualizadoPor() { return atualizadoPor; }
+    public Instant getAtualizadoEm() { return atualizadoEm; }
 
     public Dados dados() {
         return new Dados(categoria, valor, litros, data, descricao);

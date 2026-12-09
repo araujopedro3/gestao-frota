@@ -1,9 +1,11 @@
-import { useContext, useState } from 'react'
-import { NavLink, Outlet } from 'react-router'
+import { useContext, useEffect, useState } from 'react'
+import { NavLink, Outlet, useLocation } from 'react-router'
 import { Botao } from '../componentes/ui.tsx'
 import { ContextoSincronizacao, type EstadoSincronizacao } from '../dados-locais/contexto.ts'
 import { ProvedorDeSincronizacao } from '../dados-locais/ProvedorDeSincronizacao.tsx'
+import { api } from '../servicos/api.ts'
 import { formatarDataHora } from '../servicos/formato.ts'
+import { EVENTO_DECISAO } from './Decisoes.tsx'
 import { useSessao } from '../sessao/contexto.ts'
 
 /** Estrutura das telas logadas: barra verde com o nome e a navegação do papel. */
@@ -25,9 +27,12 @@ function Moldura() {
   const sync = useContext(ContextoSincronizacao)
   const [confirmandoSaida, setConfirmandoSaida] = useState(false)
   const recusadas = sync?.estado.recusadas ?? 0
+  const decisoes = useDecisoesAbertas(usuario?.papel === 'GESTOR')
   const abas = usuario?.papel === 'GESTOR'
     ? [{ para: '/viagens', rotulo: 'Viagens' }, { para: '/caminhoes', rotulo: 'Caminhões' },
-        { para: '/alertas-km', rotulo: 'Alertas de KM' }, { para: '/usuarios', rotulo: 'Usuários' },
+        { para: '/alertas-km', rotulo: 'Alertas de KM' },
+        { para: '/decisoes', rotulo: decisoes > 0 ? `Decisões (${decisoes})` : 'Decisões' },
+        { para: '/usuarios', rotulo: 'Usuários' },
         { para: '/conta', rotulo: 'Minha conta' }]
     : [{ para: '/', rotulo: 'Minhas viagens' },
         { para: '/pendencias', rotulo: recusadas > 0 ? `Pendências (${recusadas})` : 'Pendências' },
@@ -123,4 +128,30 @@ function Indicador({ estado: e, sincronizarAgora }: { estado: EstadoSincronizaca
       </div>
     </div>
   )
+}
+
+/**
+ * Quantos conflitos e pendências da frota esperam o gestor. Atualiza ao trocar de tela, ao tomar uma decisão e a
+ * cada 2 minutos. Sem conexão, mantém o último número.
+ */
+function useDecisoesAbertas(gestor: boolean): number {
+  const [total, setTotal] = useState(0)
+  const { pathname } = useLocation()
+  const [pedido, setPedido] = useState(0)
+  useEffect(() => {
+    if (!gestor) return
+    const pedir = () => setPedido((x) => x + 1)
+    window.addEventListener(EVENTO_DECISAO, pedir)
+    const relogio = window.setInterval(pedir, 120_000)
+    return () => { window.removeEventListener(EVENTO_DECISAO, pedir); window.clearInterval(relogio) }
+  }, [gestor])
+  useEffect(() => {
+    if (!gestor) return
+    let atual = true
+    api<{ conflitos: number; pendencias: number }>('GET', '/gestor/atencao')
+      .then((c) => { if (atual) setTotal(c.conflitos + c.pendencias) })
+      .catch(() => { /* sem conexão: fica o último número */ })
+    return () => { atual = false }
+  }, [gestor, pathname, pedido])
+  return total
 }

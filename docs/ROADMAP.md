@@ -9,11 +9,18 @@ Cada fase depende da aprovação da anterior. Legenda: ✅ concluída · 🟡 pa
 | 3 | Fundação técnica e autenticação | ✅ | Aprovada em 07/12/2026. Publicada no Render (42 testes no back-end, 15 no front-end; subida 31,7 s). [Relatório](fase3-relatorio.md) |
 | 4 | Gestão da frota e financeiro | ✅ | Aprovada em 08/12/2026, depois de testada pelo usuário em produção (66 testes no back-end, 24 no front-end). [Relatório](fase4-relatorio.md) |
 | 5 | Offline do motorista | ✅ | Aprovada em 08/12/2026, depois de testada pelo usuário em produção (82 testes no back-end, 49 no front-end, com as melhorias pedidas na aprovação). [Relatório](fase5-relatorio.md) |
-| 6 | Offline do gestor e conflitos | ⏳ | |
+| 6 | Offline do gestor e conflitos | 🟡 | Plano aprovado em 08/12/2026: etapa 1 (conflitos e Pendências da frota, gestor online) e etapa 2 (gestor offline). Em implementação. |
 | 7 | Painel e relatórios | ⏳ | |
 | 8 | Backup e recuperação | ⏳ | |
 | 9 | PWA final e produção | ⏳ | |
-| 10 | Evoluções | ⏳ | |
+| 10 | Evoluções | ⏳ | Ver os [lembretes para o fim do projeto](#lembretes-para-o-fim-do-projeto). |
+
+## Lembretes para o fim do projeto
+
+Pedidos do usuário em 08/12/2026, para tratar na reta final (Fases 9 e 10):
+- **Domínio curto** no lugar de `gestao-frota-j3n1.onrender.com`. Antes de registrar, pedir autorização, porque é um serviço pago.
+- **PWA no iOS:** conferir a instalação pelo Safari ("Adicionar à Tela de Início"), ícones e tela de abertura, e os limites do iOS (armazenamento, Service Worker e sincronização em segundo plano).
+- **Instalação no Android:** botão ou convite "Instalar aplicativo" e teste num celular de verdade.
 
 ## O que já existe (07/12/2026)
 

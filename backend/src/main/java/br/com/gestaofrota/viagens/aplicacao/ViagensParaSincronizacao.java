@@ -46,6 +46,10 @@ public class ViagensParaSincronizacao {
     public record HistoricoParaMotorista(UUID id, UUID viagemId, String evento, Instant ocorridoEm) {
     }
 
+    /** Como a transição ficou registrada: para montar o conflito quando o aparelho pede outros valores. */
+    public record TransicaoRegistrada(Integer km, java.time.LocalDate data, UUID por, Instant em) {
+    }
+
     private final ViagemRepositorio viagens;
     private final CaminhoesParaViagens caminhoes;
     private final JdbcClient jdbc;
@@ -54,6 +58,14 @@ public class ViagensParaSincronizacao {
         this.viagens = viagens;
         this.caminhoes = caminhoes;
         this.jdbc = jdbc;
+    }
+
+    @Transactional(readOnly = true)
+    public TransicaoRegistrada transicao(UUID viagemId, boolean inicio) {
+        Viagem v = viagens.findById(viagemId).orElseThrow(() -> br.com.gestaofrota.compartilhado.dominio.ErroAplicacao
+            .naoEncontrado("Viagem não encontrada."));
+        return inicio ? new TransicaoRegistrada(v.getKmInicial(), v.getDataSaida(), v.getIniciadoPor(), v.getAtualizadoEm())
+            : new TransicaoRegistrada(v.getKmFinal(), v.getDataChegada(), v.getFinalizadoPor(), v.getAtualizadoEm());
     }
 
     @Transactional(readOnly = true)

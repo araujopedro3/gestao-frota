@@ -124,8 +124,9 @@ export function ProvedorDeSincronizacao({ usuario, chamar, children }: {
         sugestao: recusa.resultado.sugestao } }
     }
     const confirmada = await banco.confirmadas.get(op.id)
-    return { enviada: Boolean(confirmada), avisos: relatorio?.avisos[op.id] ?? confirmada?.resultado.avisos ?? [],
-      recusa: null }
+    const doResultado = confirmada ? [...(confirmada.resultado.avisos ?? []),
+      ...(confirmada.resultado.situacao === 'CONFLITO' ? ['CONFLITO'] : [])] : []
+    return { enviada: Boolean(confirmada), avisos: relatorio?.avisos[op.id] ?? doResultado, recusa: null }
   }, [banco, rodada, usuario.id])
 
   const estado: EstadoSincronizacao = {

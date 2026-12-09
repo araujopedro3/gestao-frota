@@ -1,6 +1,7 @@
 package br.com.gestaofrota.financeiro.aplicacao;
 
 import br.com.gestaofrota.auditoria.aplicacao.Auditoria;
+import br.com.gestaofrota.compartilhado.aplicacao.CamposComBase;
 import br.com.gestaofrota.compartilhado.aplicacao.RegistroDeAlteracoes;
 import br.com.gestaofrota.compartilhado.dominio.ErroAplicacao;
 import br.com.gestaofrota.financeiro.dominio.Despesa;
@@ -118,48 +119,56 @@ public class Despesas {
         return lancar(ator, viagemId, new NovaDespesa(despesaId, deTexto(campos), noAparelho, justificativa));
     }
 
-    /** Um campo editado offline: o valor que o aparelho via ({@code base}) e o desejado ({@code novo}). */
-    public record Campo(String base, String novo) {
+    static final java.util.Set<String> CAMPOS = java.util.Set.of("categoria", "valor", "litros", "data", "descricao");
+    private static final java.util.Set<String> NUMERICOS = java.util.Set.of("valor", "litros");
+
+    /** Valores atuais da despesa em texto (formato da API), para a tela de conflitos. */
+    @Transactional(readOnly = true)
+    public Map<String, String> valoresDosCampos(UUID despesaId) {
+        return comoTexto(encontrar(despesaId));
     }
 
-    static final java.util.Set<String> CAMPOS = java.util.Set.of("categoria", "valor", "litros", "data", "descricao");
+    /** Viagem a que a despesa pertence (contexto do conflito). */
+    @Transactional(readOnly = true)
+    public UUID viagemDa(UUID despesaId) {
+        return encontrar(despesaId).getViagemId();
+    }
 
     /**
-     * Correção vinda da sincronização (SINCRONIZACAO.md §6.1). Para cada campo enviado: se o servidor ainda tem o
-     * valor-base, aplica o novo; se já tem o novo, nada a fazer; se tem um terceiro valor, alguém mudou o mesmo
-     * campo enquanto o aparelho estava offline. Fase 5: isso vira pendência; na Fase 6, conflito para o gestor.
-     * Campos diferentes não se atrapalham: o motorista corrige o valor e o gestor a descrição, e os dois valem.
+     * Correção com valor-base por campo (SINCRONIZACAO.md §6.1, {@link CamposComBase}). Campo com o valor-base:
+     * aplica; já com o novo: nada a fazer; com um terceiro valor: CONFLITO, devolvido para o gestor decidir, sem
+     * mexer nesse campo. Campos diferentes não se atrapalham: o motorista corrige o valor e o gestor a descrição,
+     * e os dois valem.
      */
     @Transactional
-    public ResultadoDespesa corrigirPorCampos(UsuarioAutenticado ator, UUID despesaId, Map<String, Campo> campos,
-                                              String justificativa) {
+    public CamposComBase.ResultadoPorCampos corrigirPorCampos(UsuarioAutenticado ator, UUID despesaId,
+                                                             Map<String, CamposComBase.Campo> campos,
+                                                             String justificativa) {
         Despesa d = encontrar(despesaId);
         ViagemFinanceira v = bloquearParaAlterar(ator, d);
         exigirPermissao(ator, v, justificativa);
         if (!d.valida()) {
             throw ErroAplicacao.regra("DESPESA_CANCELADA", "Esta despesa já foi cancelada.");
         }
+        for (String nome : campos.keySet()) {
+            if (!CAMPOS.contains(nome)) {
+                throw ErroAplicacao.dadosInvalidos("CAMPO_DESCONHECIDO", "Campo desconhecido: " + nome + ".");
+            }
+        }
+        UUID alteradoPor = d.getAtualizadoPor();
+        Instant alteradoEm = d.getAtualizadoEm();
         Map<String, String> atual = comoTexto(d);
-        Map<String, String> resultado = new LinkedHashMap<>(atual);
-        boolean muda = false;
-        for (var e : campos.entrySet()) {
-            if (!CAMPOS.contains(e.getKey())) {
-                throw ErroAplicacao.dadosInvalidos("CAMPO_DESCONHECIDO", "Campo desconhecido: " + e.getKey() + ".");
-            }
-            String agora = atual.get(e.getKey());
-            Campo c = e.getValue();
-            if (igual(e.getKey(), agora, c.base())) {
-                resultado.put(e.getKey(), vazioComoNulo(c.novo()));
-                muda |= !igual(e.getKey(), agora, c.novo());
-            } else if (!igual(e.getKey(), agora, c.novo())) {
-                throw ErroAplicacao.regra("DESPESA_ALTERADA",
-                    "Outra pessoa alterou esta despesa enquanto você estava sem conexão. Confira os valores atuais.");
-            }
+        var combinacao = CamposComBase.combinar(atual, campos, NUMERICOS);
+        List<String> avisos;
+        if (combinacao.aplicar().isEmpty()) {
+            avisos = avisos(v, d);
+        } else {
+            Map<String, String> resultado = new LinkedHashMap<>(atual);
+            resultado.putAll(combinacao.aplicar());
+            avisos = aplicarCorrecao(ator, d, v, deTexto(resultado), justificativa).avisos();
         }
-        if (!muda) {
-            return new ResultadoDespesa(DespesaResumo.de(d), avisos(v, d));
-        }
-        return aplicarCorrecao(ator, d, v, deTexto(resultado), justificativa);
+        return new CamposComBase.ResultadoPorCampos(combinacao.aplicados(), combinacao.conflitos(), avisos,
+            alteradoPor, alteradoEm);
     }
 
     private ResultadoDespesa aplicarCorrecao(UsuarioAutenticado ator, Despesa d, ViagemFinanceira v,
@@ -213,26 +222,6 @@ public class Despesas {
     }
 
     /** Valores numéricos comparados pelo número ("37.4" = "37.40"); textos, ignorando vazio × nulo. */
-    private static boolean igual(String campo, String a, String b) {
-        a = vazioComoNulo(a);
-        b = vazioComoNulo(b);
-        if (a == null || b == null) {
-            return a == b;
-        }
-        if (campo.equals("valor") || campo.equals("litros")) {
-            try {
-                return new BigDecimal(a).compareTo(new BigDecimal(b)) == 0;
-            } catch (NumberFormatException e) {
-                return false;
-            }
-        }
-        return a.strip().equals(b.strip());
-    }
-
-    private static String vazioComoNulo(String s) {
-        return s == null || s.isBlank() ? null : s;
-    }
-
     @Transactional
     public DespesaResumo cancelar(UsuarioAutenticado ator, UUID despesaId, String motivo) {
         Despesa d = encontrar(despesaId);

@@ -85,9 +85,12 @@ async function enviarFila(banco: BancoDoUsuario, chamar: Chamada, r: Relatorio):
           continue
         }
         await banco.fila.delete(op.ordem!)
-        if (res.situacao === 'ACEITA') {
+        if (res.situacao === 'ACEITA' || res.situacao === 'CONFLITO') {
+          // CONFLITO não é recusa: o servidor guardou a operação, aplicou o que não estava em disputa e deixou o
+          // resto para o gestor decidir. Para quem enviou, não há nada a corrigir; só o aviso.
           r.enviadas++
-          if (res.avisos?.length) r.avisos[op.id] = res.avisos
+          const avisos = [...(res.avisos ?? []), ...(res.situacao === 'CONFLITO' ? ['CONFLITO'] : [])]
+          if (avisos.length) r.avisos[op.id] = avisos
           await banco.confirmadas.put({ id: op.id, operacao: paraEnvio(op), resultado: res, confirmadaEm: agora })
         } else {
           r.recusadas++
@@ -105,7 +108,7 @@ async function reenviarConfirmadas(banco: BancoDoUsuario, chamar: Chamada, r: Re
     const resposta = await chamar<{ resultados: ResultadoOperacao[] }>('POST', '/sync/push', { operacoes: lote },
       LIMITE_MS)
     for (const res of resposta.resultados) {
-      if (res.situacao === 'REJEITADA' || res.situacao === 'CONFLITO') {
+      if (res.situacao === 'REJEITADA') {
         const c = confirmadas.find((x) => x.id === res.id)!
         r.recusadas++
         await banco.pendencias.put({ id: res.id, resultado: res, recebidaEm: new Date().toISOString(),
