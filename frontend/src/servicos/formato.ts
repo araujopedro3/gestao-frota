@@ -13,7 +13,9 @@ const dataHora = new Intl.DateTimeFormat('pt-BR', { timeZone: ZONA, day: '2-digi
  * por ponto flutuante. Mais de 2 casas é arredondado meio-para-cima (ex.: indicadores calculados).
  */
 export function formatarMoeda(valor: string): string {
-  return `R$ ${formatarDecimal(valor, 2)}`
+  const t = formatarDecimal(valor, 2)
+  // Negativo com o sinal antes do símbolo, como se escreve no Brasil: "-R$ 2.300,00" (prejuízo no painel).
+  return t.startsWith('-') ? `-R$ ${t.slice(1)}` : `R$ ${t}`
 }
 
 /** "2.08" → "2,08"; "25000" → "25.000". Separadores brasileiros, a partir do texto decimal. */

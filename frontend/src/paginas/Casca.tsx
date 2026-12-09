@@ -35,7 +35,7 @@ function Moldura() {
     return () => window.removeEventListener(EVENTO_DECISAO, aoDecidir)
   }, [sincronizarAgora])
   const abas = usuario?.papel === 'GESTOR'
-    ? [{ para: '/viagens', rotulo: 'Viagens' }, { para: '/caminhoes', rotulo: 'Caminhões' },
+    ? [{ para: '/painel', rotulo: 'Painel' }, { para: '/viagens', rotulo: 'Viagens' }, { para: '/caminhoes', rotulo: 'Caminhões' },
         { para: '/alertas-km', rotulo: 'Alertas de KM' },
         { para: '/decisoes', rotulo: decisoes > 0 ? `Decisões (${decisoes})` : 'Decisões' },
         { para: '/usuarios', rotulo: 'Usuários' },
@@ -52,7 +52,7 @@ function Moldura() {
 
   return (
     <div className="min-h-dvh">
-      <header className="bg-placa text-white">
+      <header className="bg-placa text-white print:hidden">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-5 pt-4">
           <p className="text-lg font-semibold">Gestão de Frota</p>
           <button type="button" onClick={pedirSaida}
@@ -74,8 +74,8 @@ function Moldura() {
           </ul>
         </nav>
       </header>
-      {sync && <Indicador estado={sync.estado} sincronizarAgora={sync.sincronizarAgora} />}
-      <main className="mx-auto flex max-w-3xl flex-col gap-6 px-5 py-8">
+      {sync && <div className="print:hidden"><Indicador estado={sync.estado} sincronizarAgora={sync.sincronizarAgora} /></div>}
+      <main className="mx-auto flex max-w-3xl flex-col gap-6 px-5 py-8 print:max-w-none print:px-0 print:py-0">
         {confirmandoSaida && (
           <div role="alertdialog" aria-labelledby="t-saida" className="flex flex-col gap-3 border-l-8 border-sinal bg-white p-4">
             <p id="t-saida" className="font-semibold">

@@ -13,7 +13,7 @@ describe('formatarMoeda', () => {
   })
   it('não perde centavos em valores grandes nem negativos', () => {
     expect(formatarMoeda('9999999999999.99')).toBe('R$ 9.999.999.999.999,99')
-    expect(formatarMoeda('-100.00')).toBe('R$ -100,00')
+    expect(formatarMoeda('-100.00')).toBe('-R$ 100,00')
     expect(formatarDecimal('2.085', 2)).toBe('2,09')
     expect(formatarDecimal('25000.00', 0)).toBe('25.000')
     expect(formatarDecimal('9.995', 2)).toBe('10,00')

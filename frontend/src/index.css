@@ -39,3 +39,9 @@
     * { transition: none !important; animation: none !important; }
   }
 }
+
+/* Painel (Fase 7): "Imprimir ou salvar em PDF" usa a impressão do navegador, sem biblioteca (decisão D). */
+@page { margin: 12mm; }
+@media print {
+  html { background: white; }
+}

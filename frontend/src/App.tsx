@@ -11,6 +11,7 @@ import Entrar from './paginas/Entrar.tsx'
 import FichaViagem from './paginas/FichaViagem.tsx'
 import MinhaConta from './paginas/MinhaConta.tsx'
 import MinhasViagens from './paginas/MinhasViagens.tsx'
+import Painel from './paginas/Painel.tsx'
 import Pendencias from './paginas/Pendencias.tsx'
 import RecuperarSenha from './paginas/RecuperarSenha.tsx'
 import Usuarios from './paginas/Usuarios.tsx'
@@ -41,9 +42,10 @@ function Rotas() {
       <Route path="/aguardando" element={deslogado(<Aguardando />)} />
       <Route path="/recuperar-senha" element={deslogado(<RecuperarSenha />)} />
       <Route element={logado(<Casca />)}>
-        <Route index element={gestor ? <Navigate to="/viagens" replace /> : <MinhasViagens />} />
+        <Route index element={gestor ? <Navigate to="/painel" replace /> : <MinhasViagens />} />
         <Route path="minhas-viagens/:id" element={soMotorista(<ViagemDoMotorista />)} />
         <Route path="pendencias" element={<Pendencias />} />
+        <Route path="painel" element={soGestor(<Painel />)} />
         <Route path="viagens" element={soGestor(<Viagens />)} />
         <Route path="viagens/:id" element={soGestor(<FichaViagem />)} />
         <Route path="caminhoes" element={soGestor(<Caminhoes />)} />

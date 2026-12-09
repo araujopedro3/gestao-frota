@@ -97,8 +97,7 @@ export function renovarSessao(): Promise<boolean> {
   return renovacaoEmAndamento
 }
 
-export async function api<T>(metodo: Metodo, caminho: string, corpo?: unknown,
-                             limiteMs = LIMITE_PADRAO_MS): Promise<T> {
+async function responder(metodo: Metodo, caminho: string, corpo: unknown, limiteMs: number): Promise<Response> {
   let resposta = await enviar(metodo, caminho, corpo, limiteMs)
   if (resposta.status === 401 && !caminho.startsWith('/auth/')) {
     if (await renovarSessao()) {
@@ -108,8 +107,31 @@ export async function api<T>(metodo: Metodo, caminho: string, corpo?: unknown,
     }
   }
   if (!resposta.ok) throw await erroDe(resposta)
+  return resposta
+}
+
+export async function api<T>(metodo: Metodo, caminho: string, corpo?: unknown,
+                             limiteMs = LIMITE_PADRAO_MS): Promise<T> {
+  const resposta = await responder(metodo, caminho, corpo, limiteMs)
   if (resposta.status === 204) return undefined as T
   return (await resposta.json()) as T
+}
+
+/**
+ * Baixa um arquivo da API (ex.: planilha do painel) com a mesma sessão das outras chamadas e o salva com o nome
+ * que o servidor deu. Um link comum não serviria: o token fica só em memória e não iria junto.
+ */
+export async function baixarArquivo(caminho: string, limiteMs = 60_000): Promise<void> {
+  const resposta = await responder('GET', caminho, undefined, limiteMs)
+  const nome = /filename="?([^";]+)"?/.exec(resposta.headers.get('Content-Disposition') ?? '')?.[1] ?? 'arquivo'
+  const url = URL.createObjectURL(await resposta.blob())
+  const a = document.createElement('a')
+  a.href = url
+  a.download = nome
+  document.body.append(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 10_000)
 }
 
 /** Encerra a sessão no servidor (apaga o cookie) e esquece o token. */
