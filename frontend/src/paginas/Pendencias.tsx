@@ -44,7 +44,7 @@ function ItemPendencia({ p }: { p: Pendencia }) {
     && !['VIAGEM_CANCELADA', 'NAO_ENCONTRADO', 'VIAGEM_NAO_EM_ANDAMENTO'].includes(p.resultado.codigo ?? '')
 
   return (
-    <li className="flex flex-col gap-3 border-l-8 border-sinal bg-white p-4">
+    <li className="flex flex-col gap-3 border-l-8 border-sinal bg-superficie p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="text-xl font-semibold">{NOME_OPERACAO[op.tipo]}</p>
         <p className="text-sm text-asfalto-suave">Feito em {formatarDataHora(op.criadoEmDispositivo)}</p>

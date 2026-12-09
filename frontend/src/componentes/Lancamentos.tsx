@@ -76,7 +76,7 @@ export function FormMotivo({ titulo, ajuda, botao, url, aoEnviar, campo = 'motiv
     return <Botao variante={perigo ? 'perigo' : 'secundario'} onClick={() => setAberto(true)}>{botao}</Botao>
   }
   return (
-    <form className={`flex flex-col gap-3 ${compacto ? 'mt-2' : 'bg-white p-4'}`}
+    <form className={`flex flex-col gap-3 ${compacto ? 'mt-2' : 'bg-superficie p-4'}`}
       onSubmit={(e) => {
         e.preventDefault()
         void executar(async () => {
@@ -103,7 +103,7 @@ export function LinhaFinanceira({ titulo, valor, descricao, anulada, motivo, pen
   children?: ReactNode
 }) {
   return (
-    <li className={`border-l-8 bg-white px-4 py-3 ${anulada ? 'border-linha text-asfalto-suave' : 'border-placa'}`}>
+    <li className={`border-l-8 bg-superficie px-4 py-3 ${anulada ? 'border-linha text-asfalto-suave' : 'border-placa'}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="font-semibold">{titulo}</p>
         <p className={`text-lg font-semibold tabular-nums ${anulada ? 'line-through' : ''}`}>{formatarMoeda(valor)}</p>
@@ -211,7 +211,7 @@ export function FormDespesa({ url, aoSalvar, pedirJustificativa = false, inicial
   }
 
   return (
-    <form onSubmit={salvar} className="flex flex-col gap-4 bg-white p-4">
+    <form onSubmit={salvar} className="flex flex-col gap-4 bg-superficie p-4">
       <div className="grid gap-4 sm:grid-cols-2">
         <Selecao rotulo="Tipo" value={categoria} onChange={(e) => setCategoria(e.target.value as Categoria)}>
           {(Object.keys(NOME_CATEGORIA) as Categoria[]).map((c) => <option key={c} value={c}>{NOME_CATEGORIA[c]}</option>)}

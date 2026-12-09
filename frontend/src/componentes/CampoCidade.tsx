@@ -58,11 +58,11 @@ export function CampoCidade({ rotulo, value, onChange, daFrota = [], required, a
           else if (e.key === 'Enter' && mostrar && ativo >= 0) { e.preventDefault(); escolher(sugestoes[ativo]) }
           else if (e.key === 'Escape') setAberto(false)
         }}
-        className="min-h-12 rounded-md border-2 border-linha bg-white px-3 text-lg placeholder:text-asfalto-suave/60 focus:border-asfalto" />
+        className="min-h-12 rounded-xl border-2 border-linha bg-campo px-3 text-lg focus:border-placa" />
       {ajuda && <p id={`${id}-ajuda`} className="text-sm text-asfalto-suave">{ajuda}</p>}
       {mostrar && (
         <ul id={`${id}-lista`} role="listbox" aria-label={`Sugestões de ${rotulo.toLowerCase()}`}
-          className="absolute inset-x-0 top-full z-20 mt-1 max-h-72 overflow-y-auto rounded-md border-2 border-asfalto bg-white shadow-lg">
+          className="absolute inset-x-0 top-full z-20 mt-1 max-h-72 overflow-y-auto rounded-xl border border-linha bg-superficie shadow-lg">
           {sugestoes.map((c, i) => (
             <li key={c} id={`${id}-op-${i}`} role="option" aria-selected={i === ativo}
               // mousedown (e não click): escolhe antes de o campo perder o foco e a lista fechar.

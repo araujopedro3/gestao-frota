@@ -84,7 +84,7 @@ export default function FichaViagem() {
       <header className="flex flex-col gap-2">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <h1 className="text-3xl font-bold">{v.origem} → {v.destino}</h1>
-          <span className={`rounded px-2 py-1 font-semibold ${COR_STATUS[v.status]}`}>{NOME_STATUS[v.status]}</span>
+          <span className={`rounded-full px-3 py-1 font-semibold ${COR_STATUS[v.status]}`}>{NOME_STATUS[v.status]}</span>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <Placa placa={v.caminhao.placa} />
@@ -95,13 +95,14 @@ export default function FichaViagem() {
       <Avisos avisos={avisos} textos={TEXTO_AVISO} />
       {v.motivoCancelamento && <Aviso tipo="atencao">Cancelada: {v.motivoCancelamento}</Aviso>}
 
-      <section aria-labelledby="t-resultado" className="bg-asfalto p-4 text-white">
+      {/* Cartão de resultado como o "faturamento" do Lavacar: destaque azul no topo, lucro em verde e prejuízo em vermelho. */}
+      <section aria-labelledby="t-resultado" className="border-t-4 border-placa bg-superficie p-5">
         <h2 id="t-resultado" className="sr-only">Resultado financeiro</h2>
-        <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3 [&_dt]:text-white/75">
+        <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">
           <Dado rotulo="Frete">{formatarMoeda(v.valorFrete)}</Dado>
           <Dado rotulo="Despesas">{formatarMoeda(v.totalDespesas)}</Dado>
           <Dado rotulo={ind.lucro.startsWith('-') ? 'Prejuízo' : 'Lucro'}>
-            <span className={ind.lucro.startsWith('-') ? 'text-sinal-claro' : 'text-faixa'}>{formatarMoeda(ind.lucro)}</span>
+            <span className={`whitespace-nowrap text-xl sm:text-2xl ${ind.lucro.startsWith('-') ? 'text-sinal' : 'text-verde'}`}>{formatarMoeda(ind.lucro)}</span>
           </Dado>
           <Dado rotulo="Margem">{ind.margemPercentual ? `${formatarDecimal(ind.margemPercentual, 2)}%` : '—'}</Dado>
           <Dado rotulo="Recebido">{formatarMoeda(v.totalRecebido)}</Dado>
@@ -113,7 +114,7 @@ export default function FichaViagem() {
         </dl>
       </section>
 
-      <section aria-labelledby="t-dados" className="bg-white p-4">
+      <section aria-labelledby="t-dados" className="bg-superficie p-4">
         <h2 id="t-dados" className="mb-3 text-xl font-semibold">Dados da viagem</h2>
         <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">
           <Dado rotulo="Cliente">{v.cliente ?? '—'}</Dado>
@@ -241,7 +242,7 @@ function FormTransicao({ viagem, tipo, despesas, aoConcluir, aoFechar }: {
   const { erro, ocupado, executar } = useExecucao()
   const enviar = useEnviar()
   return (
-    <form className="flex flex-col gap-4 bg-white p-4" onSubmit={(e) => {
+    <form className="flex flex-col gap-4 bg-superficie p-4" onSubmit={(e) => {
       e.preventDefault()
       void executar(async () => {
         const numero = Number(km.replace(/\D/g, ''))
@@ -270,7 +271,7 @@ function FormTransicao({ viagem, tipo, despesas, aoConcluir, aoFechar }: {
       )}
       {erro && <Aviso tipo="erro">{erro}</Aviso>}
       <div className="flex flex-wrap gap-2">
-        <Botao type="submit" disabled={ocupado}>{tipo === 'iniciar' ? 'Iniciar viagem' : 'Finalizar viagem'}</Botao>
+        <Botao type="submit" variante="destaque" disabled={ocupado}>{tipo === 'iniciar' ? 'Iniciar viagem' : 'Finalizar viagem'}</Botao>
         <Botao variante="secundario" onClick={aoFechar}>Voltar</Botao>
       </div>
     </form>
@@ -285,7 +286,7 @@ function FormCorrigirKm({ viagem, aoConcluir, aoFechar }: { viagem: ViagemGestor
   const enviar = useEnviar()
   const numero = (t: string) => (t ? String(Number(t.replace(/\D/g, ''))) : null)
   return (
-    <form className="flex flex-col gap-4 bg-white p-4" onSubmit={(e) => {
+    <form className="flex flex-col gap-4 bg-superficie p-4" onSubmit={(e) => {
       e.preventDefault()
       const antes = camposDaViagem(viagem)
       const campos = camposAlterados({ kmInicial: antes.kmInicial, kmFinal: antes.kmFinal },
@@ -359,7 +360,7 @@ function FormEditar({ viagem: v, aoConcluir, aoFechar }: { viagem: ViagemGestorL
   }
 
   return (
-    <form onSubmit={salvar} className="flex flex-col gap-4 bg-white p-4">
+    <form onSubmit={salvar} className="flex flex-col gap-4 bg-superficie p-4">
       <h3 className="text-xl font-semibold">Editar viagem</h3>
       <div className="grid gap-4 sm:grid-cols-2">
         <CampoCidade rotulo="Origem" required {...campo('origem')} />
@@ -406,7 +407,7 @@ function FormRecebimento({ viagemId, aoConcluir, aoFechar }: { viagemId: string;
   const enviar = useEnviar()
   const [erroLocal, setErroLocal] = useState<string | null>(null)
   return (
-    <form className="flex flex-col gap-4 bg-white p-4" onSubmit={(e) => {
+    <form className="flex flex-col gap-4 bg-superficie p-4" onSubmit={(e) => {
       e.preventDefault()
       const v = paraDecimalDaApi(valor)
       if (!v) { setErroLocal('Valor: informe em reais, por exemplo 5.000,00.'); return }

@@ -72,7 +72,7 @@ function LinhaCaminhao({ caminhao: c, aoMudar }: { caminhao: CaminhaoLocal; aoMu
   }
 
   return (
-    <li className={`border-l-8 bg-white px-4 py-4 ${c.ativo ? 'border-placa' : 'border-linha'}`}>
+    <li className={`border-l-8 bg-superficie px-4 py-4 ${c.ativo ? 'border-placa' : 'border-linha'}`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
           <Placa placa={c.placa} apagada={!c.ativo} />
@@ -165,7 +165,7 @@ function FormCaminhao({ caminhao, aoTerminar }: {
   }
 
   return (
-    <form onSubmit={(e) => void salvar(e)} className="flex flex-col gap-4 bg-white p-4">
+    <form onSubmit={(e) => void salvar(e)} className="flex flex-col gap-4 bg-superficie p-4">
       {!caminhao && <h2 className="text-xl font-semibold">Novo caminhão</h2>}
       <div className="grid gap-4 sm:grid-cols-2">
         <Campo rotulo="Placa" value={placa} onChange={(e) => setPlaca(e.target.value)} required autoCapitalize="characters"

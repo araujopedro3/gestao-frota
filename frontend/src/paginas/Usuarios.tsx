@@ -36,7 +36,7 @@ const FILTROS: { valor: Situacao | null; rotulo: string }[] = [
 
 const NOME_SITUACAO: Record<Situacao, string> = { AGUARDANDO: 'Aguardando aprovação', ATIVO: 'Ativo', INATIVO: 'Inativo' }
 const COR_SITUACAO: Record<Situacao, string> = {
-  AGUARDANDO: 'bg-faixa text-asfalto', ATIVO: 'bg-placa text-white', INATIVO: 'bg-linha text-asfalto',
+  AGUARDANDO: 'bg-faixa text-tinta', ATIVO: 'bg-verde-suave text-verde', INATIVO: 'bg-concreto text-asfalto-suave',
 }
 
 export default function Usuarios() {
@@ -61,11 +61,11 @@ export default function Usuarios() {
   return (
     <>
       <h1 className="text-3xl font-bold">Usuários</h1>
-      <div role="group" aria-label="Filtrar por situação" className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1">
+      <div role="group" aria-label="Filtrar por situação" className="flex flex-wrap gap-2">
         {FILTROS.map((f) => (
           <button key={f.rotulo} type="button" aria-pressed={filtro === f.valor} onClick={() => setFiltro(f.valor)}
-            className={`min-h-12 shrink-0 rounded-full border-2 px-4 font-semibold ${
-              filtro === f.valor ? 'border-asfalto bg-asfalto text-white' : 'border-linha bg-white'}`}>
+            className={`min-h-11 rounded-full border-2 px-4 font-semibold ${
+              filtro === f.valor ? 'border-asfalto bg-asfalto text-fundo' : 'border-linha bg-superficie'}`}>
             {f.rotulo}
           </button>
         ))}
@@ -121,7 +121,7 @@ function LinhaUsuario({ usuario: u, aoMudar }: { usuario: UsuarioResumo; aoMudar
   }
 
   return (
-    <li className="border-l-8 border-asfalto bg-white px-4 py-4">
+    <li className="border-l-8 border-placa bg-superficie px-4 py-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="text-xl font-semibold">{u.nome}{souEu && <span className="font-normal text-asfalto-suave"> (você)</span>}</p>

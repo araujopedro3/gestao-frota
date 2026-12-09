@@ -31,7 +31,7 @@ export default function MinhasViagens() {
         {([['ATUAIS', 'Atuais'], ['HISTORICO', 'Anteriores']] as const).map(([valor, rotulo]) => (
           <button key={valor} type="button" aria-pressed={situacao === valor} onClick={() => setSituacao(valor)}
             className={`min-h-12 rounded-full border-2 px-5 font-semibold ${
-              situacao === valor ? 'border-asfalto bg-asfalto text-white' : 'border-linha bg-white'}`}>
+              situacao === valor ? 'border-asfalto bg-asfalto text-fundo' : 'border-linha bg-superficie'}`}>
             {rotulo}
           </button>
         ))}
@@ -53,10 +53,10 @@ export default function MinhasViagens() {
         {lista?.map((v) => (
           <li key={v.id}>
             <Link to={`/minhas-viagens/${v.id}`}
-              className={`block border-l-8 bg-white px-4 py-4 ${v.status === 'EM_ANDAMENTO' ? 'border-faixa' : 'border-asfalto'}`}>
+              className={`block border-l-8 bg-superficie px-4 py-4 ${v.status === 'EM_ANDAMENTO' ? 'border-faixa' : 'border-placa'}`}>
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <p className="text-xl font-semibold">{v.origem} → {v.destino}</p>
-                <span className={`rounded px-2 py-1 text-sm font-semibold ${COR_STATUS[v.status]}`}>{NOME_STATUS[v.status]}</span>
+                <span className={`rounded-full px-3 py-1 text-sm font-semibold ${COR_STATUS[v.status]}`}>{NOME_STATUS[v.status]}</span>
               </div>
               <div className="mt-2 flex flex-wrap items-center gap-3 text-asfalto-suave">
                 <Placa placa={v.caminhao.placa} />

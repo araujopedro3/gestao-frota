@@ -15,8 +15,8 @@ O pedido original, já filtrado, está em [fase10-atualizacao.md](fase10-atualiz
 | 10.1 | Menu sanduíche; observação e lembrete na finalização | ✅ Publicada e aprovada pelo usuário em 09/12/2026, depois de testada |
 | 10.2 | Categorias novas; multa com responsável | ✅ Publicada e aprovada pelo usuário em 09/12/2026 |
 | 10.3 | Coleta e destino detalhados; valor da carga | ✅ Publicada e aprovada pelo usuário em 09/12/2026 |
-| 10.4 | Despesas visíveis ao motorista; consumo médio | 🟡 Publicada em 09/12/2026 (CI 48342634424 verde); aguardando o teste do usuário |
-| 10.5 | Identidade visual e logo | ⏳ |
+| 10.4 | Despesas visíveis ao motorista; consumo médio | ✅ Publicada e aprovada pelo usuário em 09/12/2026 |
+| 10.5 | Identidade visual e logo | 🟡 Implementada localmente; aguardando aprovação para publicar |
 | 10.6 | Comprovante PDF e Excel da viagem | ⏳ |
 | 10.7 | Notificações (Web Push) | ⏳ |
 | 10.8 | Anexos no Google Drive | ⏳ (depende das contas do dono) |
@@ -237,4 +237,68 @@ Ver D-051. Não houve migração.
 
 ### 7. Pendências
 - Publicada em 09/12/2026: CI verde e produção servindo a versão nova. Falta o teste do usuário no aparelho.
+
+## Etapa 10.5 — Identidade visual inspirada no Lavacar Gestão
+
+### 1. Feito
+- **Estilo do Lavacar:** veio da folha de estilos e dos layouts do aplicativo instalado. Paleta azul-marinho, azul e branco; amarelo só na ação principal; verde para o que entra e vermelho para o que sai; fontes Inter e Sora.
+- **Tema por papel:** escuro para o gestor e claro para o motorista, com a mesma identidade.
+- **Barra do topo como a do Lavacar:** marca com brilho turquesa, nome e subtítulo ("Painel do gestor" ou "Área do motorista"), navegação em pílula com a tela atual em branco e botão Menu redondo. No computador ela flutua com cantos arredondados.
+  - no celular do motorista, as duas abas dividem a linha de baixo;
+  - no do gestor, as abas continuam dentro do Menu (10.1).
+- **Painéis:**
+  - vidro de verdade no computador, no tema do gestor, com cantos de 20 px, contorno fino e sombra difusa;
+  - sólidos no celular e no tema do motorista;
+  - cartão de resultado (Painel e ficha) com valores em Sora, lucro em verde e prejuízo em vermelho.
+- **Botões em pílula:**
+  - amarelo com brilho em "Nova viagem", "Iniciar viagem" e "Finalizar viagem";
+  - azul nas ações comuns;
+  - contorno nas secundárias.
+- **Selos de situação** em pílula: Planejada em azul, Em andamento em amarelo, Concluída em verde, Cancelada em cinza.
+- **Gráficos** do Painel em verde e vermelho, seguindo o tema.
+- **Marca própria** (caminhão e estrada) e ícones do aplicativo instalado gerados de novo: 192, 512, maskable e Apple.
+- **Correção:** a fileira de períodos do Painel, cortada no celular, agora quebra linha. O mesmo vale para os filtros de Viagens e Usuários.
+
+### 2. Arquivos
+- **Front-end:**
+  - `index.css` (temas, vidro, fontes);
+  - novos: `servicos/tema.ts`, `componentes/Marca.tsx`;
+  - `ui.tsx`, `MenuPrincipal.tsx`, `Casca.tsx`, `TelaAvulsa.tsx`, `Placa.tsx`, `Graficos.tsx`, `AvisoDeBackup.tsx`, `AvisoDeVersao.tsx`, `operacao.ts` (cores de situação), `main.tsx`;
+  - páginas Painel, Viagens, FichaViagem, MinhasViagens, ViagemDoMotorista e Usuarios;
+  - troca de `bg-white` por `bg-superficie` em todas as telas.
+- **Arquivos públicos:**
+  - `public/fontes/` (5 fontes e as 2 licenças OFL);
+  - ícones, `manifest.webmanifest` e `theme-color`;
+  - `vite.config.ts`: fontes no cache offline.
+- **Testes:** `servicos/tema.test.ts` (2).
+- **Docs:** DECISOES (D-052).
+
+### 3. Decisões
+Ver D-052. Sem migração e sem mudança no back-end.
+
+### 4. Testes, com evidência
+- Front-end: **125 testes** (eram 123); o build e o oxlint passaram sem erros.
+- Capturas num Chromium real, com servidor e banco locais:
+  - gestor no computador (Painel, Viagens, ficha) e no celular (Painel, Viagens, ficha, Menu aberto);
+  - motorista no celular (lista e viagem);
+  - tela de entrada.
+  
+  Confirmado nelas: tema escuro para o gestor e claro para o motorista, fontes Inter e Sora carregadas e nenhuma linha cortada. As falhas que apareceram nas primeiras rodadas foram corrigidas e conferidas de novo:
+  - a pílula do motorista cortada;
+  - o Menu caindo para uma linha sozinho;
+  - a lista de sugestões de cidade transparente sobre o formulário, no computador. Agora os elementos flutuantes são sólidos, como as listas suspensas do Lavacar.
+- Contraste calculado (WCAG): todos os pares principais acima de 4,5:1.
+
+### 5. Não testado
+- O modo "reduzir transparência" do sistema (a regra existe no CSS, mas não emulei no navegador).
+- Safari e iPhone.
+- Desempenho do vidro num computador fraco.
+- Aparelho real, incluindo o ícone novo instalado na tela inicial.
+
+### 6. Problemas e limitações
+- Quem já tem o aplicativo instalado pode continuar vendo o ícone antigo até o sistema do celular atualizar o atalho, o que às vezes exige reinstalar.
+- Nas capturas de página inteira, o fundo com brilhos aparece só na altura da janela. No uso normal ele fica fixo atrás do conteúdo.
+
+### 7. Pendências
+- Aprovação para publicar.
 

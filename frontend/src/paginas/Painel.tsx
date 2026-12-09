@@ -90,11 +90,11 @@ export default function Painel() {
       </div>
 
       <section aria-label="Filtros" className="flex flex-col gap-4 print:hidden">
-        <div role="group" aria-label="Período" className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1">
+        <div role="group" aria-label="Período" className="flex flex-wrap gap-2">
           {ATALHOS.map((a) => (
             <button key={a} type="button" aria-pressed={atalho === a} onClick={() => mudar('periodo', a === 'seis-meses' ? '' : a)}
-              className={`min-h-12 shrink-0 rounded-full border-2 px-4 font-semibold ${
-                atalho === a ? 'border-asfalto bg-asfalto text-white' : 'border-linha bg-white'}`}>
+              className={`min-h-11 rounded-full border-2 px-4 font-semibold ${
+                atalho === a ? 'border-asfalto bg-asfalto text-fundo' : 'border-linha bg-superficie'}`}>
               {NOME_ATALHO[a]}
             </button>
           ))}
@@ -189,7 +189,7 @@ export default function Painel() {
 
 function Quadro({ titulo, nota, children }: { titulo: string; nota?: string; children: React.ReactNode }) {
   return (
-    <section className="flex flex-col gap-4 bg-white p-5 print:break-inside-avoid print:p-0">
+    <section className="flex flex-col gap-4 bg-superficie p-5 print:break-inside-avoid print:p-0">
       <div>
         <h2 className="text-xl font-bold">{titulo}</h2>
         {nota && <p className="text-sm text-asfalto-suave">{nota}</p>}
@@ -209,10 +209,11 @@ const vazio = (v: string | null, f: (t: string) => string) => (v === null ? '—
 function ResultadoDoPeriodo({ r }: { r: Resultado }) {
   const prejuizo = r.lucro.startsWith('-')
   return (
-    <section className="flex flex-col gap-5 border-l-8 border-placa bg-white p-5 print:break-inside-avoid">
+    // Cartão-herói, como o de faturamento do Lavacar: valor grande em Sora, prejuízo em vermelho.
+    <section className="flex flex-col gap-5 border-t-4 border-placa bg-superficie p-6 print:break-inside-avoid">
       <div>
         <h2 className="text-lg font-semibold text-asfalto-suave">{prejuizo ? 'Prejuízo operacional' : 'Lucro operacional'}</h2>
-        <p className={`text-5xl font-bold ${prejuizo ? 'text-sinal' : ''}`}>{formatarMoeda(r.lucro)}</p>
+        <p className={`valor text-5xl font-semibold ${prejuizo ? 'text-sinal' : ''}`}>{formatarMoeda(r.lucro)}</p>
         <p className="mt-2 max-w-prose text-asfalto-suave">
           {r.viagens === 1 ? '1 viagem concluída' : `${r.viagens} viagens concluídas`}: frete de {formatarMoeda(r.frete)} menos
           {' '}{formatarMoeda(r.despesas)} em despesas.
@@ -234,7 +235,7 @@ function Numero({ rotulo, valor, ajuda }: { rotulo: string; valor: string; ajuda
   return (
     <div>
       <dt className="text-sm text-asfalto-suave">{rotulo}</dt>
-      <dd className="text-2xl font-semibold">{valor}</dd>
+      <dd className="valor text-2xl font-semibold">{valor}</dd>
       {ajuda && <dd className="text-xs text-asfalto-suave">{ajuda}</dd>}
     </div>
   )
@@ -245,7 +246,7 @@ function Caixa({ p }: { p: DadosPainel }) {
   const negativo = p.caixa.saldo.startsWith('-')
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      <section className="flex flex-col gap-3 bg-white p-5 print:break-inside-avoid">
+      <section className="flex flex-col gap-3 bg-superficie p-5 print:break-inside-avoid">
         <div>
           <h2 className="text-xl font-bold">Caixa do período</h2>
           <p className="text-sm text-asfalto-suave">Cada recebimento e despesa pela própria data, de qualquer viagem.</p>
@@ -256,7 +257,7 @@ function Caixa({ p }: { p: DadosPainel }) {
           <Par rotulo={negativo ? 'Saldo (negativo)' : 'Saldo'} valor={formatarMoeda(p.caixa.saldo)} forte alerta={negativo} />
         </dl>
       </section>
-      <section className="flex flex-col gap-3 bg-white p-5 print:break-inside-avoid">
+      <section className="flex flex-col gap-3 bg-superficie p-5 print:break-inside-avoid">
         <div>
           <h2 className="text-xl font-bold">Em aberto hoje</h2>
           <p className="text-sm text-asfalto-suave">Fora do resultado: não depende do período.</p>
@@ -277,7 +278,7 @@ function Par({ rotulo, valor, forte = false, alerta = false }: { rotulo: string;
   return (
     <div className={`flex items-baseline justify-between gap-4 ${forte ? 'border-t border-linha pt-2' : ''}`}>
       <dt className="text-asfalto-suave">{rotulo}</dt>
-      <dd className={`${forte ? 'text-xl font-bold' : 'font-semibold'} ${alerta ? 'text-sinal' : ''}`}>{valor}</dd>
+      <dd className={`valor whitespace-nowrap ${forte ? 'text-xl font-semibold' : 'font-semibold'} ${alerta ? 'text-sinal' : ''}`}>{valor}</dd>
     </div>
   )
 }
@@ -290,7 +291,7 @@ function TabelaGrupos({ grupos, caminhao = false }: { grupos: Grupo[]; caminhao?
       <table className="w-full min-w-[40rem] whitespace-nowrap text-left tabular-nums">
         <thead className="text-sm text-asfalto-suave">
           <tr>
-            <th className="sticky left-0 bg-white py-2 pr-4 font-semibold">{caminhao ? 'Caminhão' : 'Motorista'}</th>
+            <th className="sticky left-0 bg-superficie py-2 pr-4 font-semibold">{caminhao ? 'Caminhão' : 'Motorista'}</th>
             {colunas.map((c) => <th key={c} className="py-2 pl-4 text-right font-semibold">{c}</th>)}
           </tr>
         </thead>
@@ -299,7 +300,7 @@ function TabelaGrupos({ grupos, caminhao = false }: { grupos: Grupo[]; caminhao?
             const r = g.resultado
             return (
               <tr key={g.id} className="border-t border-linha">
-                <th scope="row" className="sticky left-0 bg-white py-2 pr-4 font-normal">
+                <th scope="row" className="sticky left-0 bg-superficie py-2 pr-4 font-normal">
                   {caminhao ? <Placa placa={g.nome} /> : g.nome}
                 </th>
                 <td className="py-2 pl-4 text-right">{r.viagens}</td>

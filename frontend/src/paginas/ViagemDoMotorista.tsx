@@ -69,7 +69,7 @@ export default function ViagemDoMotorista() {
       <header className="flex flex-col gap-2">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <h1 className="text-3xl font-bold">{v.origem} → {v.destino}</h1>
-          <span className={`rounded px-2 py-1 font-semibold ${COR_STATUS[v.status]}`}>{NOME_STATUS[v.status]}</span>
+          <span className={`rounded-full px-3 py-1 font-semibold ${COR_STATUS[v.status]}`}>{NOME_STATUS[v.status]}</span>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <Placa placa={v.caminhao.placa} />
@@ -97,7 +97,7 @@ export default function ViagemDoMotorista() {
           }} />
       )}
 
-      <section aria-labelledby="t-dados" className="bg-white p-4">
+      <section aria-labelledby="t-dados" className="bg-superficie p-4">
         <h2 id="t-dados" className="sr-only">Dados da viagem</h2>
         <dl className="grid grid-cols-2 gap-4">
           <Dado rotulo="Cliente">{v.cliente ?? '—'}</Dado>
@@ -181,7 +181,7 @@ function Transicao({ viagem: v, kmBase, despesas, aoConcluir, aoLancarDespesa }:
   const [observacao, setObservacao] = useState('')
   const { erro, ocupado, executar } = useExecucao()
   return (
-    <form className="flex flex-col gap-4 border-l-8 border-faixa bg-white p-4" onSubmit={(e) => {
+    <form className="flex flex-col gap-4 border-l-8 border-faixa bg-superficie p-4" onSubmit={(e) => {
       e.preventDefault()
       const numero = Number(km.replace(/\D/g, ''))
       void executar(async () => {
@@ -214,7 +214,7 @@ function Transicao({ viagem: v, kmBase, despesas, aoConcluir, aoLancarDespesa }:
         </>
       )}
       {erro && <Aviso tipo="erro">{erro}</Aviso>}
-      <Botao type="submit" disabled={ocupado} className="sm:max-w-md">
+      <Botao type="submit" variante="destaque" disabled={ocupado} className="sm:max-w-md">
         {iniciar ? 'Iniciar viagem' : 'Finalizar viagem'}
       </Botao>
     </form>

@@ -307,3 +307,12 @@ Critérios: peso, funcionamento offline, licença livre, manutenção ativa. **L
 - **Troca de motorista:** o módulo de viagens publica `MotoristaDaViagemTrocado` na mesma transação, e o financeiro reenvia as despesas ao novo motorista e as tira do anterior.
 - **Consumo médio:** mesmo texto para os dois papéis. Sem KM final, "Calculado ao finalizar a viagem"; sem litros, "Não é possível calcular: …". Nunca estima.
 
+### D-052 — Identidade visual inspirada no Lavacar Gestão, com tema por papel (Fase 10, etapa 10.5)
+- **Origem:** o dono pediu um sistema "parecido com o app Lavacar Gestão, a estilização". O estilo foi tirado da folha de estilos e dos layouts do próprio Lavacar instalado (`tema-escuro.css`): azul-marinho `#0A0F1D`, azul `#5B8CFF`, verde para entradas, vermelho para despesas, amarelo `#F5C451` só na ação principal, painéis de vidro com cantos de 24 px, navegação em pílula com a tela atual em branco, fontes Inter e Sora.
+- **Tema por papel (aprovado pelo dono):** gestor no tema escuro; motorista no tema claro, com a mesma identidade (barra azul-marinho, marca, botões azuis e amarelos, fontes), mas com painéis sólidos e alto contraste para ler no sol. O papel define o tema (`data-tema` no `<html>`); o aparelho lembra o último para a tela de entrada.
+- **Vidro só em telas grandes (decisão D):** desfoque real (`backdrop-filter`) a partir de 1024 px e só no tema escuro. No celular os painéis são sólidos. Quem pede "reduzir transparência" no sistema também recebe painéis sólidos; vidro dentro de vidro não desfoca de novo. Impressão sempre no tema claro.
+- **Cores como papéis:** as classes antigas (`asfalto`, `placa`, `linha`…) viraram papéis (texto, azul, borda) que cada tema preenche com variáveis CSS. As telas mudaram de tema sem reescrever cada classe.
+- **Fontes:** Inter (400 a 700) e Sora (600), licença OFL, servidas pelo próprio site em `/fontes` e reduzidas aos caracteres do português (cerca de 109 KB no total). Entram no cache offline. Sem Google Fonts, sem dependência nova; a CSP não mudou.
+- **Marca:** desenho próprio (caminhão em traço claro, ladrilho grafite com contorno turquesa e um trecho de estrada), no espírito do ladrilho do Lavacar, sem copiar o carro dele. Gera também os ícones do aplicativo instalado.
+- **Contraste:** os pares de cor principais ficam entre 4,66:1 e 11,25:1 (WCAG AA). A placa do caminhão fica sempre branca com letras pretas, em qualquer tema.
+

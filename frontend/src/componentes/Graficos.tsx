@@ -9,8 +9,9 @@ import { escala, moedaCompacta, nomeDoMes } from '../servicos/painel.ts'
  * nem só no balão). Cores conferidas no validador da skill para daltonismo: verde de placa × laranja (ΔE 14,0 no
  * pior caso, protanopia); o laranja tem 2,88:1 sobre o branco, por isso os valores também aparecem escritos.
  */
-export const COR_FRETE = '#0a6b45'
-export const COR_DESPESAS = '#f47230'
+// Cores do tema (10.5): verde para o que entra e vermelho para o que sai, como no Lavacar. Variáveis CSS: mudam com o tema.
+export const COR_FRETE = 'var(--verde)'
+export const COR_DESPESAS = 'var(--vermelho)'
 
 /** Largura real do contêiner, para desenhar em pixels (texto com tamanho certo no celular e no computador). */
 function useLargura<T extends HTMLElement>(): [React.RefObject<T | null>, number] {
@@ -74,9 +75,9 @@ export function ColunasMensais({ meses }: { meses: Mes[] }) {
             <g transform="translate(0,8)">
               {marcas.map((v) => (
                 <g key={v}>
-                  <line x1={ESQUERDA} x2={largura - 8} y1={y(v)} y2={y(v)} stroke={v === 0 ? '#9aa1a8' : '#e3e6e9'} strokeWidth={1} />
-                  <text x={ESQUERDA - 8} y={y(v)} dy="0.32em" textAnchor="end" fontSize={12} fill="#4c545c"
-                    style={{ fontVariantNumeric: 'tabular-nums' }}>{moedaCompacta(v)}</text>
+                  <line x1={ESQUERDA} x2={largura - 8} y1={y(v)} y2={y(v)} style={{ stroke: v === 0 ? 'var(--texto-2)' : 'var(--grade)' }} strokeWidth={1} />
+                  <text x={ESQUERDA - 8} y={y(v)} dy="0.32em" textAnchor="end" fontSize={12} 
+                    style={{ fill: 'var(--texto-2)', fontVariantNumeric: 'tabular-nums' }}>{moedaCompacta(v)}</text>
                 </g>
               ))}
               {meses.map((mes, i) => {
@@ -88,11 +89,11 @@ export function ColunasMensais({ meses }: { meses: Mes[] }) {
                     aria-label={`${nomeDoMes(mes.mes)}: frete ${formatarMoeda(mes.frete)}, despesas ${formatarMoeda(mes.despesas)}, lucro ${formatarMoeda(mes.lucro)}`}
                     onPointerEnter={() => setAtivo(i)} onFocus={() => setAtivo(i)} onBlur={() => setAtivo(null)}>
                     {/* área de toque: a faixa inteira do mês, não só a coluna */}
-                    <rect x={ESQUERDA + faixa * i} y={0} width={faixa} height={ALTURA} fill={ativo === i ? '#e9ecee' : 'transparent'} />
-                    {f > 0 && <path d={coluna(cx - barra - 1, y(f), barra, ALTURA - y(f))} fill={COR_FRETE} />}
-                    {d > 0 && <path d={coluna(cx + 1, y(d), barra, ALTURA - y(d))} fill={COR_DESPESAS} />}
+                    <rect x={ESQUERDA + faixa * i} y={0} width={faixa} height={ALTURA} style={{ fill: ativo === i ? 'var(--poco)' : 'transparent' }} />
+                    {f > 0 && <path d={coluna(cx - barra - 1, y(f), barra, ALTURA - y(f))} style={{ fill: COR_FRETE }} />}
+                    {d > 0 && <path d={coluna(cx + 1, y(d), barra, ALTURA - y(d))} style={{ fill: COR_DESPESAS }} />}
                     {i % pulo === 0 && (
-                      <text x={cx} y={ALTURA + 18} textAnchor="middle" fontSize={12} fill="#4c545c">{nomeDoMes(mes.mes)}</text>
+                      <text x={cx} y={ALTURA + 18} textAnchor="middle" fontSize={12} style={{ fill: 'var(--texto-2)' }}>{nomeDoMes(mes.mes)}</text>
                     )}
                   </g>
                 )
@@ -101,7 +102,7 @@ export function ColunasMensais({ meses }: { meses: Mes[] }) {
           </svg>
         )}
         {m && ativo !== null && (
-          <div role="status" className="pointer-events-none absolute top-0 z-10 min-w-44 whitespace-nowrap rounded-md border border-linha bg-white px-3 py-2 text-sm shadow-md"
+          <div role="status" className="pointer-events-none absolute top-0 z-10 min-w-44 whitespace-nowrap rounded-xl border border-linha bg-superficie px-3 py-2 text-sm shadow-md"
             // Ao lado da faixa do mês (nunca em cima das colunas que a pessoa está lendo).
             style={ESQUERDA + faixa * (ativo + 0.5) < largura / 2
               ? { left: ESQUERDA + faixa * (ativo + 1) + 4 }

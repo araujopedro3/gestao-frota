@@ -1,47 +1,182 @@
 @import "tailwindcss";
 
 /*
- * Linguagem visual: sinalização de rodovia. Verde de placa para a ação principal, amarelo de faixa para
- * atenção, asfalto e concreto como base. Sem fontes externas (a CSP só permite arquivos do próprio site):
- * Bahnschrift é a DIN que vem no Windows, a mesma família de desenho das placas.
+ * Identidade visual da Fase 10 (etapa 10.5, D-052), inspirada no Lavacar Gestão do mesmo dono:
+ * azul-marinho, azul e branco; amarelo só na ação principal; verde para receita e vermelho para despesa.
+ * Fontes Inter (textos) e Sora (títulos e valores), servidas pelo próprio site (licença OFL, em /fontes).
+ *
+ * Dois temas, escolhidos pelo papel (data-tema no <html>, definido na Casca):
+ *   escuro (gestor): fundo azul-marinho com brilhos difusos e painéis de vidro. O desfoque de verdade
+ *     (backdrop-filter) só em telas grandes (decisão D): em celular barato ele pesa na rolagem.
+ *   claro (motorista): a mesma identidade, mas com painéis sólidos e alto contraste para ler no sol.
+ *
+ * As classes antigas (asfalto, placa, linha…) continuam: viraram papéis ("texto", "azul", "borda") que cada
+ * tema preenche. Assim as telas mudam de tema sem trocar classe por classe.
  */
-@theme {
-  --color-asfalto: #23282d;
-  --color-asfalto-suave: #4c545c;
-  --color-concreto: #e9ecee;
-  --color-linha: #c9ced3;
-  --color-placa: #0a6b45;
-  --color-placa-escura: #08573a;
-  --color-faixa: #f2b705;
-  --color-faixa-clara: #fdf3cf;
-  --color-sinal: #b3261e;
-  --color-sinal-claro: #fbe9e7;
+@theme inline {
+  --color-asfalto: var(--texto);              /* texto principal */
+  --color-asfalto-suave: var(--texto-2);      /* texto secundário */
+  --color-fundo: var(--fundo);                /* fundo da página (e texto sobre pílula clara) */
+  --color-concreto: var(--poco);              /* áreas afundadas, hover discreto */
+  --color-superficie: var(--superficie);      /* painéis */
+  --color-campo: var(--campo);                /* campos de formulário */
+  --color-linha: var(--borda);
+  --color-placa: var(--azul);                 /* azul de destaque (texto, ícones, bordas) */
+  --color-placa-escura: var(--azul-forte);
+  --color-botao: var(--botao);                /* fundo do botão azul (texto branco, contraste AA) */
+  --color-botao-hover: var(--botao-hover);
+  --color-faixa: #f5c451;                     /* amarelo da ação principal */
+  --color-faixa-hover: #ffd76e;
+  --color-tinta: #1a1405;                     /* texto sobre o amarelo */
+  --color-faixa-clara: var(--amarelo-suave);
+  --color-sinal: var(--vermelho);
+  --color-sinal-claro: var(--vermelho-suave);
+  --color-verde: var(--verde);
+  --color-verde-suave: var(--verde-suave);
+  --color-azul-suave: var(--azul-suave);
+  --color-marinho: #0f1626;                   /* barra do topo, nos dois temas */
 
-  --font-sans: "Bahnschrift", "DIN Alternate", "DIN Next", "Roboto Condensed", "Arial Narrow", system-ui, sans-serif;
+  --font-sans: "Inter", system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-titulo: "Sora", "Inter", system-ui, sans-serif;
+}
+
+@font-face { font-family: "Inter"; font-weight: 400; font-display: swap; src: url("/fontes/Inter-Regular.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 500; font-display: swap; src: url("/fontes/Inter-Medium.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 600; font-display: swap; src: url("/fontes/Inter-SemiBold.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 700; font-display: swap; src: url("/fontes/Inter-Bold.woff2") format("woff2"); }
+@font-face { font-family: "Sora"; font-weight: 600 700; font-display: swap; src: url("/fontes/Sora-SemiBold.woff2") format("woff2"); }
+
+/* ------------------------------------------------------------------ tema escuro (gestor), igual ao Lavacar */
+:root, :root[data-tema="escuro"] {
+  color-scheme: dark;
+  --fundo: #0a0f1d;
+  --texto: #e9edf4;
+  --texto-2: #b6c0d0;
+  --poco: rgba(4, 10, 32, 0.28);
+  --superficie: #131b2e;                      /* sólida no celular; vidro nas telas grandes (abaixo) */
+  --campo: rgba(4, 10, 32, 0.32);
+  --borda: rgba(255, 255, 255, 0.15);
+  --azul: #7aa2ff;                            /* mais claro que o #5B8CFF do Lavacar: contraste AA como texto */
+  --azul-forte: #93b4ff;
+  --botao: #3a66d6;
+  --botao-hover: #4a78e8;
+  --azul-suave: rgba(91, 140, 255, 0.16);
+  --amarelo-suave: rgba(245, 196, 81, 0.14);
+  --vermelho: #f87171;
+  --vermelho-suave: rgba(248, 113, 113, 0.14);
+  --verde: #34d399;
+  --verde-suave: rgba(52, 211, 153, 0.14);
+  --grade: rgba(255, 255, 255, 0.10);
+}
+
+/* ------------------------------------------------------------------ tema claro (motorista): sólido, para o sol */
+:root[data-tema="claro"] {
+  color-scheme: light;
+  --fundo: #eef2f8;
+  --texto: #121722;
+  --texto-2: #475266;
+  --poco: #e3e9f3;
+  --superficie: #ffffff;
+  --campo: #ffffff;
+  --borda: #c3ccdb;
+  --azul: #2f5fd0;
+  --azul-forte: #244bb0;
+  --botao: #2f5fd0;
+  --botao-hover: #244bb0;
+  --azul-suave: #e3ebff;
+  --amarelo-suave: #fdf3cf;
+  --vermelho: #b3261e;
+  --vermelho-suave: #fbe9e7;
+  --verde: #0f7a55;
+  --verde-suave: #ddf5ec;
+  --grade: #e3e6ee;
 }
 
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
-    background: var(--color-concreto);
-    color: var(--color-asfalto);
+    background: var(--fundo);
+    color: var(--texto);
+  }
+  /* A "luz atrás do vidro" do Lavacar: azul no alto, violeta à direita, turquesa embaixo, um toque âmbar. Parada. */
+  :root[data-tema="escuro"] body, :root:not([data-tema]) body {
+    background:
+      radial-gradient(60rem 36rem at 12% -12%, rgba(91, 140, 255, 0.26), transparent 62%),
+      radial-gradient(48rem 40rem at 105% 28%, rgba(183, 148, 246, 0.16), transparent 60%),
+      radial-gradient(56rem 36rem at 28% 112%, rgba(31, 227, 242, 0.11), transparent 60%),
+      radial-gradient(28rem 20rem at 100% 104%, rgba(245, 196, 81, 0.08), transparent 60%),
+      var(--fundo);
+    background-attachment: fixed;
+  }
+  :root[data-tema="claro"] body {
+    background: linear-gradient(to bottom, #dfe7f7, var(--fundo) 22rem);
   }
   body {
     font-family: var(--font-sans);
     line-height: 1.45;
     min-height: 100dvh;
+    font-feature-settings: "tnum" 0;
+  }
+  h1, h2 {
+    font-family: var(--font-titulo);
+    letter-spacing: -0.01em;
   }
   :focus-visible {
     outline: 3px solid var(--color-faixa);
     outline-offset: 2px;
   }
+  ::placeholder { color: var(--texto-2); opacity: 0.6; }
   @media (prefers-reduced-motion: reduce) {
     * { transition: none !important; animation: none !important; }
   }
 }
 
-/* Painel (Fase 7): "Imprimir ou salvar em PDF" usa a impressão do navegador, sem biblioteca (decisão D). */
+/*
+ * Painéis (bg-superficie): cantos de 20 px e um contorno fino, como os cartões do Lavacar. Na camada base, para
+ * que um rounded-* ou shadow-* escrito na própria tela ainda vença. Botões, links e campos têm a própria borda.
+ */
+@layer base {
+  .bg-superficie:not(button, a, input, select, textarea, span, li) {
+    border-radius: 1.25rem;
+    box-shadow: 0 0 0 1px var(--borda), 0 1px 2px rgba(15, 22, 38, 0.06);
+  }
+}
+
+/* Valores grandes (dinheiro, KM) em Sora, como os cartões do Lavacar. */
+@utility valor { font-family: var(--font-titulo); font-variant-numeric: tabular-nums; }
+
+/*
+ * Vidro (nível 1 do Lavacar): véu azulado em diagonal, brilho descendo do topo, borda mais clara em cima e sombra
+ * difusa. Só no tema escuro, só em tela grande e só se o sistema não pedir menos transparência. Painel dentro de
+ * painel não desfoca de novo (o desfoque aninhado custa caro e não aparece).
+ */
+@media (min-width: 1024px) and (prefers-reduced-transparency: no-preference) {
+  /* Flutuantes (menu, sugestões, dica do gráfico) ficam sólidos, como as listas suspensas do Lavacar. */
+  :root[data-tema="escuro"] .bg-superficie:not(button, a, input, select, textarea, span, li, .absolute) {
+    background:
+      linear-gradient(to bottom, rgba(255, 255, 255, 0.06), transparent 34%),
+      linear-gradient(135deg, rgba(225, 235, 255, 0.11), rgba(200, 215, 255, 0.045) 55%, rgba(205, 190, 255, 0.07));
+    -webkit-backdrop-filter: blur(18px) saturate(150%);
+    backdrop-filter: blur(18px) saturate(150%);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.09), 0 12px 30px rgba(2, 6, 22, 0.40),
+      inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  }
+  :root[data-tema="escuro"] .bg-superficie .bg-superficie:not(button, a, input, select, textarea, span, li, .absolute) {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
+    background: rgba(215, 228, 255, 0.06);
+  }
+}
+
+/* Painel (Fase 7): "Imprimir ou salvar em PDF" usa a impressão do navegador. No papel, sempre o tema claro. */
 @page { margin: 12mm; }
 @media print {
-  html { background: white; }
+  :root, :root[data-tema] {
+    color-scheme: light;
+    --fundo: #ffffff; --texto: #121722; --texto-2: #475266; --poco: #f1f4f9; --superficie: #ffffff;
+    --campo: #ffffff; --borda: #c3ccdb; --azul: #2f5fd0; --vermelho: #b3261e; --verde: #0f7a55; --grade: #e3e6ee;
+  }
+  html, body { background: white !important; }
+  .bg-superficie { box-shadow: none !important; backdrop-filter: none !important; }
 }

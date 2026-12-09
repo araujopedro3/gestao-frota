@@ -32,14 +32,14 @@ export default function Viagens() {
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-3xl font-bold">Viagens</h1>
-        {!nova && <Botao onClick={() => setNova(true)}>Nova viagem</Botao>}
+        {!nova && <Botao variante="destaque" onClick={() => setNova(true)}>Nova viagem</Botao>}
       </div>
       {nova && <FormNovaViagem aoCancelar={() => setNova(false)} cidadesDaFrota={cidadesUsadas(todas ?? [])} />}
-      <div role="group" aria-label="Filtrar por situação" className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1">
+      <div role="group" aria-label="Filtrar por situação" className="flex flex-wrap gap-2">
         {FILTROS.map((f) => (
           <button key={f.rotulo} type="button" aria-pressed={filtro === f.valor} onClick={() => setFiltro(f.valor)}
-            className={`min-h-12 shrink-0 rounded-full border-2 px-4 font-semibold ${
-              filtro === f.valor ? 'border-asfalto bg-asfalto text-white' : 'border-linha bg-white'}`}>
+            className={`min-h-11 rounded-full border-2 px-4 font-semibold ${
+              filtro === f.valor ? 'border-asfalto bg-asfalto text-fundo' : 'border-linha bg-superficie'}`}>
             {f.rotulo}
           </button>
         ))}
@@ -49,10 +49,10 @@ export default function Viagens() {
       <ul className="flex flex-col gap-3">
         {lista?.map((v) => (
           <li key={v.id}>
-            <Link to={`/viagens/${v.id}`} className="block border-l-8 border-asfalto bg-white px-4 py-4 hover:bg-white/70">
+            <Link to={`/viagens/${v.id}`} className="block border-l-8 border-placa bg-superficie px-4 py-4 transition hover:-translate-y-px hover:ring-2 hover:ring-placa/40">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <p className="text-xl font-semibold">{v.origem} → {v.destino}</p>
-                <span className={`rounded px-2 py-1 text-sm font-semibold ${COR_STATUS[v.status]}`}>
+                <span className={`rounded-full px-3 py-1 text-sm font-semibold ${COR_STATUS[v.status]}`}>
                   {NOME_STATUS[v.status]}
                 </span>
               </div>
@@ -61,7 +61,7 @@ export default function Viagens() {
                 <span>{v.motorista.nome}</span>
                 {v.dataSaida && <span>Saída {formatarData(v.dataSaida)}</span>}
                 <span className="font-semibold text-asfalto tabular-nums">Frete {formatarMoeda(v.valorFrete)}</span>
-                {v.alertas.length > 0 && <span className="rounded bg-faixa px-2 text-asfalto">Alerta de KM</span>}
+                {v.alertas.length > 0 && <span className="rounded-full bg-faixa px-3 text-tinta">Alerta de KM</span>}
                 {v.pendente && <SeloPendente />}
               </div>
             </Link>
@@ -114,7 +114,7 @@ function FormNovaViagem({ aoCancelar, cidadesDaFrota }: { aoCancelar: () => void
   }
 
   return (
-    <form onSubmit={(e) => void salvar(e)} className="flex flex-col gap-4 bg-white p-4">
+    <form onSubmit={(e) => void salvar(e)} className="flex flex-col gap-4 bg-superficie p-4">
       <h2 className="text-xl font-semibold">Nova viagem</h2>
       {frota && motoristas.length === 0 && (
         <Aviso tipo="atencao">Nenhum motorista ativo. Aprove os motoristas na aba Usuários.</Aviso>

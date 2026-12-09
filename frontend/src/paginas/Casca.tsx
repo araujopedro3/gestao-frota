@@ -1,7 +1,8 @@
-import { useContext, useEffect, useState } from 'react'
+import { useContext, useEffect, useLayoutEffect, useState } from 'react'
 import { Outlet, useLocation } from 'react-router'
 import { AvisoDeBackup, AvisoDeEspaco } from '../componentes/AvisoDeBackup.tsx'
 import { ConviteDeInstalacao } from '../componentes/Instalacao.tsx'
+import { Marca } from '../componentes/Marca.tsx'
 import { MenuPrincipal, type Item } from '../componentes/MenuPrincipal.tsx'
 import { Botao } from '../componentes/ui.tsx'
 import { ContextoSincronizacao, type EstadoSincronizacao } from '../dados-locais/contexto.ts'
@@ -10,8 +11,9 @@ import { api } from '../servicos/api.ts'
 import { formatarDataHora } from '../servicos/formato.ts'
 import { EVENTO_DECISAO } from './Decisoes.tsx'
 import { useSessao } from '../sessao/contexto.ts'
+import { aplicarTema, temaDoPapel } from '../servicos/tema.ts'
 
-/** Estrutura das telas logadas: barra verde com o nome e a navegação do papel. */
+/** Estrutura das telas logadas: barra azul-marinho com a marca e a navegação do papel (tema por papel, 10.5). */
 export default function Casca() {
   const { usuario } = useSessao()
   // Motorista e gestor trabalham a partir do aparelho (offline). Usuários, Decisões e auditoria seguem online.
@@ -26,6 +28,8 @@ export default function Casca() {
 function Moldura() {
   const { usuario, sair } = useSessao()
   const sync = useContext(ContextoSincronizacao)
+  const papel = usuario?.papel
+  useLayoutEffect(() => { if (papel) aplicarTema(temaDoPapel(papel)) }, [papel])
   const [confirmandoSaida, setConfirmandoSaida] = useState(false)
   const recusadas = sync?.estado.recusadas ?? 0
   const decisoes = useDecisoesAbertas(usuario?.papel === 'GESTOR')
@@ -56,18 +60,26 @@ function Moldura() {
 
   return (
     <div className="min-h-dvh">
-      <header className="bg-placa text-white print:hidden">
-        <div className="mx-auto max-w-3xl px-5 pt-4">
-          <p className="text-lg font-semibold">Gestão de Frota</p>
+      {/* Barra do topo como a do Lavacar: marca com brilho turquesa, nome e subtítulo, navegação em pílula.
+          Azul-marinho nos dois temas; no computador ela flutua, com cantos arredondados. */}
+      <header className="bg-marinho text-white shadow-[0_10px_30px_rgba(2,6,22,0.35)] print:hidden lg:mx-auto lg:mt-4 lg:max-w-5xl lg:rounded-[1.75rem] lg:border lg:border-white/10">
+        <div className="relative mx-auto flex max-w-5xl flex-wrap items-center gap-x-3 gap-y-3 px-4 py-3 lg:px-5">
+          <div className="flex min-w-0 flex-1 items-center gap-3 md:flex-none">
+            <Marca className="size-11" />
+            <div className="min-w-0 leading-tight">
+              <p className="font-titulo text-lg font-semibold">Gestão de Frota</p>
+              <p className="text-sm text-white/65">{gestor ? 'Painel do gestor' : 'Área do motorista'}</p>
+            </div>
+          </div>
+          <MenuPrincipal principais={principais} secundarios={secundarios} recolherNoCelular={gestor}
+            aoSair={pedirSaida} />
         </div>
-        <MenuPrincipal principais={principais} secundarios={secundarios} recolherNoCelular={gestor}
-          aoSair={pedirSaida} />
       </header>
       {sync && <div className="print:hidden"><Indicador estado={sync.estado} sincronizarAgora={sync.sincronizarAgora} /></div>}
       {usuario?.papel === 'GESTOR' && <><AvisoDeBackup /><AvisoDeEspaco /></>}
-      <main className="mx-auto flex max-w-3xl flex-col gap-6 px-5 py-8 print:max-w-none print:px-0 print:py-0">
+      <main className="mx-auto flex max-w-4xl flex-col gap-6 px-5 py-8 print:max-w-none print:px-0 print:py-0">
         {confirmandoSaida && (
-          <div role="alertdialog" aria-labelledby="t-saida" className="flex flex-col gap-3 border-l-8 border-sinal bg-white p-4">
+          <div role="alertdialog" aria-labelledby="t-saida" className="flex flex-col gap-3 border-l-8 border-sinal bg-superficie p-5">
             <p id="t-saida" className="font-semibold">
               {sync?.estado.pendentes === 1 ? '1 registro ainda não foi enviado.' : `${sync?.estado.pendentes} registros ainda não foram enviados.`}
             </p>
@@ -103,8 +115,8 @@ function Indicador({ estado: e, sincronizarAgora }: { estado: EstadoSincronizaca
   const esperando = e.pendentes > 0 || !e.online || Boolean(e.erro)
   return (
     <div role="status" aria-live="polite"
-      className={`border-b-2 ${esperando ? 'border-faixa bg-faixa-clara' : 'border-linha bg-concreto'}`}>
-      <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-2">
+      className={`mx-auto lg:mt-3 lg:max-w-5xl lg:rounded-2xl lg:border-2 border-b-2 ${esperando ? 'border-faixa bg-faixa-clara' : 'border-linha bg-concreto'}`}>
+      <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-2">
         <div className="flex flex-col">
           <p className="font-semibold">{frase}</p>
           <p className="text-sm text-asfalto-suave">

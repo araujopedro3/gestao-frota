@@ -25,8 +25,8 @@ function useAvisoDoServidor<T>(caminho: string, regra: (e: T) => Aviso | null): 
 function Faixa({ aviso }: { aviso: Aviso | null }) {
   if (!aviso) return null
   return (
-    <div role="alert" className="border-b-2 border-sinal bg-sinal-claro print:hidden">
-      <div className="mx-auto flex max-w-3xl flex-col px-5 py-2">
+    <div role="alert" className="border-b-2 border-sinal bg-sinal-claro print:hidden lg:mx-auto lg:mt-3 lg:max-w-5xl lg:rounded-2xl lg:border-2">
+      <div className="mx-auto flex max-w-5xl flex-col px-5 py-2">
         <p className="font-semibold text-sinal">{aviso.titulo}</p>
         <p className="text-sm">{aviso.detalhe}</p>
       </div>

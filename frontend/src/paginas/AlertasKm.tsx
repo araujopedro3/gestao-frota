@@ -28,7 +28,7 @@ export default function AlertasKm() {
       {alertas?.length === 0 && <p className="text-asfalto-suave">Nenhum alerta aberto. Os KM informados batem.</p>}
       <ul className="flex flex-col gap-3">
         {alertas?.map((a) => (
-          <li key={a.id} className="border-l-8 border-faixa bg-white px-4 py-4">
+          <li key={a.id} className="border-l-8 border-faixa bg-superficie px-4 py-4">
             <div className="flex flex-wrap items-center gap-3">
               <Placa placa={a.viagem.caminhao.placa} />
               <span className="text-lg font-semibold tabular-nums">
@@ -42,7 +42,7 @@ export default function AlertasKm() {
             </p>
             <div className="mt-3 flex flex-wrap items-start gap-2">
               <Link to={`/viagens/${a.viagem.id}`}
-                className="inline-flex min-h-12 items-center rounded-md border-2 border-asfalto bg-white px-5 font-semibold">
+                className="inline-flex min-h-12 items-center rounded-full border-2 border-linha bg-superficie px-5 font-semibold hover:border-placa">
                 Abrir a viagem
               </Link>
               <FormMotivo titulo="Aceitar divergência" botao="Aceitar divergência" compacto campo="justificativa"

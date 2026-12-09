@@ -10,10 +10,10 @@ export const NOME_STATUS: Record<StatusViagem, string> = {
 }
 
 export const COR_STATUS: Record<StatusViagem, string> = {
-  PLANEJADA: 'bg-white text-asfalto border-2 border-asfalto',
-  EM_ANDAMENTO: 'bg-faixa text-asfalto',
-  CONCLUIDA: 'bg-placa text-white',
-  CANCELADA: 'bg-linha text-asfalto',
+  PLANEJADA: 'bg-azul-suave text-placa',
+  EM_ANDAMENTO: 'bg-faixa text-tinta',
+  CONCLUIDA: 'bg-verde-suave text-verde',
+  CANCELADA: 'bg-concreto text-asfalto-suave',
 }
 
 export interface Caminhao {

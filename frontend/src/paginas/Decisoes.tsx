@@ -92,7 +92,7 @@ function CartaoConflito({ conflito: c, aoResolver }: { conflito: Conflito; aoRes
   }
 
   return (
-    <li className="border-l-8 border-faixa bg-white px-4 py-4">
+    <li className="border-l-8 border-faixa bg-superficie px-4 py-4">
       <p className="text-lg font-semibold">
         {campo}{categoria ? ` da despesa de ${NOME_CATEGORIA[categoria as Categoria] ?? categoria}` : ''}
       </p>
@@ -164,7 +164,7 @@ function Opcao({ nome, marcada, aoMarcar, children }: {
   nome: string; marcada: boolean; aoMarcar: () => void; children: ReactNode
 }) {
   return (
-    <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-md border-2 border-linha px-3">
+    <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border-2 border-linha px-3">
       <input type="radio" name={nome} checked={marcada} onChange={aoMarcar} className="size-5" />
       <span>{children}</span>
     </label>
@@ -175,7 +175,7 @@ function CartaoPendencia({ pendencia: p, aoTratar }: { pendencia: PendenciaDaFro
   const d = p.dados ?? {}
   const despesa = p.tipo === 'REGISTRAR_DESPESA'
   return (
-    <li className="border-l-8 border-sinal bg-white px-4 py-4">
+    <li className="border-l-8 border-sinal bg-superficie px-4 py-4">
       <p className="text-lg font-semibold">
         {NOME_OPERACAO[p.tipo] ?? p.tipo}
         {despesa && typeof d.valor === 'string' && `: ${NOME_CATEGORIA[d.categoria as Categoria] ?? d.categoria}, ${formatarMoeda(d.valor)}`}

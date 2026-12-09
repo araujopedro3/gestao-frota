@@ -28,7 +28,7 @@ export function ConviteDeInstalacao() {
   const [dispensado, setDispensado] = useState(() => conviteDispensado())
   if (dispensado || (situacao !== 'PODE_INSTALAR' && situacao !== 'IPHONE_SEM_INSTALAR')) return null
   return (
-    <section aria-labelledby="t-instalar" className="flex flex-col gap-3 border-l-8 border-placa bg-white p-4 print:hidden">
+    <section aria-labelledby="t-instalar" className="flex flex-col gap-3 border-l-8 border-placa bg-superficie p-4 print:hidden">
       <h2 id="t-instalar" className="font-semibold">Instale o aplicativo neste aparelho</h2>
       <p className="max-w-prose">
         Ele abre pelo ícone, funciona sem internet e o celular guarda os seus registros com mais segurança.
@@ -49,7 +49,7 @@ export function EsteAparelho() {
   const ler = () => void armazenamentoLocal().then(setArm)
   useEffect(ler, [])
   return (
-    <section className="flex flex-col gap-4 bg-white px-4 py-5">
+    <section className="flex flex-col gap-4 bg-superficie px-4 py-5">
       <h2 className="text-xl font-bold">Este aparelho</h2>
       <p>
         {situacao === 'INSTALADO' ? 'Aplicativo instalado: aberto pelo ícone da tela inicial.'

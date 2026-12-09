@@ -17,7 +17,9 @@ function servicoOffline(): Plugin {
     generateBundle(_opcoes, pacote) {
       const doBuild = Object.keys(pacote).filter((f) => !f.endsWith('.map') && f !== 'index.html')
       const publicos = ['/icone.svg', '/icone-192.png', '/icone-512.png', '/icone-maskable-512.png', '/apple-touch-icon.png',
-        '/manifest.webmanifest']
+        '/manifest.webmanifest',
+        // Fontes da identidade visual (10.5): no cache para o aplicativo manter a cara mesmo offline.
+        ...['Inter-Regular', 'Inter-Medium', 'Inter-SemiBold', 'Inter-Bold', 'Sora-SemiBold'].map((f) => `/fontes/${f}.woff2`)]
       const arquivos = ['/', '/index.html', ...publicos, ...doBuild.map((f) => `/${f}`)]
       const versao = createHash('sha256').update(arquivos.join('\n'))
         .update(String((pacote['index.html'] as { source?: string } | undefined)?.source ?? '')).digest('hex').slice(0, 12)

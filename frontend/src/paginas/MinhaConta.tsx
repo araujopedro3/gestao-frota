@@ -28,7 +28,7 @@ export default function MinhaConta() {
 
 function Secao({ titulo, children }: { titulo: string; children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-4 bg-white px-4 py-5">
+    <section className="flex flex-col gap-4 bg-superficie px-4 py-5">
       <h2 className="text-xl font-bold">{titulo}</h2>
       {children}
     </section>
