@@ -22,6 +22,8 @@ public final class FerramentaBackup {
           verificar                       confere chave, rclone, acesso ao Drive, pg_dump e banco de origem
           executar                        faz o backup completo agora
           listar                          lista os backups no Google Drive
+          copiar-anexos                   copia para o Drive do backup, cifrados, os anexos que ainda não estão lá
+          baixar-anexos --pasta CAMINHO   baixa e decifra os anexos do backup para uma pasta do computador
           testar-restauracao [--backup NOME|mais-recente|arquivo.fbk]
                                           restaura num banco temporário, confere e apaga
           restaurar --backup NOME|mais-recente|arquivo.fbk --confirmar NOME_DO_BANCO_DESTINO
@@ -71,6 +73,21 @@ public final class FerramentaBackup {
                     for (var d : new ServicoRestauracao(cfg, relogio).listar()) {
                         System.out.printf("%-9s %s  %,d bytes%n", d.pasta(), d.nome(), d.bytes());
                     }
+                    yield 0;
+                }
+                case "copiar-anexos" -> {
+                    var r = new CopiaDeAnexos(cfg, relogio).copiar();
+                    System.out.printf("SUCESSO: %d anexos na origem, %d já estavam no backup, %d copiados agora.%n",
+                        r.naOrigem(), r.jaCopiados(), r.copiados());
+                    yield 0;
+                }
+                case "baixar-anexos" -> {
+                    String pasta = opcao(args, "--pasta");
+                    if (pasta == null) {
+                        throw new BackupException("Informe --pasta CAMINHO (fora do repositório).");
+                    }
+                    int n = new CopiaDeAnexos(cfg, relogio).baixarTodos(Path.of(pasta));
+                    System.out.println("SUCESSO: " + n + " anexos baixados e decifrados em " + pasta + ".");
                     yield 0;
                 }
                 case "testar-restauracao" ->

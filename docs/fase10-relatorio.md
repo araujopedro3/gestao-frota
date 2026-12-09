@@ -17,9 +17,9 @@ O pedido original, já filtrado, está em [fase10-atualizacao.md](fase10-atualiz
 | 10.3 | Coleta e destino detalhados; valor da carga | ✅ Publicada e aprovada pelo usuário em 09/12/2026 |
 | 10.4 | Despesas visíveis ao motorista; consumo médio | ✅ Publicada e aprovada pelo usuário em 09/12/2026 |
 | 10.5 | Identidade visual e logo | 🟡 Publicada em 09/12/2026 (CI 48348742212 verde); aguardando o teste do usuário |
-| 10.6 | Comprovante PDF e Excel da viagem | ⏳ |
-| 10.7 | Notificações (Web Push) | ⏳ |
-| 10.8 | Anexos no Google Drive | 10.8a feita (com internet); 10.8b pendente (sem sinal e backup); falta o dono configurar o Drive |
+| 10.6 | Comprovante PDF e Excel da viagem | 🟡 Publicada em 09/12/2026 (d21cd13); aguardando o teste do usuário |
+| 10.7 | Notificações (Web Push) | 🟡 Publicada em 09/12/2026 (29a2693); falta o dono configurar o VAPID |
+| 10.8 | Anexos no Google Drive | 10.8a publicada (c17e41f). 10.8b implementada em 09/12/2026, não publicada. Falta o dono configurar o Drive e o backup |
 
 ---
 
@@ -543,3 +543,72 @@ D-057.
 - **Dono:** configurar o Drive pelo guia ANEXOS-DRIVE.md (as três variáveis `DRIVE_*` no Render).
 - **10.8b:** foto tirada sem sinal, guardada no aparelho e enviada depois; cópia da pasta para o Drive B no backup.
 
+
+## Etapa 10.8b — Anexos sem sinal e cópia para o Drive do backup
+
+Plano aprovado pelo dono em 09/12/2026 com as decisões A–D (D-058). Sem migração do servidor, sem biblioteca nova.
+
+### 1. O que foi feito
+- **Parte 1, foto sem sinal (front-end):**
+  - toda foto ou PDF anexado vai primeiro para a fila do aparelho (`anexosNaFila`, banco local versão 3) e sobe depois, sempre com o ID gerado no aparelho. Com isso, a resposta perdida não duplica o anexo, o que resolve a limitação T3 da 10.8a;
+  - dá para anexar sem internet e também numa despesa lançada sem sinal. A foto espera a despesa chegar ao servidor ("Será enviado depois deste lançamento");
+  - recusa definitiva mostra "Não enviado: motivo" e o botão "Descartar"; nada some sozinho;
+  - a faixa do topo mostra "N anexos aguardando envio" e avisa os recusados; "Sair" pede confirmação; o gestor não apaga o aparelho com anexo na fila (D-043);
+  - o comprovante lista as fotos da fila com "(aguardando envio)";
+  - limites: 20 na fila por pessoa no aparelho; 10 por lançamento, somando servidor e fila.
+- **Parte 2, cópia para o Drive B (ferramenta de backup):**
+  - comandos novos `copiar-anexos` e `baixar-anexos --pasta`;
+  - o workflow **Backup** ganhou o passo "Cópia dos anexos", que só roda com os 3 Secrets `ANEXOS_DRIVE_*` (os mesmos valores do Render; sem eles, só avisa);
+  - cópia incremental, cifrada com a chave do backup, conferida por decifragem local e pelo MD5, sem apagar nada no destino.
+
+### 2. Arquivos
+- **Front-end:** `dados-locais/anexosNaFila.ts` (novo), `banco.ts` (versão 3, D-043), `ProvedorDeSincronizacao.tsx`, `contexto.ts`, `servicos/anexos.ts` (`enviarArquivo` no lugar de `enviarAnexo`), `componentes/Anexos.tsx`, `useAnexosDaViagem.ts`, `paginas/Casca.tsx`, `Comprovante.tsx` e testes.
+- **Back-end:** `backup/ferramenta/CopiaDeAnexos.java` (novo), `ConfigBackup` (`BACKUP_ANEXOS_REMOTO/PASTA`), `FerramentaBackup` e o teste `CopiaDeAnexosTest`.
+- **CI/workflow:** `.github/workflows/backup.yml`.
+- **Docs:** DECISOES (D-058), BACKUP (§2.6, §4, §6.1, §8, §9), SINCRONIZACAO (§2.2, §14), ANEXOS-DRIVE, INSTALACAO, API e este relatório (inclusive a tabela do topo, que estava desatualizada para 10.6 e 10.7).
+
+### 3. Decisões
+D-058.
+
+### 4. Testes (executados)
+- **Front-end: 157 testes** (eram 144), build e oxlint sem avisos. Os novos:
+  - `anexosNaFila.test.ts` (8):
+    - sem rede, fica na fila; com rede, sobe com o mesmo ID e o mesmo conteúdo;
+    - espera a despesa que ainda está na fila e a que virou pendência;
+    - recusa definitiva fica marcada, com motivo, e não é tentada de novo; a passageira não trava as outras;
+    - classificação dos erros;
+    - limites de 10 e de 20;
+    - mais de 5 MB fica de fora;
+    - D-043 com anexo na fila;
+  - `Anexos.test.tsx`: anexar sem internet num lançamento pendente; recusado com "Descartar" (com confirmação); sem duplicar o que já subiu; limite contando a fila; sem botão quando o aparelho nunca soube se os anexos estão ligados;
+  - `Comprovante.test.tsx`: a foto da fila aparece "(aguardando envio)", e a recusada não aparece;
+  - `banco.test.ts`: **migração v2 → v3** a partir de um banco antigo com fila, pendência e cursor (exigência da SINCRONIZACAO §2.3).
+- **Back-end completo (`mvnw verify`, Docker e as ferramentas reais do backup): 200 testes, 0 falhas, 0 pulados** (eram 196). Inclui as regras de arquitetura.
+- **Back-end:** `CopiaDeAnexosTest` (4), com o **rclone real** e duas pastas no papel dos Drives A e B:
+  - só copia o que falta, nas três "noites";
+  - arquivo cifrado com o cabeçalho do backup e sem o texto original;
+  - resto `.parcial` limpo;
+  - anexo apagado do Drive A continua no backup;
+  - `baixar-anexos` devolve os arquivos idênticos;
+  - com outra chave, falha sem deixar arquivo pela metade;
+  - sem a pasta, nada a copiar;
+  - sem chave, mensagem clara.
+- **Conferência do teste:** com o envio do arquivo sem cifra, de propósito, 2 dos 4 testes falharam (a conferência do MD5 barra o envio).
+- **Ponta a ponta real (Chromium, celular 390 px, servidor local e "Google" falso):**
+  1. **Sem rede:** o Zé lançou uma despesa de R$ 18,90 e anexou uma foto de 3000 × 4000 (415 KB). A despesa ficou "Aguardando envio" e a foto, 32 KB no IndexedDB. A faixa mostrou "1 registro aguardando envio. 1 anexo aguardando envio." O Drive não recebeu nada.
+  2. **App recarregado ainda sem rede:** a foto continuou lá.
+  3. **Rede de volta:** a despesa subiu, depois a foto, **com o mesmo ID do aparelho**, na despesa certa. A fila esvaziou e a faixa voltou para "Tudo enviado".
+
+### 5. Não testado
+- **Google Drive real** (contas A e B), inclusive o rclone lendo o Drive A só com o refresh token e o cliente do servidor. Depende da configuração do dono.
+- **iPhone e Android reais:** IndexedDB com fotos no Safari, câmera e HEIC.
+- **O workflow do backup no GitHub:** o YAML foi conferido à mão (não há validador instalado aqui). A primeira execução manual (BACKUP.md §2.6) vai confirmar.
+- **O gestor anexando no recebimento sem sinal:** é o mesmo código da despesa e está coberto pelos testes de unidade, mas não passou pelo navegador.
+
+### 6. Problemas encontrados
+- **Só no ambiente de teste:** atrás do proxy do `vite preview`, a renovação da sessão depois de recarregar a página dava `ORIGEM_INVALIDA`, porque o proxy troca o `Host`. Em produção, a página e a API ficam na mesma origem. O teste passou a usar um preview com o `Host` preservado, fora do repositório, e a renovação deu 200. O código não mudou.
+- **Lacuna antiga:** a migração v1 → v2 do banco local (Fase 6) não tinha teste, apesar da regra da SINCRONIZACAO §2.3. A v2 → v3 tem.
+
+### 7. Pendências
+- **Dono:** BACKUP.md §2 completo, incluindo a §2.6 (3 Secrets novos), além do Drive (ANEXOS-DRIVE.md).
+- **Limite aceito (D-058):** religar os arquivos num Drive novo não é automático. A falha da cópia dos anexos aparece no GitHub, não na faixa do gestor.

@@ -54,7 +54,7 @@ function Moldura() {
     { para: '/conta', rotulo: 'Minha conta' }]
 
   function pedirSaida() {
-    if ((sync?.estado.pendentes ?? 0) > 0) setConfirmandoSaida(true)
+    if ((sync?.estado.pendentes ?? 0) + (sync?.estado.anexosPendentes ?? 0) > 0) setConfirmandoSaida(true)
     else void sair()
   }
 
@@ -81,7 +81,10 @@ function Moldura() {
         {confirmandoSaida && (
           <div role="alertdialog" aria-labelledby="t-saida" className="flex flex-col gap-3 border-l-8 border-sinal bg-superficie p-5">
             <p id="t-saida" className="font-semibold">
-              {sync?.estado.pendentes === 1 ? '1 registro ainda não foi enviado.' : `${sync?.estado.pendentes} registros ainda não foram enviados.`}
+              {(sync?.estado.pendentes ?? 0) > 0 && (sync?.estado.pendentes === 1 ? '1 registro ainda não foi enviado. '
+                : `${sync?.estado.pendentes} registros ainda não foram enviados. `)}
+              {(sync?.estado.anexosPendentes ?? 0) > 0 && (sync?.estado.anexosPendentes === 1 ? '1 anexo ainda não foi enviado.'
+                : `${sync?.estado.anexosPendentes} anexos ainda não foram enviados.`)}
             </p>
             <p className="max-w-prose">
               Eles continuam guardados neste aparelho e serão enviados quando você entrar de novo. Sem entrar, ficam
@@ -111,8 +114,8 @@ function Indicador({ estado: e, sincronizarAgora }: { estado: EstadoSincronizaca
       ? (e.lento ? 'O servidor está acordando. Isso pode levar até um minuto.' : 'Enviando e atualizando…')
       : e.erro
         ? `A última tentativa falhou: ${e.erro}`
-        : e.pendentes > 0 ? 'Há registros esperando envio.' : 'Tudo enviado.'
-  const esperando = e.pendentes > 0 || !e.online || Boolean(e.erro)
+        : e.pendentes > 0 || e.anexosPendentes > 0 ? 'Há registros esperando envio.' : 'Tudo enviado.'
+  const esperando = e.pendentes > 0 || e.anexosPendentes > 0 || e.anexosRecusados > 0 || !e.online || Boolean(e.erro)
   return (
     <div role="status" aria-live="polite"
       className={`mx-auto lg:mt-3 lg:max-w-5xl lg:rounded-2xl lg:border-2 border-b-2 ${esperando ? 'border-faixa bg-faixa-clara' : 'border-linha bg-concreto'}`}>
@@ -121,8 +124,15 @@ function Indicador({ estado: e, sincronizarAgora }: { estado: EstadoSincronizaca
           <p className="font-semibold">{frase}</p>
           <p className="text-sm text-asfalto-suave">
             {e.pendentes > 0 && <>{e.pendentes === 1 ? '1 registro aguardando envio. ' : `${e.pendentes} registros aguardando envio. `}</>}
+            {e.anexosPendentes > 0 && <>{e.anexosPendentes === 1 ? '1 anexo aguardando envio. ' : `${e.anexosPendentes} anexos aguardando envio. `}</>}
             {e.ultimaSincronizacao ? `Atualizado em ${formatarDataHora(e.ultimaSincronizacao)}.` : 'Ainda não sincronizado neste aparelho.'}
           </p>
+          {e.anexosRecusados > 0 && (
+            <p className="text-sm font-semibold text-sinal">
+              {e.anexosRecusados === 1 ? '1 anexo não foi aceito pelo servidor.' : `${e.anexosRecusados} anexos não foram aceitos pelo servidor.`}
+              {' '}Veja o motivo na viagem, embaixo do lançamento.
+            </p>
+          )}
           {e.pendenteAntiga && (
             <p className="text-sm font-semibold text-sinal">
               Há registros esperando há mais de um dia. Conecte-se à internet para enviá-los.

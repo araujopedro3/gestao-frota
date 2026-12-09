@@ -14,6 +14,10 @@ export interface EstadoSincronizacao {
   pendenteAntiga: boolean
   ultimaSincronizacao: string | null
   erro: string | null
+  /** Anexos guardados no aparelho esperando envio (10.8b). */
+  anexosPendentes: number
+  /** Anexos que o servidor recusou de vez: ficam até a pessoa descartar, na linha do lançamento. */
+  anexosRecusados: number
 }
 
 export interface ResultadoRegistro {
@@ -31,6 +35,8 @@ export interface Sincronizacao {
   sincronizarAgora: () => void
   /** Grava a operação na fila (na hora, mesmo sem internet) e tenta enviar logo em seguida. */
   registrar: (pedido: Pedido) => Promise<ResultadoRegistro>
+  /** Envia agora os anexos da fila do aparelho (10.8b), se houver internet. */
+  enviarAnexos: () => void
 }
 
 export const ContextoSincronizacao = createContext<Sincronizacao | null>(null)

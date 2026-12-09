@@ -16,11 +16,16 @@ import java.util.Map;
  *   <li>{@code teste}: um PostgreSQL descartável onde o teste de restauração cria e apaga um banco temporário.</li>
  *   <li>{@code destino}: um banco VAZIO que recebe uma restauração de verdade (docs/BACKUP.md §6).</li>
  * </ul>
+ *
+ * <p>{@code anexosRemoto}/{@code anexosPasta}: de onde a cópia dos anexos (10.8b, D-058) lê os arquivos. É o Drive da
+ * conta A, acessado com as MESMAS credenciais do servidor: com o escopo drive.file, só o cliente OAuth que criou os
+ * arquivos consegue vê-los.
  */
 public record ConfigBackup(
     Conexao origem, Conexao teste, Conexao destino,
     Path pgBin, List<String> pgPrefixo,
     String rclone, Path rcloneConfig, String remoto, String remotoPasta,
+    String anexosRemoto, String anexosPasta,
     String chaveTexto, Path chaveArquivo, Path trabalho, Path registros,
     int manterDiarios, int manterSemanais, int manterMensais,
     ZoneId fuso, int tentativas, boolean registrarEstado) {
@@ -32,6 +37,9 @@ public record ConfigBackup(
             l.caminhoOpcional("pg.bin"), l.lista("pg.prefixo"),
             l.texto("rclone.executavel", "rclone"), l.caminhoOpcional("rclone.config"),
             l.texto("remoto", "drive_backup"), l.texto("remoto.pasta", "BACKUPS/gestao-frota"),
+            // Pasta dos anexos no Drive da conta A (10.8b): o mesmo nome de GoogleDrive.PASTA, repetido aqui
+            // porque a ferramenta de backup não depende do módulo de anexos.
+            l.texto("anexos.remoto", "drive_anexos"), l.texto("anexos.pasta", "Gestão de Frota - anexos"),
             l.texto("chave", ""), l.caminhoOpcional("chave.arquivo"),
             l.caminho("trabalho.diretorio", "backup-trabalho"), l.caminhoOpcional("registros.diretorio"),
             l.inteiro("retencao.diarios", 7), l.inteiro("retencao.semanais", 4), l.inteiro("retencao.mensais", 6),

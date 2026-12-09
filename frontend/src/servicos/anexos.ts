@@ -1,6 +1,6 @@
 import { api, lerArquivo } from './api.ts'
 
-/** Anexos de comprovantes (etapa 10.8, D-057). Só com internet nesta etapa; sem sinal fica para a 10.8b. */
+/** Anexos de comprovantes (etapa 10.8, D-057). O envio passa pela fila do aparelho (dados-locais/anexosNaFila.ts). */
 export type Alvo = 'DESPESA' | 'RECEBIMENTO'
 
 export interface Anexo {
@@ -77,14 +77,16 @@ export function nomeDoEnvio(original: string, enviado: Blob): string {
   return `${(original || 'foto').replace(/\.[^.]*$/, '')}.jpg`
 }
 
-export async function enviarAnexo(alvo: Alvo, alvoId: string, arquivo: File): Promise<Anexo> {
-  const pronto = await prepararArquivo(arquivo)
-  if (pronto.size > TAMANHO_MAXIMO) throw new Error('O arquivo passa de 5 MB. Envie uma foto ou um PDF menor.')
+/**
+ * Envia um arquivo já preparado. O ID vem da fila do aparelho (10.8b) e é o mesmo em todas as tentativas: se a
+ * resposta se perder, o reenvio não duplica o anexo (o servidor devolve o que já tinha).
+ */
+export function enviarArquivo(id: string, alvo: Alvo, alvoId: string, conteudo: Blob, nome: string): Promise<Anexo> {
   const corpo = new FormData()
-  corpo.append('id', crypto.randomUUID())
+  corpo.append('id', id)
   corpo.append('alvo', alvo)
   corpo.append('alvoId', alvoId)
-  corpo.append('arquivo', pronto, nomeDoEnvio(arquivo.name, pronto))
+  corpo.append('arquivo', conteudo, nome)
   return api<Anexo>('POST', '/anexos', corpo, 120_000)
 }
 

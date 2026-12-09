@@ -54,7 +54,7 @@ Quando houver uma versão nova, aparece **"Nova versão do aplicativo disponíve
 
 - Na despesa (ou no recebimento, para o gestor), toque em **Anexar foto ou PDF**. No celular, dá para tirar a foto
   na hora. A foto é reduzida antes de enviar, para economizar internet.
-- Por enquanto, os anexos precisam de internet.
+- Sem internet, a foto anexada fica guardada no celular ("aguardando envio") e sobe sozinha quando a conexão voltar. Os anexos que já foram enviados só aparecem com internet.
 - O motorista anexa nas despesas que ele lançou e vê os anexos de todas as despesas da viagem.
 
 ## Sair da conta

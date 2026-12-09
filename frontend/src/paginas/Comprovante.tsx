@@ -118,10 +118,19 @@ export function FolhaDoComprovante({ dados: v, despesas, versao, voltar, finance
   voltar: string
   financeiro?: Financeiro
   viagemId?: string
-  /** Anexos da viagem (10.8): o nome de cada arquivo aparece embaixo do lançamento. Só com internet. */
+  /**
+   * Anexos da viagem (10.8): o nome de cada arquivo aparece embaixo do lançamento. Os enviados só com internet; os
+   * guardados neste aparelho (10.8b) aparecem sempre, marcados.
+   */
   anexos?: AnexosDaViagem
 }) {
-  const anexosDe = (id: string) => (anexos?.lista?.anexos ?? []).filter((a) => a.alvoId === id)
+  const anexosDe = (id: string) => {
+    const enviados = (anexos?.lista?.anexos ?? []).filter((a) => a.alvoId === id)
+    const ids = new Set(enviados.map((a) => a.id))
+    return [...enviados.map((a) => a.nomeOriginal),
+      ...(anexos?.naFila ?? []).filter((a) => a.alvoId === id && a.situacao === 'ESPERANDO' && !ids.has(a.id))
+        .map((a) => `${a.nome} (aguardando envio)`)]
+  }
   const [baixando, setBaixando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
   const [emitidoEm] = useState(() => new Date().toISOString())
@@ -215,7 +224,7 @@ export function FolhaDoComprovante({ dados: v, despesas, versao, voltar, finance
                     {d.cancelada && (
                       <span className="block">Cancelada{d.motivoCancelamento ? `: ${d.motivoCancelamento}` : ''}</span>
                     )}
-                    <ListaDeAnexos nomes={anexosDe(d.id).map((a) => a.nomeOriginal)} />
+                    <ListaDeAnexos nomes={anexosDe(d.id)} />
                   </td>
                   <td className={`py-1 text-right align-top whitespace-nowrap ${d.cancelada ? 'line-through' : ''}`}>
                     {formatarMoeda(d.valor)}
@@ -240,7 +249,7 @@ export function FolhaDoComprovante({ dados: v, despesas, versao, voltar, finance
                       <span className={r.estornado ? 'line-through' : ''}>{NOME_FORMA[r.forma]}</span>
                       {r.descricao && <span className="block text-asfalto-suave">{r.descricao}</span>}
                       {r.estornado && <span className="block">Estornado{r.motivoEstorno ? `: ${r.motivoEstorno}` : ''}</span>}
-                      <ListaDeAnexos nomes={anexosDe(r.id).map((a) => a.nomeOriginal)} />
+                      <ListaDeAnexos nomes={anexosDe(r.id)} />
                     </td>
                     <td className={`py-1 text-right align-top whitespace-nowrap ${r.estornado ? 'line-through' : ''}`}>
                       {formatarMoeda(r.valor)}
@@ -263,7 +272,7 @@ export function FolhaDoComprovante({ dados: v, despesas, versao, voltar, finance
         )}
 
         {anexos && (anexos.situacao === 'SEM_INTERNET' || anexos.situacao === 'ERRO') && (
-          <p className="text-sm text-asfalto-suave">Os anexos dos lançamentos não aparecem aqui: o aparelho está sem internet.</p>
+          <p className="text-sm text-asfalto-suave">Os anexos já enviados não aparecem aqui: o aparelho está sem internet.</p>
         )}
 
         {temPendente && (

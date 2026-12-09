@@ -33,3 +33,36 @@ describe('gestor saindo do aparelho (D-043)', () => {
     expect(await bancoDo('g2').fila.count()).toBe(1)
   })
 })
+
+describe('migração do banco local (SINCRONIZACAO.md §2.3)', () => {
+  afterEach(async () => {
+    fecharTodos()
+    for (const n of await Dexie.getDatabaseNames()) await Dexie.delete(n)
+  })
+
+  it('versão 2 → 3 (10.8b): a fila, as pendências e os dados sobrevivem, e a fila de anexos nasce vazia', async () => {
+    // Um aparelho ainda na versão 2, com uma operação esperando envio e uma recusada.
+    const antigo = new Dexie('frota-u-m1')
+    antigo.version(1).stores({
+      viagens: 'id, status', despesas: 'id, viagemId', historico: 'id, viagemId',
+      fila: '++ordem, &id, entidadeId, viagemId', confirmadas: 'id, confirmadaEm', pendencias: 'id, recebidaEm', meta: 'chave',
+    })
+    antigo.version(2).stores({ recebimentos: 'id, viagemId', caminhoes: 'id', usuarios: 'id' })
+    await antigo.open()
+    await antigo.table('fila').add({ id: 'op1', entidade: 'DESPESA', entidadeId: 'd1', viagemId: 'v1', tentativas: 2 })
+    await antigo.table('pendencias').add({ id: 'op0', operacao: { entidadeId: 'd0' }, resultado: {}, recebidaEm: 'x' })
+    await antigo.table('meta').put({ chave: 'cursor', valor: 'c-123' })
+    antigo.close()
+
+    const banco = bancoDo('m1')
+    await banco.open()
+    expect(banco.verno).toBe(3)
+    expect((await banco.fila.toArray()).map((o) => [o.id, o.tentativas])).toEqual([['op1', 2]])
+    expect(await banco.pendencias.count()).toBe(1)
+    expect((await banco.meta.get('cursor'))?.valor).toBe('c-123')
+    expect(await banco.anexosNaFila.count()).toBe(0)
+    await banco.anexosNaFila.add({ id: 'a1', alvo: 'DESPESA', alvoId: 'd1', viagemId: 'v1', nome: 'f.jpg', tipo: 'image/jpeg',
+      tamanho: 3, bytes: new Uint8Array([1, 2, 3]).buffer, criadoEm: 'x', situacao: 'ESPERANDO', erro: null, tentativas: 0 })
+    expect(await banco.anexosNaFila.where('situacao').equals('ESPERANDO').count()).toBe(1)
+  })
+})

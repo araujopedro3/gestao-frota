@@ -3,6 +3,7 @@ import type { Papel } from '../sessao/tipos.ts'
 import type { UsuarioResumo } from '../paginas/Usuarios.tsx'
 import type { Caminhao, Despesa, Recebimento, ViagemMotorista } from '../servicos/operacao.ts'
 import type { Operacao, ResultadoOperacao } from './operacoes.ts'
+import type { AnexoNaFila } from './anexosNaFila.ts'
 
 /**
  * Dados guardados no aparelho (docs/SINCRONIZACAO.md §2).
@@ -49,8 +50,10 @@ export interface Meta {
   /**
    * papel: de quem são os dados guardados. Se a pessoa for promovida, o aparelho baixa tudo de novo.
    * recarga: marca de "já baixou tudo de novo" depois de uma correção que exigiu isso (ver sincronizacao.ts).
+   * anexosAtivos: última resposta do servidor sobre os anexos estarem ligados ('true'/'false'), para saber, sem
+   * internet, se o botão de anexar deve aparecer (10.8b).
    */
-  chave: 'cursor' | 'ultimaSincronizacao' | 'papel' | 'recarga'
+  chave: 'cursor' | 'ultimaSincronizacao' | 'papel' | 'recarga' | 'anexosAtivos'
   valor: string
 }
 
@@ -70,6 +73,8 @@ export class BancoDoUsuario extends Dexie {
   recebimentos!: EntityTable<Recebimento, 'id'>
   caminhoes!: EntityTable<Caminhao, 'id'>
   usuarios!: EntityTable<UsuarioResumo, 'id'>
+  /** Fotos e PDFs esperando envio (10.8b). Como a fila, não existem no servidor: nunca são apagados sozinhos. */
+  anexosNaFila!: EntityTable<AnexoNaFila, 'id'>
 
   readonly usuarioId: string
 
@@ -92,6 +97,10 @@ export class BancoDoUsuario extends Dexie {
       recebimentos: 'id, viagemId',
       caminhoes: 'id',
       usuarios: 'id',
+    })
+    // 10.8b: anexos tirados sem sinal (ou ainda não enviados). Só uma tabela nova; o resto continua como estava.
+    this.version(3).stores({
+      anexosNaFila: 'id, viagemId, criadoEm, situacao',
     })
     // Outra aba apagou este banco (o gestor saiu, D-043): esta conexão fecha SEM reabrir sozinha. O padrão do Dexie
     // reabriria no próximo acesso e recriaria o banco vazio, que então podia ser preenchido com a sessão de outra
@@ -179,16 +188,17 @@ export async function perfilParaAbrirOffline(): Promise<PerfilLocal | null> {
 
 /**
  * Gestor tocou em "Sair" (D-043): os dados da frota (fretes, recebimentos, lucro) saem deste aparelho, desde que
- * nada esteja esperando envio nem recusado. Com algo pendente, NADA é apagado: a fila é enviada quando ele entrar
- * de novo. Devolve true se apagou.
+ * nada esteja esperando envio nem recusado (incluindo os anexos da fila, 10.8b). Com algo pendente, NADA é
+ * apagado: a fila é enviada quando ele entrar de novo. Devolve true se apagou.
  *
  * O banco é fechado sem reabertura automática antes de ser apagado: uma sincronização que ainda esteja terminando
  * falha em vez de recriar o banco vazio por baixo.
  */
 export async function apagarDadosSeNadaPendente(usuarioId: string): Promise<boolean> {
   const banco = bancoDo(usuarioId)
-  const [fila, pendencias] = await Promise.all([banco.fila.count(), banco.pendencias.count()])
-  if (fila > 0 || pendencias > 0) return false
+  const [fila, pendencias, anexos] = await Promise.all([banco.fila.count(), banco.pendencias.count(),
+    banco.anexosNaFila.count()])
+  if (fila > 0 || pendencias > 0 || anexos > 0) return false
   abertos.delete(usuarioId)
   banco.close({ disableAutoOpen: true })
   await Dexie.delete(banco.name)

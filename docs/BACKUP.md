@@ -89,6 +89,24 @@ Em Settings → Secrets and variables → Actions → New repository secret:
 
 Só depois disso o backup pode ser considerado válido, como exige o prompt master: um arquivo que apenas chegou ao Drive não comprova nada.
 
+### 2.6 Cópia dos anexos (etapa 10.8b, D-058)
+Depende dos anexos já configurados no Render (ANEXOS-DRIVE.md) e dos passos 2.1 a 2.4 acima.
+
+1. Crie mais **3 Secrets** no GitHub, com os **mesmos valores** que estão no Render (o arquivo gerado em ANEXOS-DRIVE.md §2):
+
+   | Secret | Valor |
+   |---|---|
+   | `ANEXOS_DRIVE_CLIENT_ID` | o mesmo de `DRIVE_CLIENT_ID` |
+   | `ANEXOS_DRIVE_CLIENT_SECRET` | o mesmo de `DRIVE_CLIENT_SECRET` |
+   | `ANEXOS_DRIVE_REFRESH_TOKEN` | o mesmo de `DRIVE_REFRESH_TOKEN` |
+
+   - **Por que as mesmas:** com o escopo `drive.file`, os arquivos da pasta "Gestão de Frota - anexos" só são visíveis para o cliente OAuth que os criou, que é o do servidor. Outro cliente veria a pasta vazia.
+   - **O que isso significa:** quem tiver acesso aos Secrets do repositório consegue ler e gravar os arquivos criados pelo sistema na conta A. É o mesmo nível de confiança dos Secrets do banco, que já estão lá. Se o token vazar, siga "Cortar o acesso" em ANEXOS-DRIVE.md e atualize o Render **e** o GitHub.
+2. Actions → **Backup** → Run workflow. O passo **Cópia dos anexos** termina com `SUCESSO: N anexos na origem, ...`.
+3. No Drive da conta B aparece a pasta `BACKUPS/gestao-frota/Anexos`, com um `<nome original>.cifrado` por anexo.
+
+Sem esses Secrets, o passo só mostra um aviso amarelo e o backup do banco continua normal.
+
 ## 3. Variáveis da ferramenta (referência)
 
 Toda a configuração vem de variáveis de ambiente; não existe arquivo de configuração.
@@ -103,18 +121,20 @@ Toda a configuração vem de variáveis de ambiente; não existe arquivo de conf
 | `BACKUP_PG_PREFIXO` | prefixo de comando, separado por `\|` (ex.: `bash\|pg-docker.sh`) | — |
 | `BACKUP_RCLONE_EXECUTAVEL`, `BACKUP_RCLONE_CONFIG` | rclone e arquivo de configuração opcional | `rclone` |
 | `BACKUP_REMOTO`, `BACKUP_REMOTO_PASTA` | remote e pasta | `drive_backup`, `BACKUPS/gestao-frota` |
+| `BACKUP_ANEXOS_REMOTO`, `BACKUP_ANEXOS_PASTA` | de onde a cópia dos anexos lê (Drive da conta A) | `drive_anexos`, `Gestão de Frota - anexos` |
 | `BACKUP_RETENCAO_DIARIOS/SEMANAIS/MENSAIS` | retenção | 7, 4, 6 |
 | `BACKUP_TRABALHO_DIRETORIO` | pasta temporária (apagada ao fim de cada execução) | `backup-trabalho` |
 | `BACKUP_REGISTROS_DIRETORIO` | se definida, também grava o log em arquivo por mês | — |
 | `BACKUP_REGISTRAR_ESTADO` | grava o resultado na tabela `backups` | `true` |
 
-Comandos: `gerar-chave`, `verificar`, `executar`, `listar`, `testar-restauracao`, `restaurar`. Códigos de saída: 0 sucesso, 1 falha, 2 uso incorreto.
+Comandos: `gerar-chave`, `verificar`, `executar`, `listar`, `testar-restauracao`, `restaurar`, `copiar-anexos` e `baixar-anexos --pasta CAMINHO` (§6.1). Códigos de saída: 0 sucesso, 1 falha, 2 uso incorreto.
 
 ## 4. O que entra e o que NÃO entra no backup
 
 **Entra:**
 - todas as tabelas do banco (estrutura e dados), inclusive auditoria, histórico, operações processadas, conflitos e os códigos de emergência do gestor;
-- de `sessoes` e `tentativas_login`, **só a estrutura** (D-039).
+- de `sessoes` e `tentativas_login`, **só a estrutura** (D-039);
+- **os arquivos dos anexos** (10.8b), num passo à parte: em `Anexos/`, cifrados com a mesma chave, um arquivo por anexo. A cópia é incremental (só o que falta) e **nada é apagado ali**, nem o anexo removido no sistema. Os dados de cada anexo (de quem, de qual lançamento, quem removeu) estão na tabela `anexos`, dentro do backup do banco. O nome do arquivo leva o ID do anexo, o que liga um ao outro.
 
 **Não entra (guarde por outros meios):**
 - variáveis de ambiente do Render (`DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `FORWARD_HEADERS_STRATEGY` etc.);
@@ -122,7 +142,7 @@ Comandos: `gerar-chave`, `verificar`, `executar`, `listar`, `testar-restauracao`
 - papéis e senhas do Neon (o papel `backup_frota` é recriado pelo arquivo da §2.1);
 - credenciais do Drive (conta A dos anexos e conta B dos backups);
 - o código, que já está no GitHub;
-- dados que só existem nos aparelhos (fila offline ainda não enviada). Eles chegam ao servidor quando o aparelho sincroniza.
+- dados que só existem nos aparelhos (fila offline e fotos ainda não enviadas). Eles chegam ao servidor quando o aparelho sincroniza.
 
 ## 5. Teste de restauração
 
@@ -155,6 +175,11 @@ O banco atual **nunca** é apagado pela ferramenta (D-040). Passo a passo:
 
 Camada extra, que **não substitui** o backup: o Neon também restaura o banco para um instante recente, dentro da janela curta do plano gratuito ("Restore" no console).
 
+### 6.1 Recuperar os anexos
+`baixar-anexos --pasta C:\caminho\anexos-recuperados` baixa e decifra todos os anexos do backup para uma pasta do computador (os que já estão lá são pulados). Use a configuração da §7.
+
+**Limite (D-058):** recolocar os arquivos num Drive novo e atualizar os IDs na tabela `anexos` **não é automático**. Se a conta A for perdida, os arquivos e os dados ficam a salvo, mas religar um ao outro no sistema é um trabalho manual, a ser feito com ajuda técnica.
+
 ## 7. Rodando no seu computador (sem o GitHub)
 
 Útil para `listar`, para baixar um backup ou para restaurar sem o Actions. É preciso Java 21, o rclone com o remote `drive_backup` (§2.2) e o pg_dump 17. Sem o pg_dump instalado, com o Docker, use `BACKUP_PG_PREFIXO="C:/Program Files/Git/usr/bin/bash.exe|<repo>/backend/src/test/resources/backup/pg-docker.sh"`.
@@ -174,6 +199,7 @@ Um arquivo `.fbk` baixado manualmente do Drive também serve: `testar-restauraca
 | etapa **validacao** | token do Drive expirado (app em modo de teste), senha do papel errada, host com `-pooler` | refazer §2.2 / conferir Secrets |
 | etapa **exportacao** | Neon suspenso (CU-horas do mês esgotadas) | aguardar o mês virar; os aparelhos seguem offline |
 | etapa **envio** / **espaco-externo** | Drive B cheio ou limite de uso | liberar espaço na conta B |
+| passo **Cópia dos anexos** vermelho | Secrets `ANEXOS_DRIVE_*` diferentes dos do Render, token revogado (`invalid_grant`) ou Drive B cheio | §2.6; conferir os valores com o arquivo de ANEXOS-DRIVE.md §2 |
 | "não roda há mais de 36 horas" | GitHub desligou o agendamento (60 dias sem commits) ou Actions fora | Actions → Backup → "Enable workflow" e rodar manualmente |
 | teste de restauração falhou | arquivo corrompido no Drive ou mudança de esquema sem atualizar `Impressao` | ver o log; rodar o teste com o backup anterior |
 
@@ -181,5 +207,5 @@ Um arquivo `.fbk` baixado manualmente do Drive também serve: `testar-restauraca
 
 - **Horário:** o agendamento do GitHub pode atrasar minutos ou até horas em dias de muito uso. O limite de 36 h absorve isso.
 - **Esquema:** a impressão digital usa tabelas e colunas atuais (`despesas`, `recebimentos`, `viagens`, `alteracoes`). Uma migração que renomeie essas tabelas ou colunas precisa atualizar `Impressao.java`; o teste de integração quebra se isso for esquecido.
-- **Anexos:** a etapa `Arquivos/` entra na Fase 10, junto com os anexos.
+- **Anexos:** copiados desde a 10.8b (§2.6). A falha nessa cópia deixa o workflow vermelho (o GitHub manda e-mail), mas **não** aparece na faixa do gestor, que mostra só o backup do banco. A religação automática num Drive novo não existe (§6.1).
 - **Ainda não testado com o Neon e o Google Drive reais.** Depende da §2. Tudo o mais foi testado com as mesmas ferramentas, num banco local.

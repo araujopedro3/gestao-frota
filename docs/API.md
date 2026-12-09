@@ -98,7 +98,7 @@ Paginação com `?pagina=0&tamanho=50` (máximo de 200). Filtros de período com
 - `GET /pendencias-da-frota` → recusas de motoristas ainda não tratadas: `{id, motorista, tipo, entidade, entidadeId, viagemId, viagem, codigo, mensagem, dados, criadoEmDispositivo, processadoEm, podeLancar}`.
 - `POST /pendencias-da-frota/{id}/lancar-como-administrativa` `{justificativa}` → `{despesaId}` (só `REGISTRAR_DESPESA`, senão 422 `NAO_E_DESPESA`; mesmo ID da despesa do aparelho). `POST /pendencias-da-frota/{id}/arquivar` `{justificativa}`. Tratada duas vezes → 409 `PENDENCIA_JA_TRATADA`.
 
-**Anexos (etapa 10.8, D-057; só com internet):**
+**Anexos (etapa 10.8, D-057; o aplicativo envia pela fila do aparelho desde a 10.8b, D-058):**
 - `GET /api/anexos?viagemId=` → `{ativo, anexos: [{id, alvo: DESPESA|RECEBIMENTO, alvoId, tipo, tamanhoBytes, nomeOriginal, enviadoEm, enviadoPorVoce}]}`. `ativo: false` quando o Drive não foi configurado. O motorista recebe só os anexos de despesas das viagens dele (viagem de outro: 404).
 - `POST /api/anexos` (multipart): `id` (UUID gerado no aparelho), `alvo`, `alvoId` e `arquivo` → 201 com o anexo. Reenvio com o mesmo `id` e o mesmo conteúdo devolve o mesmo anexo; com outro conteúdo, 409 `ID_JA_USADO`.
   - O motorista anexa só nas despesas que ele lançou. Lançamento cancelado ou de outra pessoa: 422 `ANEXO_NAO_PERMITIDO`.

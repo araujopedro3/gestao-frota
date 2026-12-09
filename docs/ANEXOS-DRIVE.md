@@ -4,7 +4,10 @@ Passo a passo para o dono ligar os anexos de comprovantes. Enquanto ele não for
 normalmente e a tela da viagem diz "Os anexos de comprovantes ainda não foram configurados no servidor".
 
 **Conta A** é a conta Google que vai guardar os arquivos (15 GB grátis, divididos com o Gmail dela). A conta B, do
-backup, entra na etapa 10.8b.
+backup, recebe uma cópia cifrada dos anexos toda noite (10.8b): veja BACKUP.md §2.6, que usa os mesmos três valores
+do passo 2 como Secrets do GitHub.
+
+**Sem sinal (10.8b):** a foto anexada fica guardada no celular e sobe sozinha quando a conexão voltar.
 
 ## 1. Projeto e cliente OAuth no Google Cloud (uma vez, cerca de 15 minutos)
 

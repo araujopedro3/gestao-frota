@@ -71,7 +71,13 @@ describe('comprovante da viagem (10.6)', () => {
               enviadoEm: '2026-12-03T12:00:00Z', enviadoPorVoce: true },
             { id: 'a2', alvo: 'RECEBIMENTO', alvoId: 'r1', tipo: 'application/pdf', tamanhoBytes: 1,
               nomeOriginal: 'pix.pdf', enviadoEm: '2026-12-04T12:00:00Z', enviadoPorVoce: true },
-          ] } }}
+          ] }, ativo: true, anexar: async () => undefined, descartar: async () => undefined,
+          naFila: [
+            { id: 'f1', alvo: 'DESPESA', alvoId: 'd1', viagemId: 'v1', nome: 'pedagio.jpg', tipo: 'image/jpeg', tamanho: 1,
+              bytes: new ArrayBuffer(1), criadoEm: '2026-12-03T13:00:00Z', situacao: 'ESPERANDO', erro: null, tentativas: 0 },
+            { id: 'f2', alvo: 'DESPESA', alvoId: 'd1', viagemId: 'v1', nome: 'recusada.jpg', tipo: 'image/jpeg', tamanho: 1,
+              bytes: new ArrayBuffer(1), criadoEm: '2026-12-03T13:00:00Z', situacao: 'RECUSADO', erro: 'x', tentativas: 1 },
+          ] }}
           dados={{ ...concluida, placa: 'ABC1D23', modelo: 'Scania R450', motorista: 'Zé' }}
           despesas={[{ ...despesa('d1', { valor: '3600.00' }), pendente: false }]}
           financeiro={{
@@ -89,7 +95,9 @@ describe('comprovante da viagem (10.6)', () => {
     expect(folha).toContain('Pix')
     expect(folha).toContain('Viagem finalizada, Zé')
     expect(folha).toMatch(/Valor da carga: R\$\s?350\.000,00/)
-    expect(folha).toContain('Anexo: cupom.jpg')
+    // O guardado no aparelho aparece marcado; o recusado não entra no comprovante.
+    expect(folha).toContain('Anexos: cupom.jpg, pedagio.jpg (aguardando envio)')
+    expect(folha).not.toContain('recusada.jpg')
     expect(folha).toContain('Anexo: pix.pdf')
     expect(screen.getByRole('button', { name: 'Planilha da viagem (Excel)' })).toBeTruthy()
   })

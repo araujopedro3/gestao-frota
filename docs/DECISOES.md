@@ -361,5 +361,19 @@ Critérios: peso, funcionamento offline, licença livre, manutenção ativa. **L
 - **Arquivo:** o tipo é conferido pelo conteúdo, e só são aceitos JPEG, PNG, WebP e PDF. O limite é 5 MB, e a foto é reduzida no celular para 1600 px e JPEG 80% (cerca de 300 KB). São até 10 anexos por lançamento.
 - **Ordem:** o arquivo vai primeiro ao Drive e só depois a linha é gravada, porque o Drive não participa da transação. Se a gravação falhar, sobra um arquivo sem uso na pasta, o que é inofensivo e fica registrado no log. O envio repetido com o mesmo ID não manda o arquivo de novo.
 - **Sem exclusão física:** a remoção pede motivo, fica na auditoria e esconde o anexo; o arquivo continua no Drive.
-- **Etapas:** 10.8a (esta) funciona só com internet. Na 10.8b, a foto tirada sem sinal fica no aparelho e sobe depois, e o backup copia a pasta para o Drive B.
+- **Etapas:** 10.8a (esta) funciona só com internet. Na 10.8b, a foto tirada sem sinal fica no aparelho e sobe depois, e o backup copia a pasta para o Drive B (D-058).
+
+### D-058 — Anexos sem sinal pela fila do aparelho e cópia cifrada para o Drive do backup (etapa 10.8b)
+Aprovada pelo dono em 09/12/2026 (A–D do plano da 10.8b).
+- **A) Todo envio passa pela fila do aparelho, até com internet.** A foto é reduzida, gravada no IndexedDB (tabela `anexosNaFila`, banco local versão 3) com um ID gerado no aparelho e só depois enviada, sempre com esse mesmo ID. Assim a foto tirada sem sinal não se perde, e uma resposta perdida não duplica o anexo (o servidor já devolvia o anexo existente para o mesmo ID). Isso resolve a limitação da 10.8a.
+  - **Ordem:** a foto de um lançamento que ainda está na fila de operações (ou foi recusado, virando pendência) espera o lançamento chegar ao servidor.
+  - **Erros:** os passageiros (sem rede, sessão, 5xx, Drive fora, anexos desligados no servidor) só esperam a próxima rodada. Os definitivos (tipo, tamanho, limite, lançamento cancelado ou de outra pessoa) marcam o arquivo como "Não enviado", com o motivo. Ele só sai do aparelho quando a pessoa toca em "Descartar", como as pendências.
+  - **Bytes como ArrayBuffer,** não Blob: versões antigas do Safari tinham defeitos com Blob no IndexedDB.
+  - **Sem internet,** o botão de anexar aparece se a última resposta do servidor disse que os anexos estão ligados (guardada em `meta.anexosAtivos`).
+  - **D-043:** o gestor que sai não apaga o aparelho se houver anexo na fila.
+  - O envio dos anexos roda depois de cada sincronização, com trava própria entre abas, para uma foto demorada não segurar os registros.
+- **B) Limite da fila:** 20 arquivos esperando envio por pessoa no aparelho (cerca de 6 MB). O limite de 10 por lançamento conta os do servidor e os da fila.
+- **C) Credenciais do backup:** com o escopo `drive.file`, só o cliente OAuth que criou os arquivos os enxerga. Por isso o backup lê o Drive A com as **mesmas** credenciais do Render (3 Secrets novos no GitHub: `ANEXOS_DRIVE_*`). Quem tem acesso aos Secrets passa a poder ler e gravar os arquivos do sistema na conta A. Ampliar o escopo foi descartado (daria acesso ao Drive inteiro da conta A).
+- **D) Cópia:** comando `copiar-anexos` da ferramenta de backup, num passo próprio do workflow, depois do banco. Copia para `Anexos/` no Drive B só os arquivos que faltam, cifrados com a mesma chave e o mesmo formato do backup (`Cripto`), conferidos por decifragem local e pelo MD5 do Drive, e nunca apaga nada lá. A recuperação é `baixar-anexos`, que decifra tudo para uma pasta. **Religar os arquivos a um Drive novo, atualizando os IDs no banco, não é automático.**
+- **Sem migração, sem biblioteca nova, sem serviço pago.**
 

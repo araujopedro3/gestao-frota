@@ -42,6 +42,7 @@ Três ideias sustentam o desenho:
 | `pendencias` | Operações recusadas pelo servidor (§9.7) |
 | `historico_sync` | Erros, descartes feitos pelo usuário e resultados recentes, para diagnóstico |
 | `meta` | `cursor`, `epoca`, `ultima_sincronizacao`, `versao_formato_operacoes` |
+| `anexosNaFila` (versão 3, 10.8b) | Fotos e PDFs esperando envio ou recusados, com os bytes; como a `outbox`, só saem do aparelho depois de enviados ou descartados pela pessoa (§14) |
 
 ### 2.3 Migrações do IndexedDB (§9.8)
 Cada versão do esquema local tem uma função de migração numerada (Dexie, D-009). As regras são:
@@ -342,3 +343,12 @@ Os testes de cada cenário estão em [TESTES.md](TESTES.md).
 - Sessão: sem conexão na abertura, entra o último motorista que não tocou em "Sair" (perfil local). Sessão expirada volta à tela de entrada **sem apagar a fila**. "Sair" com registros pendentes pede confirmação. No login, `navigator.storage.persist()`.
 - Service Worker (`frontend/sw/sw.js`, gerado no build com a lista de arquivos): navegação tenta a rede por até 3 s e depois usa a cópia guardada (D-029); arquivos do build vêm do cache; `/api` nunca passa por ele; versão nova só assume quando a pessoa toca em "Atualizar agora".
 - **Ainda não há version(2)** do banco local; o teste cobre a fila sobrevivendo a fechar e reabrir o banco. O teste de migração real entra junto com a primeira mudança de formato.
+
+## 14. Anexos sem sinal (etapa 10.8b, D-058)
+- **Fluxo:** a pessoa escolhe a foto → o aparelho reduz (1600 px, JPEG) → grava em `anexosNaFila` com um ID gerado no aparelho → tenta enviar (`POST /api/anexos`, multipart), sempre com o mesmo ID. Com internet, isso leva um instante; sem internet, a foto fica "Guardado neste aparelho".
+- **Quando envia:** depois de cada sincronização que deu certo (abrir o app, voltar a rede, voltar ao app, a cada 5 min) e logo depois de anexar. É um processo separado da fila de operações, com a trava `frota-anexos-<usuário>` entre abas, para um envio demorado não segurar os registros.
+- **Ordem:** um anexo cujo lançamento ainda está na `outbox` ou em `pendencias` espera.
+- **Falhas:** passageiras (sem rede, 401, 408, 429, 5xx, `ANEXOS_DESLIGADOS`) esperam a próxima rodada; sem rede, a rodada para. As definitivas viram `RECUSADO`, com o motivo na linha do lançamento e o botão "Descartar".
+- **Limites:** 20 arquivos esperando por pessoa no aparelho; 10 por lançamento, contando o servidor e a fila.
+- **Indicadores:** a faixa do topo soma "N anexos aguardando envio" e avisa os recusados; "Sair" pede confirmação se houver anexo na fila; o gestor não apaga o aparelho ao sair se houver anexo na fila (D-043).
+- **Migração:** a versão 3 só acrescenta a tabela (teste em `banco.test.ts`, que parte de um banco da versão 2 com fila e pendência).

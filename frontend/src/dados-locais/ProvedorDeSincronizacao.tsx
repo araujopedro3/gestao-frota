@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { ApiErro } from '../servicos/api.ts'
 import { dadosDoAparelho } from '../servicos/aparelho.ts'
 import type { Papel } from '../sessao/tipos.ts'
+import { enviarAnexosDaFila } from './anexosNaFila.ts'
 import { bancoDo, lembrarPerfil } from './banco.ts'
 import { ContextoSincronizacao, useLocal, type EstadoSincronizacao, type ResultadoRegistro } from './contexto.ts'
 import { enfileirar, type Pedido } from './operacoes.ts'
@@ -42,8 +43,42 @@ export function ProvedorDeSincronizacao({ usuario, chamar, children }: {
       recusadas: await banco.pendencias.count(),
       pendenteAntiga: fila.some((o) => Date.now() - Date.parse(o.criadoEmDispositivo) > UM_DIA_MS),
       ultima: (await banco.meta.get('ultimaSincronizacao'))?.valor ?? null,
+      // Pelo índice: contar sem ler os bytes das fotos.
+      anexosPendentes: await banco.anexosNaFila.where('situacao').equals('ESPERANDO').count(),
+      anexosRecusados: await banco.anexosNaFila.where('situacao').equals('RECUSADO').count(),
     }
   }, [banco])
+
+  // Anexos (10.8b): fora da trava da sincronização, para um envio de foto demorado não segurar os registros.
+  // Trava própria entre abas: se outra aba já está enviando, esta não faz nada (a outra lê a mesma fila).
+  const enviandoAnexos = useRef(false)
+  const anexosDeNovo = useRef(false)
+  const enviarAnexosAtual = useRef<() => void>(() => undefined)
+  const enviarAnexos = useCallback(() => {
+    if (enviandoAnexos.current) {
+      anexosDeNovo.current = true
+      return
+    }
+    enviandoAnexos.current = true
+    const executar = async () => {
+      try {
+        await enviarAnexosDaFila(banco)
+      } catch {
+        // Erro inesperado (ex.: banco fechado ao sair): a próxima sincronização tenta de novo.
+      }
+    }
+    const trava = typeof navigator !== 'undefined' && navigator.locks
+      ? navigator.locks.request(`frota-anexos-${usuario.id}`, { ifAvailable: true }, (t) => (t ? executar() : undefined))
+      : executar()
+    void Promise.resolve(trava).finally(() => {
+      enviandoAnexos.current = false
+      if (anexosDeNovo.current) {
+        anexosDeNovo.current = false
+        enviarAnexosAtual.current()
+      }
+    })
+  }, [banco, usuario.id])
+  useEffect(() => { enviarAnexosAtual.current = enviarAnexos }, [enviarAnexos])
 
   const agendar = useCallback((ms: number, rodar: () => void) => {
     if (proxima.current) clearTimeout(proxima.current)
@@ -66,6 +101,8 @@ export function ProvedorDeSincronizacao({ usuario, chamar, children }: {
         setOnline(true)
         if (r.perfil) await lembrarPerfil({ id: r.perfil.id, nome: r.perfil.nome, papel: usuario.papel })
         agendar(A_CADA_MS, () => void rodadaAtual.current())
+        // Depois dos registros: a despesa lançada sem sinal já chegou, e a foto dela pode subir.
+        enviarAnexos()
         return r
       } catch (e) {
         falhas.current++
@@ -92,7 +129,7 @@ export function ProvedorDeSincronizacao({ usuario, chamar, children }: {
       }
     })
     return emAndamento.current
-  }, [agendar, banco, chamar, usuario.id, usuario.papel])
+  }, [agendar, banco, chamar, enviarAnexos, usuario.id, usuario.papel])
 
   useEffect(() => { rodadaAtual.current = rodada }, [rodada])
 
@@ -142,10 +179,13 @@ export function ProvedorDeSincronizacao({ usuario, chamar, children }: {
     recusadas: contagem?.recusadas ?? 0,
     pendenteAntiga: contagem?.pendenteAntiga ?? false,
     ultimaSincronizacao: contagem?.ultima ?? null,
+    anexosPendentes: contagem?.anexosPendentes ?? 0,
+    anexosRecusados: contagem?.anexosRecusados ?? 0,
   }
-  const valor = useMemo(() => ({ banco, estado, sincronizarAgora: () => { falhas.current = 0; void rodada() }, registrar }),
+  const valor = useMemo(() => ({ banco, estado, sincronizarAgora: () => { falhas.current = 0; void rodada() }, registrar,
+    enviarAnexos }),
     // O estado entra pelas partes que mudam (online, sincronizando…), não pelo objeto montado a cada render.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
-    [banco, registrar, rodada, online, sincronizando, lento, erro, contagem])
+    [banco, registrar, rodada, enviarAnexos, online, sincronizando, lento, erro, contagem])
   return <ContextoSincronizacao.Provider value={valor}>{children}</ContextoSincronizacao.Provider>
 }
