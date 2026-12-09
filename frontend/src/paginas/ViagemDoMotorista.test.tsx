@@ -19,9 +19,9 @@ const planejada: ViagemMotorista = {
 
 let n = 0
 
-async function montar(chamar: Chamada) {
+async function montar(chamar: Chamada, viagem: ViagemMotorista = planejada) {
   const usuario = { id: `motorista-${Date.now()}-${++n}`, nome: 'Zé', papel: 'MOTORISTA' as const }
-  await bancoDo(usuario.id).viagens.put(planejada)
+  await bancoDo(usuario.id).viagens.put(viagem)
   render(
     <ProvedorDeSincronizacao usuario={usuario} chamar={chamar}>
       <MemoryRouter initialEntries={['/minhas-viagens/v1']}>
@@ -101,5 +101,30 @@ describe('viagem do motorista', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Finalizar viagem' }))
     expect(await screen.findByText(/não pode ser menor que o da saída/)).toBeTruthy()
     expect(await banco.fila.count()).toBe(0)
+  })
+
+  it('finalizar (10.1): lembra o que foi lançado, abre a despesa sem perder o KM e leva a observação na fila', async () => {
+    const chamar: Chamada = async () => { throw new ApiErro(0, 'SEM_CONEXAO', 'Sem conexão') }
+    const emAndamento: ViagemMotorista = { ...planejada, status: 'EM_ANDAMENTO', kmInicial: 100000, dataSaida: '2026-12-08' }
+    const banco = await montar(chamar, emAndamento)
+
+    fireEvent.change(await screen.findByLabelText('KM do painel na chegada'), { target: { value: '100.900' } })
+    expect(screen.getByRole('note', { name: 'Antes de finalizar' }).textContent).toContain('Nenhuma despesa lançada')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lançar o que faltou' }))
+    fireEvent.change(screen.getByLabelText('Valor (R$)'), { target: { value: '87,30' } })
+    fireEvent.click(screen.getAllByRole('button', { name: 'Lançar despesa' }).at(-1)!)
+    await waitFor(() => expect(screen.getByRole('note', { name: 'Antes de finalizar' }).textContent)
+      .toContain('Você lançou 1 despesa'))
+    expect((screen.getByLabelText('KM do painel na chegada') as HTMLInputElement).value).toBe('100.900')
+
+    fireEvent.change(screen.getByLabelText('Observações da chegada'), { target: { value: 'Descarga atrasou 2 h.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Finalizar viagem' }))
+
+    await waitFor(async () => expect(await banco.fila.count()).toBe(2))
+    const fim = (await banco.fila.orderBy('ordem').toArray())[1]
+    expect(fim).toMatchObject({ tipo: 'FINALIZAR_VIAGEM',
+      dados: { kmFinal: 100900, observacao: 'Descarga atrasou 2 h.' } })
+    expect(await screen.findByText('Descarga atrasou 2 h.')).toBeTruthy()
   })
 })

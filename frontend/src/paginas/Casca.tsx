@@ -1,7 +1,8 @@
 import { useContext, useEffect, useState } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router'
+import { Outlet, useLocation } from 'react-router'
 import { AvisoDeBackup, AvisoDeEspaco } from '../componentes/AvisoDeBackup.tsx'
 import { ConviteDeInstalacao } from '../componentes/Instalacao.tsx'
+import { MenuPrincipal, type Item } from '../componentes/MenuPrincipal.tsx'
 import { Botao } from '../componentes/ui.tsx'
 import { ContextoSincronizacao, type EstadoSincronizacao } from '../dados-locais/contexto.ts'
 import { ProvedorDeSincronizacao } from '../dados-locais/ProvedorDeSincronizacao.tsx'
@@ -36,16 +37,17 @@ function Moldura() {
     window.addEventListener(EVENTO_DECISAO, aoDecidir)
     return () => window.removeEventListener(EVENTO_DECISAO, aoDecidir)
   }, [sincronizarAgora])
-  const abas = usuario?.papel === 'GESTOR'
+  // Abas principais à vista; o resto no menu sanduíche (Fase 10, etapa 10.1). O gestor tem 6 abas: no celular
+  // elas também vão para o menu, em vez de ficarem cortadas.
+  const gestor = usuario?.papel === 'GESTOR'
+  const principais: Item[] = gestor
     ? [{ para: '/painel', rotulo: 'Painel' }, { para: '/viagens', rotulo: 'Viagens' }, { para: '/caminhoes', rotulo: 'Caminhões' },
-        { para: '/alertas-km', rotulo: 'Alertas de KM' },
-        { para: '/decisoes', rotulo: decisoes > 0 ? `Decisões (${decisoes})` : 'Decisões' },
+        { para: '/decisoes', rotulo: 'Decisões', aviso: decisoes },
         { para: '/usuarios', rotulo: 'Usuários' },
-        ...(recusadas > 0 ? [{ para: '/pendencias', rotulo: `Pendências (${recusadas})` }] : []),
-        { para: '/conta', rotulo: 'Minha conta' }]
-    : [{ para: '/', rotulo: 'Minhas viagens' },
-        { para: '/pendencias', rotulo: recusadas > 0 ? `Pendências (${recusadas})` : 'Pendências' },
-        { para: '/conta', rotulo: 'Minha conta' }]
+        ...(recusadas > 0 ? [{ para: '/pendencias', rotulo: 'Pendências', aviso: recusadas }] : [])]
+    : [{ para: '/', rotulo: 'Minhas viagens' }, { para: '/pendencias', rotulo: 'Pendências', aviso: recusadas }]
+  const secundarios: Item[] = [...(gestor ? [{ para: '/alertas-km', rotulo: 'Alertas de KM' }] : []),
+    { para: '/conta', rotulo: 'Minha conta' }]
 
   function pedirSaida() {
     if ((sync?.estado.pendentes ?? 0) > 0) setConfirmandoSaida(true)
@@ -55,26 +57,11 @@ function Moldura() {
   return (
     <div className="min-h-dvh">
       <header className="bg-placa text-white print:hidden">
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-5 pt-4">
+        <div className="mx-auto max-w-3xl px-5 pt-4">
           <p className="text-lg font-semibold">Gestão de Frota</p>
-          <button type="button" onClick={pedirSaida}
-            className="min-h-12 px-2 font-semibold underline underline-offset-4">
-            Sair
-          </button>
         </div>
-        <nav aria-label="Principal" className="mx-auto max-w-3xl overflow-x-auto px-3">
-          <ul className="flex gap-1">
-            {abas.map((a) => (
-              <li key={a.para}>
-                <NavLink to={a.para} end={a.para === '/'}
-                  className={({ isActive }) => `inline-flex min-h-12 items-center whitespace-nowrap border-b-[6px] px-3 font-semibold ${
-                    isActive ? 'border-faixa text-white' : 'border-transparent text-white/80 hover:text-white'}`}>
-                  {a.rotulo}
-                </NavLink>
-              </li>
-            ))}
-          </ul>
-        </nav>
+        <MenuPrincipal principais={principais} secundarios={secundarios} recolherNoCelular={gestor}
+          aoSair={pedirSaida} />
       </header>
       {sync && <div className="print:hidden"><Indicador estado={sync.estado} sincronizarAgora={sync.sincronizarAgora} /></div>}
       {usuario?.papel === 'GESTOR' && <><AvisoDeBackup /><AvisoDeEspaco /></>}

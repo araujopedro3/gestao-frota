@@ -58,7 +58,8 @@ class ViagensGestorController {
     record MotivoRequisicao(String motivo) {
     }
 
-    record TransicaoRequisicao(Integer km, LocalDate data, String justificativa, Instant ocorridoEm) {
+    /** {@code observacao}: só na finalização (no início é ignorada). */
+    record TransicaoRequisicao(Integer km, LocalDate data, String justificativa, Instant ocorridoEm, String observacao) {
     }
 
     record CorrecaoKmRequisicao(Integer kmInicial, Integer kmFinal, String justificativa) {
@@ -127,7 +128,9 @@ class ViagensGestorController {
     @PostMapping("/viagens/{id}/iniciar")
     AcaoDto<ViagemGestorDto> iniciar(@AuthenticationPrincipal UsuarioAutenticado ator, @PathVariable UUID id,
                                      @RequestBody TransicaoRequisicao r) {
-        return AcaoDto.gestor(execucao.iniciar(ator, id, transicao(r, "KM inicial")));
+        var t = transicao(r, "KM inicial");
+        return AcaoDto.gestor(execucao.iniciar(ator, id, new ExecucaoDeViagens.Transicao(t.km(), t.data(),
+            t.justificativa(), t.noAparelho())));
     }
 
     @PostMapping("/viagens/{id}/finalizar")
@@ -170,6 +173,6 @@ class ViagensGestorController {
             throw ErroAplicacao.dadosInvalidos("DATA_OBRIGATORIA", "Informe a data.");
         }
         return new ExecucaoDeViagens.Transicao(ViagemDtos.km(r.km(), campo), r.data(), r.justificativa(),
-            r.ocorridoEm());
+            r.ocorridoEm(), r.observacao());
     }
 }

@@ -10,6 +10,9 @@ export type ViagemLocal = ViagemMotorista & { pendente: boolean }
 export type DespesaLocal = Despesa & { pendente: boolean }
 export type EventoNaTela = EventoLocal & { pendente: boolean }
 
+/** Campo opcional da operação: texto, ou null se não veio. */
+export const textoOuNulo = (x: unknown): string | null => (typeof x === 'string' && x ? x : null)
+
 export function viagemComFila(v: ViagemMotorista, fila: OperacaoNaFila[]): ViagemLocal {
   let r: ViagemLocal = { ...v, pendente: false }
   for (const op of fila) {
@@ -19,7 +22,8 @@ export function viagemComFila(v: ViagemMotorista, fila: OperacaoNaFila[]): Viage
         dataSaida: String(op.dados.dataSaida), pendente: true }
     } else if (op.tipo === 'FINALIZAR_VIAGEM' && r.status === 'EM_ANDAMENTO') {
       r = { ...r, status: 'CONCLUIDA', kmFinal: Number(op.dados.kmFinal),
-        dataChegada: String(op.dados.dataChegada), pendente: true }
+        dataChegada: String(op.dados.dataChegada), observacoesFinalizacao: textoOuNulo(op.dados.observacao),
+        pendente: true }
     }
   }
   return r

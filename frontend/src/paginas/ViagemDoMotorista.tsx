@@ -1,11 +1,12 @@
 import { useCallback, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { FormDespesa, ListaDespesas, SeloPendente } from '../componentes/Lancamentos.tsx'
+import { LembreteDeFinalizacao } from '../componentes/LembreteDeFinalizacao.tsx'
 import { Placa } from '../componentes/Placa.tsx'
-import { Aviso, Avisos, Botao, Campo, CampoNumero, Dado } from '../componentes/ui.tsx'
+import { Aviso, Avisos, Botao, Campo, CampoNumero, Dado, Texto } from '../componentes/ui.tsx'
 import { useExecucao } from '../componentes/useExecucao.ts'
 import { useLocal, useSincronizacao, type ResultadoRegistro } from '../dados-locais/contexto.ts'
-import { despesasComFila, historicoComFila, viagemComFila, type ViagemLocal } from '../dados-locais/visao.ts'
+import { despesasComFila, historicoComFila, viagemComFila, type DespesaLocal, type ViagemLocal } from '../dados-locais/visao.ts'
 import { formatarData, formatarDataHora, formatarDecimal, referenciaKm } from '../servicos/formato.ts'
 import {
   COR_STATUS, NOME_EVENTO, NOME_STATUS, TEXTO_AVISO, hojeIso, type ViagemMotorista,
@@ -86,7 +87,12 @@ export default function ViagemDoMotorista() {
       <Avisos avisos={retorno?.avisos ?? []} textos={TEXTO_AVISO} />
 
       {(v.status === 'PLANEJADA' || v.status === 'EM_ANDAMENTO') && (
-        <Transicao key={v.status} viagem={v} kmBase={kmBase} aoConcluir={concluir} />
+        <Transicao key={v.status} viagem={v} kmBase={kmBase} despesas={despesas} aoConcluir={concluir}
+          aoLancarDespesa={() => {
+            // O formulário de despesa abre lá embaixo; o que já foi digitado na finalização continua aqui.
+            setLancando(true)
+            requestAnimationFrame(() => document.getElementById('t-despesas')?.scrollIntoView?.({ behavior: 'smooth' }))
+          }} />
       )}
 
       <section aria-labelledby="t-dados" className="bg-white p-4">
@@ -100,6 +106,9 @@ export default function ViagemDoMotorista() {
           <Dado rotulo="KM na chegada">{v.kmFinal !== null ? formatarDecimal(String(v.kmFinal), 0) : '—'}</Dado>
         </dl>
         {v.observacoes && <p className="mt-3 max-w-prose">{v.observacoes}</p>}
+        {v.observacoesFinalizacao && (
+          <p className="mt-3 max-w-prose"><span className="font-semibold">Na chegada: </span>{v.observacoesFinalizacao}</p>
+        )}
       </section>
 
       <section aria-labelledby="t-despesas" className="flex flex-col gap-3">
@@ -149,13 +158,15 @@ function kmDeReferencia(v: ViagemMotorista, doAparelho: ViagemMotorista[]): numb
   return todos.length ? Math.max(...todos) : null
 }
 
-function Transicao({ viagem: v, kmBase, aoConcluir }: {
-  viagem: ViagemLocal; kmBase: number | null; aoConcluir: (r: ResultadoRegistro) => void
+function Transicao({ viagem: v, kmBase, despesas, aoConcluir, aoLancarDespesa }: {
+  viagem: ViagemLocal; kmBase: number | null; despesas: DespesaLocal[]; aoConcluir: (r: ResultadoRegistro) => void
+  aoLancarDespesa: () => void
 }) {
   const { registrar } = useSincronizacao()
   const iniciar = v.status === 'PLANEJADA'
   const [km, setKm] = useState('')
   const [data, setData] = useState(hojeIso())
+  const [observacao, setObservacao] = useState('')
   const { erro, ocupado, executar } = useExecucao()
   return (
     <form className="flex flex-col gap-4 border-l-8 border-faixa bg-white p-4" onSubmit={(e) => {
@@ -166,7 +177,9 @@ function Transicao({ viagem: v, kmBase, aoConcluir }: {
         if (!iniciar && v.kmInicial !== null && numero < v.kmInicial) {
           throw new Error(`O KM da chegada não pode ser menor que o da saída (${formatarDecimal(String(v.kmInicial), 0)}).`)
         }
-        aoConcluir(await registrar({ tipo: iniciar ? 'INICIAR_VIAGEM' : 'FINALIZAR_VIAGEM', viagemId: v.id, km: numero, data }))
+        aoConcluir(await registrar(iniciar
+          ? { tipo: 'INICIAR_VIAGEM', viagemId: v.id, km: numero, data }
+          : { tipo: 'FINALIZAR_VIAGEM', viagemId: v.id, km: numero, data, observacao }))
       })
     }}>
       <h2 className="text-2xl font-semibold">{iniciar ? 'Começar a viagem' : 'Cheguei ao destino'}</h2>
@@ -180,6 +193,14 @@ function Transicao({ viagem: v, kmBase, aoConcluir }: {
         <Campo rotulo={iniciar ? 'Data de saída' : 'Data de chegada'} type="date" value={data}
           onChange={(e) => setData(e.target.value)} required />
       </div>
+      {!iniciar && (
+        <>
+          <Texto rotulo="Observações da chegada" opcional maxLength={1000} value={observacao}
+            onChange={(e) => setObservacao(e.target.value)}
+            ajuda="Ex.: descarga atrasou, avaria na carga, problema no caminhão." />
+          <LembreteDeFinalizacao despesas={despesas} quem="motorista" aoLancarDespesa={aoLancarDespesa} />
+        </>
+      )}
       {erro && <Aviso tipo="erro">{erro}</Aviso>}
       <Botao type="submit" disabled={ocupado} className="sm:max-w-md">
         {iniciar ? 'Iniciar viagem' : 'Finalizar viagem'}

@@ -33,7 +33,7 @@ final class ViagemDtos {
                            Integer kmInicial, Integer kmFinal, LocalDate dataSaida, LocalDate dataChegada,
                            String valorFrete, String totalDespesas, String totalRecebido, String observacoes,
                            String motivoCancelamento, UUID iniciadoPor, UUID finalizadoPor,
-                           List<AlertaKmDto> alertas) {
+                           List<AlertaKmDto> alertas, String observacoesFinalizacao) {
 
         static ViagemGestorDto de(ConsultaDeViagens.ViagemParaGestor v) {
             return new ViagemGestorDto(v.id(), v.versao(), v.status(), new PessoaDto(v.motorista().id(),
@@ -43,7 +43,7 @@ final class ViagemDtos {
                 Dinheiro.texto(v.totalDespesas()), Dinheiro.texto(v.totalRecebido()), v.observacoes(),
                 v.motivoCancelamento(), v.iniciadoPor(), v.finalizadoPor(),
                 v.alertas().stream().map(a -> new AlertaKmDto(a.id(), a.kmInformado(), a.kmEsperado(), a.diferenca()))
-                    .toList());
+                    .toList(), v.observacoesFinalizacao());
         }
     }
 
@@ -53,14 +53,15 @@ final class ViagemDtos {
     /** API.md §5.2: lista EXATA de chaves. O teste de contrato falha se aparecer qualquer outra. */
     record ViagemMotoristaDto(UUID id, long versao, Viagem.Status status, CaminhaoMotoristaDto caminhao, String cliente,
                               String origem, String destino, String carga, String pesoKg, Integer kmInicial,
-                              Integer kmFinal, LocalDate dataSaida, LocalDate dataChegada, String observacoes) {
+                              Integer kmFinal, LocalDate dataSaida, LocalDate dataChegada, String observacoes,
+                              String observacoesFinalizacao) {
 
         static ViagemMotoristaDto de(ConsultaDeViagens.ViagemParaMotorista v) {
             return new ViagemMotoristaDto(v.id(), v.versao(), v.status(),
                 new CaminhaoMotoristaDto(v.caminhao().placa(), v.caminhao().modelo(),
                     v.caminhao().ultimaKm()), v.cliente(), v.origem(),
                 v.destino(), v.carga(), Dinheiro.texto(v.pesoKg()), v.kmInicial(), v.kmFinal(), v.dataSaida(),
-                v.dataChegada(), v.observacoes());
+                v.dataChegada(), v.observacoes(), v.observacoesFinalizacao());
         }
     }
 

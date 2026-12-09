@@ -258,7 +258,7 @@ public class EnvioDeOperacoes {
                 exigirEntidade(op, "VIAGEM");
                 yield Efeito.de(execucao.finalizar(ator, op.entidadeId(), new ExecucaoDeViagens.Transicao(
                     inteiro(d, "kmFinal", "km"), data(d, "dataChegada", "data"), texto(d, "justificativa"),
-                    noAparelho)).avisos());
+                    noAparelho, texto(d, "observacao"))).avisos());
             }
             case "REGISTRAR_DESPESA" -> {
                 exigirEntidade(op, "DESPESA");

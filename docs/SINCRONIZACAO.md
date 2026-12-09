@@ -75,7 +75,7 @@ Cada versão do esquema local tem uma função de migração numerada (Dexie, D-
 | Tipo | Papel | Observação |
 |---|---|---|
 | `INICIAR_VIAGEM` | Motorista; gestor em nome (D-011) | `kmInicial`, `dataSaida`; o gestor envia também `justificativa` |
-| `FINALIZAR_VIAGEM` | Motorista; gestor em nome | `kmFinal`, `dataChegada` |
+| `FINALIZAR_VIAGEM` | Motorista; gestor em nome | `kmFinal`, `dataChegada`, `observacao?` (Fase 10; não entra na comparação de repetição, D-027: vale a primeira) |
 | `REGISTRAR_DESPESA` | Motorista (viagem própria em andamento); gestor (qualquer viagem) | |
 | `CORRIGIR_DESPESA` | Motorista (própria, viagem em andamento); gestor | Campos com valor-base (§6) |
 | `CANCELAR_DESPESA` | Idem | `motivo` |

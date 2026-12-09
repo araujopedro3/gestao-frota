@@ -42,7 +42,8 @@ class ViagensIntegracaoTest {
 
     /** API.md §5.2: as ÚNICAS chaves que o motorista pode receber numa viagem. */
     static final Set<String> CHAVES_MOTORISTA = Set.of("id", "versao", "status", "caminhao", "cliente", "origem",
-        "destino", "carga", "pesoKg", "kmInicial", "kmFinal", "dataSaida", "dataChegada", "observacoes");
+        "destino", "carga", "pesoKg", "kmInicial", "kmFinal", "dataSaida", "dataChegada", "observacoes",
+        "observacoesFinalizacao");
 
     /** Nomes que não podem aparecer em NENHUM nível de NENHUMA resposta ao motorista. */
     static final Set<String> PROIBIDAS_MOTORISTA = Set.of("valorFrete", "frete", "totalDespesas", "totalRecebido",
@@ -359,5 +360,36 @@ class ViagensIntegracaoTest {
         } else if (no.isArray()) {
             no.forEach(ViagensIntegracaoTest::assertSemChavesProibidas);
         }
+    }
+
+    // ---------------------------------------------------------------- Fase 10, etapa 10.1
+
+    @Test
+    void observacaoDaFinalizacaoOnlineComLimiteDeTamanho() throws Exception {
+        var m = c.motorista("Motorista Observação Online");
+        String id = c.viagem(m, "7000.00").get("viagem").get("id").asString();
+        c.iniciar(m, id, 100_000);
+        String url = "/api/motorista/viagens/" + id + "/finalizar";
+        api.postCom(m.tokenAcesso(), url, Map.of("kmFinal", 100_400, "dataChegada", Cenario.hoje().toString(),
+                "observacao", "x".repeat(1001)))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.codigo").value("TEXTO_LONGO"));
+        JsonNode fim = api.ler(api.postCom(m.tokenAcesso(), url, Map.of("kmFinal", 100_400,
+            "dataChegada", Cenario.hoje().toString(), "observacao", "Descarga atrasou 2 h.")).andExpect(status().isOk()));
+        assertThat(fim.get("viagem").get("observacoesFinalizacao").asString()).isEqualTo("Descarga atrasou 2 h.");
+        assertThat(fim.get("viagem").get("status").asString()).isEqualTo("CONCLUIDA");
+    }
+
+    @Test
+    void gestorFinalizaEmNomeDoMotoristaComObservacao() throws Exception {
+        var m = c.motorista("Motorista Sem Sinal Observação");
+        String id = c.viagem(m, "7000.00").get("viagem").get("id").asString();
+        c.iniciar(m, id, 100_000);
+        JsonNode fim = api.ler(api.postCom(c.gestor(), "/api/gestor/viagens/" + id + "/finalizar", Map.of("km", 100_300,
+            "data", Cenario.hoje().toString(), "justificativa", "Ligou da estrada",
+            "observacao", "Cliente recebeu com avaria na lona.")).andExpect(status().isOk()));
+        assertThat(fim.get("viagem").get("observacoesFinalizacao").asString())
+            .isEqualTo("Cliente recebeu com avaria na lona.");
+        JsonNode doMotorista = api.ler(api.getCom(m.tokenAcesso(), "/api/motorista/viagens/" + id));
+        assertThat(doMotorista.get("observacoesFinalizacao").asString()).isEqualTo("Cliente recebeu com avaria na lona.");
     }
 }

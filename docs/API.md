@@ -79,7 +79,7 @@ Paginação com `?pagina=0&tamanho=50` (máximo de 200). Filtros de período com
 | `GET /viagens/{id}` | `ViagemGestorDto` completo (§5.1) |
 | `PATCH /viagens/{id}` | `{versao, dados?: {cliente, origem, destino, carga, pesoKg, observacoes}, valorFrete?, motoristaId?, caminhaoId?, dataSaida?, dataChegada?, justificativa?}`. Grupo ausente não muda. Versão antiga → 409 `VERSAO_DESATUALIZADA`; frete abaixo do recebido → 422 `FRETE_ABAIXO_DO_RECEBIDO` |
 | `POST /viagens/{id}/cancelar` | `{motivo}`. Viagem concluída não pode ser cancelada (D-023): 422 `TRANSICAO_INVALIDA` |
-| `POST /viagens/{id}/iniciar`, `/finalizar` | Em nome do motorista: `{km, data, justificativa, ocorridoEm?}` (D-011). Caminhão ou motorista já em viagem → 409 `CAMINHAO_EM_USO` / `MOTORISTA_EM_VIAGEM` |
+| `POST /viagens/{id}/iniciar`, `/finalizar` | Em nome do motorista: `{km, data, justificativa, ocorridoEm?, observacao?}` (D-011; `observacao` só na finalização, até 1.000 caracteres, Fase 10). Caminhão ou motorista já em viagem → 409 `CAMINHAO_EM_USO` / `MOTORISTA_EM_VIAGEM` |
 | `POST /viagens/{id}/corrigir-km` | `{kmInicial?, kmFinal?, justificativa}` |
 | `GET /viagens/{id}/historico` | Todos os eventos |
 | `GET /viagens/{id}/despesas`, `POST /viagens/{id}/despesas` | |
@@ -126,7 +126,7 @@ Todas as consultas são filtradas pelo motorista logado. Um ID de outro motorist
 | `GET /viagens?situacao=ATUAIS\|HISTORICO` | Só as próprias |
 | `GET /viagens/{id}` | `ViagemMotoristaDto` (§5.2) |
 | `POST /viagens/{id}/iniciar` | `{kmInicial, dataSaida, ocorridoEm?}` → 200 `{viagem, avisos}` (ex.: `KM_DIVERGENTE`) |
-| `POST /viagens/{id}/finalizar` | `{kmFinal, dataChegada, ocorridoEm?}` → 200 `{viagem, avisos}` |
+| `POST /viagens/{id}/finalizar` | `{kmFinal, dataChegada, ocorridoEm?, observacao?}` → 200 `{viagem, avisos}`. `observacao` (Fase 10): até 1.000 caracteres, senão 400 `TEXTO_LONGO` |
 | `GET /viagens/{id}/despesas` | Só as que ele lançou |
 | `POST /viagens/{id}/despesas` | Só com a viagem `EM_ANDAMENTO` |
 | `PATCH /despesas/{id}`, `POST /despesas/{id}/cancelar` | Só as próprias, com a viagem em andamento |
@@ -149,7 +149,8 @@ Todas as consultas são filtradas pelo motorista logado. Um ID de outro motorist
   "valorFrete": "10000.00",
   "totalDespesas": "3600.00", "totalRecebido": "6000.00",
   "observacoes": null, "motivoCancelamento": null,
-  "iniciadoPor": "…", "finalizadoPor": "…", "alertas": []
+  "iniciadoPor": "…", "finalizadoPor": "…", "alertas": [],
+  "observacoesFinalizacao": "Descarga atrasou 2 h."
 }
 ```
 Os indicadores (lucro, margem, por KM) **não vêm** no DTO: são calculados no aparelho a partir destes campos (D-013).
@@ -163,7 +164,8 @@ Os indicadores (lucro, margem, por KM) **não vêm** no DTO: são calculados no 
   "carga": "Soja", "pesoKg": "25000.00",
   "kmInicial": 81000, "kmFinal": null,
   "dataSaida": "2026-12-10", "dataChegada": null,
-  "observacoes": null
+  "observacoes": null,
+  "observacoesFinalizacao": null   // Fase 10 (D-048): o que quem finalizou escreveu; não é dado financeiro
 }
 ```
 

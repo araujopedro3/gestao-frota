@@ -281,3 +281,8 @@ Critérios: peso, funcionamento offline, licença livre, manutenção ativa. **L
 - **Ícones:** PNGs gerados uma vez do `icone.svg` com o Chromium já instalado, sem dependência nova. O desenho definitivo fica para a Fase 10.
 - **Render dormindo:** aceito (LIMITACOES.md). Um "pinger" a cada 10 min gastaria ~4.300 min/mês de Actions (limite grátis: 2.000) ou exigiria conta num serviço externo.
 - **Domínio curto:** fora desta fase. É pago e precisa de autorização; OPERACAO.md §8 diz o que seria preciso.
+
+### D-048 — Menu sanduíche e observação da finalização separada (Fase 10, etapa 10.1)
+- **Menu:** abas principais à vista e um botão "Menu" com Alertas de KM, Minha conta e Sair. No celular do **gestor** (6 abas), as abas principais também vão para o menu, e os contadores escondidos (Decisões, Pendências) aparecem no botão. O motorista (2 abas) as mantém à vista. O estado "aberto" é derivado da rota em que o menu abriu: trocar de tela fecha sem efeito colateral.
+- **Observação da finalização:** coluna própria `viagens.observacoes_finalizacao` (V6), e não o campo `observacoes`, que é do gestor e entra em conflito na sincronização. Escrita só na finalização (online ou pela fila, campo opcional `observacao`); a repetição da mesma finalização mantém a primeira. Visível para motorista e gestor.
+- **Lembrete:** antes de finalizar, um resumo do que foi lançado (despesas, abastecimentos e litros, sem arredondar) e alertas sobre o consumo. O motorista tem "Lançar o que faltou", que abre a despesa sem perder o que já foi digitado; o gestor só vê o resumo (o formulário dele fecha ao abrir outro painel).

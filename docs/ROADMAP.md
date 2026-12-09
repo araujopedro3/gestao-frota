@@ -13,7 +13,7 @@ Cada fase depende da aprovação da anterior. Legenda: ✅ concluída · 🟡 pa
 | 7 | Painel e relatórios | ✅ | Aprovada em 09/12/2026, depois de publicada (CI verde). [Relatório](fase7-relatorio.md) |
 | 8 | Backup e recuperação | 🟡 | Implementada e testada com PostgreSQL, pg_dump 17 e rclone reais em 09/12/2026. **Falta a configuração com as contas do dono** (Neon, Drive B, Secrets) e o primeiro teste real. [Guia](BACKUP.md) · [Relatório](fase8-relatorio.md) |
 | 9 | PWA final e produção | ✅ | Aprovada em 09/12/2026 depois de testada pelo usuário no iPhone (persistência por vários dias e Android real ainda em observação). Publicada (commit `037bcef`, CI verde) (ícones, instalação, proteção dos dados, limites, revisão de segurança, operação). **Faltam os testes em Android e iPhone reais** ([roteiro](fase9-roteiro-aparelhos.md)). [Relatório](fase9-relatorio.md) |
-| 10 | Evoluções | ⏳ | Ver os [lembretes para o fim do projeto](#lembretes-para-o-fim-do-projeto) e a [atualização pedida pelo usuário](fase10-atualizacao.md). |
+| 10 | Evoluções | 🟡 | Em andamento por etapas ([relatório](fase10-relatorio.md)): 10.1 implementada em 09/12/2026. | Ver os [lembretes para o fim do projeto](#lembretes-para-o-fim-do-projeto) e a [atualização pedida pelo usuário](fase10-atualizacao.md). |
 
 ## Lembretes para o fim do projeto
 

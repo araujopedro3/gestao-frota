@@ -1,0 +1,103 @@
+# Fase 10 — Evoluções: relatório por etapa
+
+Plano aprovado em 09/12/2026 com a ordem das etapas e as recomendações A a F:
+- **A:** o motorista passa a ver todas as despesas da viagem;
+- **B:** "viagens pendentes" significa as planejadas;
+- **C:** as capturas do Sistema-Loja chegam na 10.5;
+- **D:** glassmorphism só em telas grandes;
+- **E:** Web Push sem biblioteca nova;
+- **F:** sem APK por enquanto.
+
+O pedido original, já filtrado, está em [fase10-atualizacao.md](fase10-atualizacao.md).
+
+| Etapa | Conteúdo | Situação |
+|---|---|---|
+| 10.1 | Menu sanduíche; observação e lembrete na finalização | Implementada e testada, aguardando aprovação e publicação |
+| 10.2 | Categorias novas; multa com responsável | ⏳ |
+| 10.3 | Coleta e destino detalhados; valor da carga | ⏳ |
+| 10.4 | Despesas visíveis ao motorista; consumo médio | ⏳ |
+| 10.5 | Identidade visual e logo | ⏳ |
+| 10.6 | Comprovante PDF e Excel da viagem | ⏳ |
+| 10.7 | Notificações (Web Push) | ⏳ |
+| 10.8 | Anexos no Google Drive | ⏳ (depende das contas do dono) |
+
+---
+
+## Etapa 10.1 — Menu sanduíche e finalização
+
+### 1. Feito
+- **Menu sanduíche** (`MenuPrincipal`), com Alertas de KM, Minha conta e Sair:
+  - no celular do gestor, as 6 abas entram no menu, e os contadores escondidos aparecem no botão;
+  - o motorista mantém as 2 abas à vista;
+  - o menu fecha ao trocar de tela, com Esc e ao tocar fora;
+  - o botão informa se o menu está aberto (`aria-expanded`), e o foco volta ao botão.
+- **Observação da chegada:**
+  - migração V6, aprovada antes da implementação: coluna `viagens.observacoes_finalizacao`;
+  - escrita pelo motorista, online ou offline pela fila, e pelo gestor ao finalizar em nome do motorista;
+  - aparece nas fichas dos dois como "Na chegada: …".
+- **Lembrete antes de finalizar:**
+  - resumo do que foi lançado, por exemplo "Você lançou 2 despesas, 1 delas abastecimento (310,5 L). Faltou alguma?";
+  - avisa quando falta abastecimento ou quando falta a quantidade de litros;
+  - para o motorista, o botão "Lançar o que faltou" abre a despesa sem perder o KM já digitado.
+
+### 2. Arquivos
+- **Back-end:**
+  - `db/migration/V6__observacao_da_finalizacao.sql`;
+  - `Viagem` (campo e `finalizar` com a observação);
+  - `ExecucaoDeViagens` (`Transicao` com `observacao` e um construtor curto para o início);
+  - `ConsultaDeViagens`, `ViagemDtos`, `ViagensParaSincronizacao` (pull do motorista);
+  - os dois controllers de viagem;
+  - `EnvioDeOperacoes` (campo `observacao` na operação `FINALIZAR_VIAGEM`).
+- **Testes do back-end:** `ViagensIntegracaoTest` (chaves do contrato atualizadas de propósito e mais 2 testes) e `SincronizacaoIntegracaoTest` (mais 2).
+- **Front-end:**
+  - novos: `componentes/MenuPrincipal.tsx` (+ teste), `componentes/LembreteDeFinalizacao.tsx`, `servicos/finalizacao.ts` (+ teste);
+  - alterados: `Casca.tsx`, `ViagemDoMotorista.tsx` (+ teste), `FichaViagem.tsx`, `operacao.ts`, `operacoes.ts`, `visao.ts`, `visaoGestor.ts`.
+- **Documentação:** API.md, SINCRONIZACAO.md, MODELO-DADOS.md, DECISOES.md (D-048), ROADMAP.md e este relatório.
+
+### 3. Decisões
+D-048. O ponto mais importante foi **não reaproveitar** o campo `observacoes`. Ele é do gestor e a sincronização o trata como campo com conflito. Se o motorista escrevesse nele, o texto do gestor seria sobrescrito e cada chegada viraria um conflito falso.
+
+### 4. Testes (com evidência)
+
+| O quê | Resultado |
+|---|---|
+| `./mvnw verify` (com os testes de backup reais) | **159 testes, 0 falhas, 0 pulados** (eram 155) |
+| `npm test` / build / oxlint | **107 testes**, build e lint sem erros |
+| Migração V6 num banco real | O Flyway aplicou V1 a V6 no PostgreSQL local; o servidor subiu |
+| Chromium, sistema completo local (390 px e 1280 px) | **Motorista no celular:** abas visíveis; o menu tem Minha conta e Sair; o lembrete mostra "2 despesas, 1 delas abastecimento". **Gestor no celular:** abas escondidas; o menu tem as 8 opções. **Gestor no computador:** abas visíveis; o menu tem 3 opções; o formulário tem a observação e o lembrete |
+
+O que os testes novos cobrem:
+- observação offline aceita e sem espaços nas pontas;
+- repetição da finalização mantém a primeira observação;
+- os dois papéis veem a observação, e o campo do gestor continua intacto;
+- a observação vai para o histórico do gestor;
+- finalização sem observação continua valendo (aparelho com a versão antiga);
+- mais de 1.000 caracteres → 400 `TEXTO_LONGO`;
+- gestor finaliza em nome do motorista com observação;
+- regras do lembrete (canceladas ignoradas, concordância, litros com casa decimal);
+- menu: abrir, fechar ao navegar, Esc com o foco de volta, Sair, contador e abas por papel;
+- tela do motorista: lembrete, "Lançar o que faltou" sem perder o KM e a observação na fila.
+
+O teste de contrato fez o trabalho dele: o pull do motorista monta a viagem por um caminho próprio, que eu tinha esquecido. Sem esse teste, a observação apareceria online e sumiria offline.
+
+### 5. Não testado
+- Celular de verdade (o tamanho de celular foi simulado no Chromium).
+- O "tocar fora" fecha o menu com `pointerdown`; não há teste automático desse gesto, só do Esc e da navegação.
+- O recarregamento completo da página no ambiente **local** (com o proxy do Vite) perde a sessão. Isso não acontece em produção e não tem relação com esta etapa; fica anotado como limitação do ambiente de desenvolvimento.
+
+### 6. Problemas encontrados
+- O pull do motorista ficou sem o campo novo; o teste de contrato pegou.
+- Com dois botões "Lançar despesa" na tela, o leitor de tela ficaria ambíguo (os testes antigos também pegaram). O do lembrete virou "Lançar o que faltou".
+- Os litros saíam arredondados (310,5 L virava 311 L); corrigido e testado.
+- Observado e fora do escopo: no Painel do celular, a fileira de períodos ("Últimos 6 meses") fica cortada à direita. Candidato para a 10.5 (identidade visual).
+
+### 7. Pendências
+Publicação, que depende da sua autorização.
+
+### 8. Como validar
+1. No celular, como **gestor**, toque em **Menu**. As abas, Alertas de KM, Minha conta e Sair devem estar lá.
+2. Como **motorista**, abra uma viagem em andamento:
+   - confira o lembrete;
+   - toque em "Lançar o que faltou", lance uma despesa e confira que o KM digitado continua lá;
+   - escreva uma observação e finalize;
+   - confira a observação "Na chegada" na ficha, a sua e a do gestor.

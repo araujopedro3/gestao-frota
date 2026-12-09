@@ -3,6 +3,7 @@ import { Link, useLocation, useParams } from 'react-router'
 import {
   FormDespesa, FormMotivo, LinhaFinanceira, ListaDespesas, SeloPendente, type Concluir,
 } from '../componentes/Lancamentos.tsx'
+import { LembreteDeFinalizacao } from '../componentes/LembreteDeFinalizacao.tsx'
 import { Placa } from '../componentes/Placa.tsx'
 import { CampoCidade } from '../componentes/CampoCidade.tsx'
 import { Aviso, Avisos, Botao, Campo, CampoNumero, Dado, Selecao, Texto } from '../componentes/ui.tsx'
@@ -19,7 +20,7 @@ import {
 } from '../servicos/formato.ts'
 import {
   COR_STATUS, NOME_EVENTO, NOME_FORMA, NOME_STATUS, TEXTO_AVISO, hojeIso, paraDecimalDaApi,
-  type Forma, type ViagemGestor,
+  type Despesa, type Forma, type ViagemGestor,
 } from '../servicos/operacao.ts'
 
 /** Nome curto dos avisos no histórico do gestor (o motorista não recebe os detalhes). */
@@ -121,6 +122,9 @@ export default function FichaViagem() {
           <Dado rotulo="KM final">{v.kmFinal !== null ? formatarDecimal(String(v.kmFinal), 0) : '—'}</Dado>
         </dl>
         {v.observacoes && <p className="mt-3 max-w-prose">{v.observacoes}</p>}
+        {v.observacoesFinalizacao && (
+          <p className="mt-3 max-w-prose"><span className="font-semibold">Na chegada: </span>{v.observacoesFinalizacao}</p>
+        )}
       </section>
 
       {v.alertas.map((a) => (
@@ -145,7 +149,7 @@ export default function FichaViagem() {
       </div>
 
       {(painel === 'iniciar' || painel === 'finalizar') && (
-        <FormTransicao viagem={v} tipo={painel} aoConcluir={concluir} aoFechar={() => setPainel(null)} />
+        <FormTransicao viagem={v} tipo={painel} despesas={despesas} aoConcluir={concluir} aoFechar={() => setPainel(null)} />
       )}
       {painel === 'editar' && <FormEditar viagem={v} aoConcluir={concluir} aoFechar={() => setPainel(null)} />}
       {painel === 'corrigirKm' && <FormCorrigirKm viagem={v} aoConcluir={concluir} aoFechar={() => setPainel(null)} />}
@@ -217,20 +221,23 @@ export default function FichaViagem() {
 
 // ---------------------------------------------------------------- formulários só do gestor
 
-function FormTransicao({ viagem, tipo, aoConcluir, aoFechar }: {
-  viagem: ViagemGestor; tipo: 'iniciar' | 'finalizar'; aoConcluir: Concluir; aoFechar: () => void
+function FormTransicao({ viagem, tipo, despesas, aoConcluir, aoFechar }: {
+  viagem: ViagemGestor; tipo: 'iniciar' | 'finalizar'; despesas: Despesa[]; aoConcluir: Concluir; aoFechar: () => void
 }) {
   const [km, setKm] = useState('')
   const [data, setData] = useState(hojeIso())
   const [justificativa, setJustificativa] = useState('')
+  const [observacao, setObservacao] = useState('')
   const { erro, ocupado, executar } = useExecucao()
   const enviar = useEnviar()
   return (
     <form className="flex flex-col gap-4 bg-white p-4" onSubmit={(e) => {
       e.preventDefault()
       void executar(async () => {
-        aoConcluir(await enviar({ tipo: tipo === 'iniciar' ? 'INICIAR_VIAGEM' : 'FINALIZAR_VIAGEM', viagemId: viagem.id,
-          km: Number(km.replace(/\D/g, '')), data, justificativa }))
+        const numero = Number(km.replace(/\D/g, ''))
+        aoConcluir(await enviar(tipo === 'iniciar'
+          ? { tipo: 'INICIAR_VIAGEM', viagemId: viagem.id, km: numero, data, justificativa }
+          : { tipo: 'FINALIZAR_VIAGEM', viagemId: viagem.id, km: numero, data, justificativa, observacao }))
       })
     }}>
       <h3 className="text-xl font-semibold">{tipo === 'iniciar' ? 'Iniciar' : 'Finalizar'} em nome de {viagem.motorista.nome}</h3>
@@ -244,6 +251,13 @@ function FormTransicao({ viagem, tipo, aoConcluir, aoFechar }: {
       </div>
       <Texto rotulo="Justificativa" value={justificativa} required minLength={5}
         onChange={(e) => setJustificativa(e.target.value)} ajuda="Ex.: motorista ligou da estrada, sem internet." />
+      {tipo === 'finalizar' && (
+        <>
+          <Texto rotulo="Observações da chegada" opcional maxLength={1000} value={observacao}
+            onChange={(e) => setObservacao(e.target.value)} ajuda="O que o motorista contou sobre a chegada." />
+          <LembreteDeFinalizacao despesas={despesas} quem="gestor" />
+        </>
+      )}
       {erro && <Aviso tipo="erro">{erro}</Aviso>}
       <div className="flex flex-wrap gap-2">
         <Botao type="submit" disabled={ocupado}>{tipo === 'iniciar' ? 'Iniciar viagem' : 'Finalizar viagem'}</Botao>

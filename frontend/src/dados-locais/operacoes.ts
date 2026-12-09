@@ -59,7 +59,7 @@ export interface DadosNovaViagem {
 /** O que a tela pede; o resto (IDs, autor, dependências) é preenchido aqui. justificativa: só o gestor manda. */
 export type Pedido =
   | { tipo: 'INICIAR_VIAGEM'; viagemId: string; km: number; data: string; justificativa?: string }
-  | { tipo: 'FINALIZAR_VIAGEM'; viagemId: string; km: number; data: string; justificativa?: string }
+  | { tipo: 'FINALIZAR_VIAGEM'; viagemId: string; km: number; data: string; justificativa?: string; observacao?: string }
   | { tipo: 'REGISTRAR_DESPESA'; viagemId: string; despesaId?: string; categoria: string; valor: string
       litros: string | null; data: string; descricao: string | null; justificativa?: string | null }
   | { tipo: 'CORRIGIR_DESPESA'; viagemId: string; despesaId: string; campos: Campos }
@@ -102,7 +102,8 @@ export function montar(pedido: Pedido, autor: Autor, filaAtual: OperacaoNaFila[]
       // Só finaliza depois de TUDO que foi feito nesta viagem ter chegado: início, despesas, correções.
       return { ...base, tipo: pedido.tipo, entidade: 'VIAGEM', entidadeId: pedido.viagemId,
         dependeDe: antes((o) => o.viagemId === pedido.viagemId),
-        dados: comJustificativa({ kmFinal: pedido.km, dataChegada: pedido.data }, pedido.justificativa) }
+        dados: comJustificativa({ kmFinal: pedido.km, dataChegada: pedido.data,
+          ...(pedido.observacao?.trim() ? { observacao: pedido.observacao.trim() } : {}) }, pedido.justificativa) }
     case 'REGISTRAR_DESPESA':
       // A despesa só existe com a viagem em andamento: espera a criação e o início, se ainda não foram enviados.
       return { ...base, tipo: pedido.tipo, entidade: 'DESPESA', entidadeId: pedido.despesaId ?? novoId(),

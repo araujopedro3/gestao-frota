@@ -3,7 +3,7 @@ import { somar } from '../servicos/financas.ts'
 import type { Caminhao, Despesa, Recebimento, ViagemGestor } from '../servicos/operacao.ts'
 import type { BancoDoUsuario, OperacaoNaFila } from './banco.ts'
 import type { Campos, DadosNovaViagem } from './operacoes.ts'
-import { despesasComFila } from './visao.ts'
+import { despesasComFila, textoOuNulo } from './visao.ts'
 
 /**
  * A frota como o gestor vê no aparelho (Fase 6): último estado vindo do servidor + operações ainda na fila, na
@@ -121,7 +121,7 @@ export function viagensDoGestor(f: Frota): ViagemGestorLocal[] {
         pendente: true })
     } else if (op.tipo === 'FINALIZAR_VIAGEM' && v.status === 'EM_ANDAMENTO') {
       porId.set(v.id, { ...v, status: 'CONCLUIDA', kmFinal: Number(d.kmFinal), dataChegada: String(d.dataChegada),
-        pendente: true })
+        observacoesFinalizacao: textoOuNulo(d.observacao), pendente: true })
     } else if (op.tipo === 'CANCELAR_VIAGEM' && v.status !== 'CANCELADA' && v.status !== 'CONCLUIDA') {
       porId.set(v.id, { ...v, status: 'CANCELADA', motivoCancelamento: String(d.motivo), pendente: true })
     } else if (op.tipo === 'ALTERAR_VIAGEM') {

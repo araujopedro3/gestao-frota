@@ -444,6 +444,47 @@ class SincronizacaoIntegracaoTest {
 
     // ---------------------------------------------------------------- apoio
 
+    // ---------------------------------------------------------------- Fase 10, etapa 10.1
+
+    /** A observação de quem finaliza viaja offline e fica separada das observações do gestor. */
+    @Test
+    void observacaoDaFinalizacaoChegaPelaFila() throws Exception {
+        var m = c.motorista("Offline Observação");
+        String viagem = c.viagem(m, "6000.00").get("viagem").get("id").asString();
+        var iniciar = op(m, "INICIAR_VIAGEM", "VIAGEM", viagem, Map.of("kmInicial", 100_000,
+            "dataSaida", Cenario.hoje().toString()));
+        var finalizar = op(m, "FINALIZAR_VIAGEM", "VIAGEM", viagem, Map.of("kmFinal", 100_700,
+            "dataChegada", Cenario.hoje().toString(), "observacao", "  Pneu traseiro furou na volta.  "), iniciar);
+        JsonNode r = push(m, iniciar, finalizar);
+        assertThat(r.get(1).get("situacao").asString()).isEqualTo("ACEITA");
+
+        // A mesma finalização repetida (D-027) com outro texto: aceita sem efeito; vale a primeira observação.
+        var repetida = op(m, "FINALIZAR_VIAGEM", "VIAGEM", viagem, Map.of("kmFinal", 100_700,
+            "dataChegada", Cenario.hoje().toString(), "observacao", "Outro texto"));
+        assertThat(push(m, repetida).get(0).get("situacao").asString()).isEqualTo("ACEITA");
+
+        JsonNode doMotorista = api.ler(api.getCom(m.tokenAcesso(), "/api/motorista/viagens/" + viagem));
+        assertThat(doMotorista.get("observacoesFinalizacao").asString()).isEqualTo("Pneu traseiro furou na volta.");
+        JsonNode doGestor = api.ler(api.getCom(c.gestor(), "/api/gestor/viagens/" + viagem));
+        assertThat(doGestor.get("observacoesFinalizacao").asString()).isEqualTo("Pneu traseiro furou na volta.");
+        assertThat(doGestor.get("observacoes").isNull()).as("o campo do gestor não é tocado").isTrue();
+        JsonNode historico = api.ler(api.getCom(c.gestor(), "/api/gestor/viagens/" + viagem + "/historico"));
+        assertThat(historico.toString()).contains("Pneu traseiro furou na volta.");
+    }
+
+    /** Sem observação (aparelho com a versão antiga do aplicativo): continua funcionando, com o campo vazio. */
+    @Test
+    void finalizacaoSemObservacaoContinuaValendo() throws Exception {
+        var m = c.motorista("Offline Sem Observação");
+        String viagem = c.viagem(m, "6000.00").get("viagem").get("id").asString();
+        c.iniciar(m, viagem, 100_000);
+        var finalizar = op(m, "FINALIZAR_VIAGEM", "VIAGEM", viagem, Map.of("kmFinal", 100_500,
+            "dataChegada", Cenario.hoje().toString()));
+        assertThat(push(m, finalizar).get(0).get("situacao").asString()).isEqualTo("ACEITA");
+        JsonNode ficha = api.ler(api.getCom(m.tokenAcesso(), "/api/motorista/viagens/" + viagem));
+        assertThat(ficha.get("observacoesFinalizacao").isNull()).isTrue();
+    }
+
     Map<String, Object> op(ClienteApi.Sessao m, String tipo, String entidade, String entidadeId,
                            Map<String, Object> dados, Map<?, ?>... dependeDe) {
         Map<String, Object> op = new LinkedHashMap<>();

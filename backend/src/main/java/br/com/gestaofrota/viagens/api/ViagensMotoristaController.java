@@ -32,7 +32,7 @@ class ViagensMotoristaController {
     record InicioRequisicao(Integer kmInicial, LocalDate dataSaida, Instant ocorridoEm) {
     }
 
-    record FimRequisicao(Integer kmFinal, LocalDate dataChegada, Instant ocorridoEm) {
+    record FimRequisicao(Integer kmFinal, LocalDate dataChegada, Instant ocorridoEm, String observacao) {
     }
 
     private final ConsultaDeViagens consulta;
@@ -72,7 +72,7 @@ class ViagensMotoristaController {
                                           @RequestBody FimRequisicao r) {
         exigirData(r.dataChegada(), "a data de chegada");
         return AcaoDto.motorista(execucao.finalizar(ator, id, new ExecucaoDeViagens.Transicao(
-            ViagemDtos.km(r.kmFinal(), "KM final"), r.dataChegada(), null, r.ocorridoEm())));
+            ViagemDtos.km(r.kmFinal(), "KM final"), r.dataChegada(), null, r.ocorridoEm(), r.observacao())));
     }
 
     @GetMapping("/viagens/{id}/historico")

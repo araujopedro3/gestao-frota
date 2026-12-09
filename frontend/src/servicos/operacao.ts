@@ -48,6 +48,8 @@ export interface ViagemGestor {
   observacoes: string | null
   motivoCancelamento: string | null
   alertas: { id: string; kmInformado: number; kmEsperado: number | null; diferenca: number | null }[]
+  /** Fase 10: o que quem finalizou escreveu. Dados antigos do aparelho podem não ter o campo. */
+  observacoesFinalizacao?: string | null
 }
 
 export interface ViagemMotorista {
@@ -66,6 +68,8 @@ export interface ViagemMotorista {
   dataSaida: string | null
   dataChegada: string | null
   observacoes: string | null
+  /** Fase 10: o que quem finalizou escreveu. Dados antigos do aparelho podem não ter o campo. */
+  observacoesFinalizacao?: string | null
 }
 
 /** Resposta das ações: a viagem atualizada e os avisos que não impediram a operação. */

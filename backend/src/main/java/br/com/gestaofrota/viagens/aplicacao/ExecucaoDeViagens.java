@@ -31,7 +31,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class ExecucaoDeViagens {
 
     /** Pedido de transição. {@code noAparelho} é a hora do aparelho (informativa); a oficial é a do servidor. */
-    public record Transicao(int km, LocalDate data, String justificativa, Instant noAparelho) {
+    public record Transicao(int km, LocalDate data, String justificativa, Instant noAparelho, String observacao) {
+
+        /** Início (e finalização sem observação): a observação só existe ao finalizar. */
+        public Transicao(int km, LocalDate data, String justificativa, Instant noAparelho) {
+            this(km, data, justificativa, noAparelho, null);
+        }
     }
 
     private final ViagemRepositorio viagens;
@@ -111,14 +116,14 @@ public class ExecucaoDeViagens {
         }
         Instant agora = relogio.instant();
 
-        v.finalizar(t.km(), t.data(), ator.usuarioId(), agora, t.noAparelho());
+        v.finalizar(t.km(), t.data(), t.observacao(), ator.usuarioId(), agora, t.noAparelho());
         registrosKm.save(RegistroKm.final_(v.getCaminhaoId(), v.getId(), t.km(), ator.usuarioId(),
             ator.dispositivoId(), agora));
         caminhoes.registrarKmDeViagemConcluida(v.getCaminhaoId(), t.km());
         gravar(v);
 
         Map<String, Object> detalhes = detalhes("km", t.km(), "data", t.data().toString(),
-            "kmRodados", t.km() - v.getKmInicial());
+            "kmRodados", t.km() - v.getKmInicial(), "observacao", v.getObservacoesFinalizacao());
         emNomeDe(ator, t.justificativa(), detalhes);
         historico.registrar(v.getId(), v.getMotoristaId(), HistoricoDeViagens.Evento.FINALIZADA, detalhes,
             ator.usuarioId(), ator.dispositivoId());

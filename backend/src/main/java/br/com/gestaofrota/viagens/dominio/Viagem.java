@@ -99,6 +99,10 @@ public class Viagem extends EntidadeComIdAtribuido {
     @Column(length = 1000)
     private String observacoes;
 
+    /** Fase 10 (V6): o que quem finalizou escreveu ao finalizar. Separada de {@code observacoes}, que é do gestor. */
+    @Column(name = "observacoes_finalizacao", length = 1000)
+    private String observacoesFinalizacao;
+
     @Column(name = "motivo_cancelamento", length = 500)
     private String motivoCancelamento;
 
@@ -190,7 +194,7 @@ public class Viagem extends EntidadeComIdAtribuido {
     }
 
     /** V1, V2 e V13: KM final ≥ inicial e chegada ≥ saída. */
-    public void finalizar(int km, LocalDate data, UUID quem, Instant agora, Instant noAparelho) {
+    public void finalizar(int km, LocalDate data, String observacao, UUID quem, Instant agora, Instant noAparelho) {
         if (status != Status.EM_ANDAMENTO) {
             throw ErroAplicacao.regra("TRANSICAO_INVALIDA", "Só uma viagem em andamento pode ser finalizada.");
         }
@@ -198,7 +202,9 @@ public class Viagem extends EntidadeComIdAtribuido {
         exigirData(data, "a data de chegada");
         exigirKmFinalValido(kmInicial, km);
         exigirDatasValidas(dataSaida, data);
+        String obs = opcional(observacao, "a observação da finalização", 1000);
         kmFinal = km;
+        observacoesFinalizacao = obs;
         dataChegada = data;
         finalizadoEm = agora;
         finalizadoEmDispositivo = noAparelho;
@@ -383,6 +389,7 @@ public class Viagem extends EntidadeComIdAtribuido {
     public UUID getFinalizadoPor() { return finalizadoPor; }
     public Status getStatus() { return status; }
     public String getObservacoes() { return observacoes; }
+    public String getObservacoesFinalizacao() { return observacoesFinalizacao; }
     public String getMotivoCancelamento() { return motivoCancelamento; }
     public Instant getCanceladoEm() { return canceladoEm; }
     public long getVersao() { return versao; }

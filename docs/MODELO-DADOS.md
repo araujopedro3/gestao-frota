@@ -103,7 +103,8 @@
 | iniciado_em_dispositivo, finalizado_em_dispositivo | TIMESTAMPTZ NULL | aparelho |
 | iniciado_por, finalizado_por | UUID NULL | Diferente do motorista quando o gestor opera em nome dele (D-011) |
 | status | VARCHAR(12) | `PLANEJADA`, `EM_ANDAMENTO`, `CONCLUIDA`, `CANCELADA` |
-| observacoes | VARCHAR(1000) NULL | |
+| observacoes | VARCHAR(1000) NULL | Do gestor (criação e edição; campo com conflito na sincronização) |
+| observacoes_finalizacao | VARCHAR(1000) NULL | **V6, Fase 10 (D-048).** Escrita por quem finaliza; não é editada depois |
 | motivo_cancelamento, cancelado_por, cancelado_em | NULL | |
 | versao, criado_em, atualizado_em, criado_por, atualizado_por | | |
 
