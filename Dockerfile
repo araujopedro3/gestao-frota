@@ -10,7 +10,7 @@ COPY frontend/ ./
 RUN npm run build
 
 # 2) Back-end com o front-end embutido em /static
-FROM eclipse-temurin:21-jdk AS backend
+FROM eclipse-temurin:24-jdk AS backend
 WORKDIR /app
 COPY backend/.mvn .mvn
 COPY backend/mvnw backend/pom.xml ./
@@ -22,7 +22,7 @@ RUN sh ./mvnw -q -B package -DskipTests \
  && java -Djarmode=tools -jar target/gestao-frota.jar extract --destination /app/extraido
 
 # 3) Execução
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:24-jre
 RUN useradd --system --uid 10001 app
 COPY --from=backend /app/extraido /app
 WORKDIR /app
