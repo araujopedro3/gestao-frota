@@ -2,6 +2,8 @@
 
 O usuário entregou um prompt de backup automático, cifrado e verificável, o mesmo método já usado no Sistema-Loja (`../sistema-gestao-loja-roupas/docs/BACKUP.md`). Este documento confere esse método com o ambiente do gestao-frota e propõe as adaptações. **Não é o plano aprovado:** o plano da Fase 8 será apresentado e aprovado no início dela.
 
+> **Atualização (09/12/2026, plano aprovado):** o que foi implementado está em [BACKUP.md](BACKUP.md) e nas decisões D-039 a D-042. Diferenças em relação a esta análise: a etapa `Arquivos/` **não** foi escrita agora (decisão F: sem anexos até a Fase 10); um único papel `backup_frota` lê tudo e insere em `backups` (em vez de dois papéis); a restauração de verdade só acontece num banco vazio (D-040); não há trava em arquivo nem `copia-local` (o `concurrency` do Actions e o disparo manual do workflow fazem esses papéis).
+
 ## 1. Informações do sistema (confirmadas no projeto)
 
 | Item | gestao-frota |

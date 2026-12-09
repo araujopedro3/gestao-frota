@@ -50,6 +50,27 @@ class ArquiteturaTest {
     @ArchTest
     static final ArchRule relatoriosSoPelaAplicacao = soPelaAplicacao("relatorios");
 
+    @ArchTest
+    static final ArchRule backupSoPelaAplicacao = soPelaAplicacao("backup");
+
+    /**
+     * A ferramenta de backup roda fora do Spring (GitHub Actions): não usa outros módulos nem o Spring, e nenhuma
+     * classe do sistema a chama. Ela conversa com o banco só por JDBC e pelos programas pg_dump/pg_restore.
+     */
+    @ArchTest
+    static final ArchRule ferramentaDeBackupIsolada = noClasses()
+        .that().resideInAPackage("br.com.gestaofrota.backup.ferramenta..")
+        .should().dependOnClassesThat().resideInAnyPackage("org.springframework..", "br.com.gestaofrota.usuarios..",
+            "br.com.gestaofrota.frota..", "br.com.gestaofrota.viagens..", "br.com.gestaofrota.financeiro..",
+            "br.com.gestaofrota.sincronizacao..", "br.com.gestaofrota.relatorios..", "br.com.gestaofrota.auditoria..",
+            "br.com.gestaofrota.compartilhado..", "br.com.gestaofrota.backup.aplicacao..",
+            "br.com.gestaofrota.backup.api..");
+
+    @ArchTest
+    static final ArchRule ninguemChamaAFerramentaDeBackup = noClasses()
+        .that().resideOutsideOfPackage("br.com.gestaofrota.backup.ferramenta..")
+        .should().dependOnClassesThat().resideInAPackage("br.com.gestaofrota.backup.ferramenta..");
+
     /** Relatórios é só leitura e fica na ponta: nenhum módulo depende dele, e ele não chama casos de uso alheios. */
     @ArchTest
     static final ArchRule ninguemDependeDosRelatorios = noClasses()

@@ -31,4 +31,9 @@ Este sistema roda em **planos gratuitos**. Eles **não oferecem garantia de disp
 ## Backup
 - O backup depende de **agendamento externo** (GitHub Actions). Workflows agendados podem ser desativados pelo GitHub após 60 dias sem atividade no repositório.
 - Um backup só é considerado válido depois de um **teste de restauração** bem-sucedido.
+- **Ainda não configurado em produção** (09/12/2026): faltam as contas e os Secrets do dono (BACKUP.md §2). Até lá, o gestor vê a faixa "ainda não têm cópia de segurança".
+- Os dados de `sessoes` e `tentativas_login` não vão no backup (D-039): depois de uma restauração, todos entram de novo com a senha.
+- A restauração de verdade é feita num banco **novo e vazio** do Neon, e depois o endereço é trocado no Render (D-040). A ferramenta nunca sobrescreve um banco com dados.
+- O backup usa a conexão **direta** do Neon (sem `-pooler`), e cada execução acorda o banco por alguns minutos: menos de 1 CU-hora por mês.
+- Se o GitHub desligar o agendamento ou o Actions ficar fora do ar, o aviso só aparece depois de 36 h sem backup.
 - Restaurar um backup **invalida o cursor de sincronização** de todos os aparelhos, que então baixam tudo de novo sem perder as operações pendentes. Os aparelhos também **reenviam as operações confirmadas nos últimos 7 dias**, recuperando o que a restauração apagou (SINCRONIZACAO.md §4.4). Alterações feitas **direto no servidor**, sem passar por um aparelho que ainda as guarde (ex.: aparelho formatado depois do envio), se perdem.

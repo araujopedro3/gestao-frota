@@ -222,3 +222,37 @@ Critérios: peso, funcionamento offline, licença livre, manutenção ativa. **L
 - O painel não abre sem internet.
 - A ficha da viagem continua calculando no aparelho, também offline.
 - O Excel sai dos mesmos números da tela, gerados no servidor com o Apache POI.
+
+### D-039 — Sessões e tentativas de login ficam fora do backup
+**Decisão:** o pg_dump leva a **estrutura** de `sessoes` e `tentativas_login`, mas não os dados (`--exclude-table-data`). Todas as outras tabelas vão inteiras, inclusive `codigos_redefinicao`, que guarda os códigos de emergência do gestor.
+**Motivo:** um backup antigo restaurado não pode ressuscitar sessões já revogadas, como a de um aparelho revogado pelo gestor. Depois de uma restauração, todos entram de novo com a senha. As operações pendentes continuam no aparelho e são enviadas depois do login.
+
+### D-040 — Restauração de verdade só num banco vazio
+**Decisão:** o comando `restaurar` recusa um destino que já tenha qualquer tabela e exige `--confirmar` com o nome do banco de destino. A restauração roda numa única transação (`pg_restore --single-transaction`) e termina trocando a época de sincronização.
+**Motivo:** com essa regra, não existe caminho que apague a produção. O banco antigo continua intacto até o dono trocar o endereço no Render, e a troca pode ser desfeita. No Neon, criar um banco ou uma branch nova é gratuito.
+
+### D-041 — Resultado do backup no próprio banco, com um papel que só lê e insere
+**Decisão:**
+- A ferramenta grava cada execução na tabela `backups` (V5).
+- O sistema mostra ao gestor uma faixa vermelha quando: o backup nunca rodou; a última execução falhou; o último sucesso tem mais de 36 h; ou o último teste de restauração falhou.
+- Um único papel, `backup_frota`, faz as duas coisas: `pg_read_all_data` mais `INSERT` em `backups`, e nada além disso.
+- O gestor vê a etapa que falhou; a mensagem técnica fica só no log do Actions.
+
+**Motivo:**
+- O e-mail do GitHub depende de alguém ler a caixa de entrada; a faixa aparece no sistema que o gestor usa todo dia.
+- O limite de 36 h também pega o caso em que o GitHub desliga o agendamento depois de 60 dias sem commits.
+- No plano havia dois papéis (leitura e inserção). Um só reduz os Secrets à metade sem dar poder de alteração: o teste confere que UPDATE, DELETE, CREATE e INSERT em outras tabelas são recusados.
+
+### D-042 — Ferramenta de backup dentro do mesmo .jar, testada com pg_dump e rclone reais
+**Decisão:**
+- O código de backup do Sistema-Loja foi portado para `backup.ferramenta`: criptografia STREAM, pacote com manifesto, retenção, envio com `.parcial` e conferência de hash.
+- O que mudou: o MySQL foi trocado pelo PostgreSQL, e a configuração passou a vir só de variáveis `BACKUP_*`. A trava de execução e o agendador interno saíram, porque o `concurrency` e o `schedule` do Actions fazem esses papéis.
+- A ferramenta roda pelo mesmo `.jar`, com outra classe principal (`PropertiesLauncher`), e não usa Spring nem outros módulos (ArchUnit).
+- O pg_dump lê o instantâneo exportado por uma transação REPEATABLE READ. Na mesma transação, a ferramenta tira a "impressão digital" do banco: linhas por tabela, totais de despesas e recebimentos válidos, hash dos totais de cada viagem, maior `seq` e histórico do Flyway. A restauração só vale se a impressão do banco restaurado for idêntica.
+- Os testes usam PostgreSQL 17, pg_dump 17 e rclone de verdade; o "Drive" é um remote do tipo local. No CI as ferramentas são obrigatórias. No Windows sem cliente do PostgreSQL, o pg_dump roda num contêiner (`pg-docker.sh`).
+
+**Motivo:**
+- O prompt master manda reaproveitar a estratégia da loja depois de verificar a implementação real dela, e ela tinha testes de verdade.
+- "O arquivo chegou ao Drive" não prova nada; a impressão digital prova que os dados voltam iguais.
+
+**Consequência:** a conexão do backup precisa ser a **direta** do Neon (host sem `-pooler`), porque o instantâneo exige uma transação aberta. A ferramenta recusa o pooler com uma mensagem clara.

@@ -1,5 +1,5 @@
 # Integração contínua: testa back-end (PostgreSQL real via Testcontainers) e front-end a cada push e pull request.
-# O backup agendado (Fase 8) terá um workflow próprio.
+# O backup agendado (Fase 8) tem workflows próprios: backup.yml e restauracao.yml.
 name: CI
 
 on:
@@ -23,7 +23,14 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+      # Fase 8: os testes do backup usam o pg_dump 17 e o rclone de verdade. Aqui eles são OBRIGATÓRIOS: sem as
+      # ferramentas, o teste falha em vez de ser pulado.
+      - run: bash ../.github/scripts/instalar-ferramentas-backup.sh
       - run: sh ./mvnw -B verify
+        env:
+          BACKUP_TESTE_RCLONE: /usr/local/bin/rclone
+          BACKUP_TESTE_PG_BIN: /usr/lib/postgresql/17/bin
+          BACKUP_TESTE_OBRIGATORIO: 'true'
 
   frontend:
     runs-on: ubuntu-latest

@@ -1,0 +1,85 @@
+# Backup diário cifrado do banco (Fase 8, docs/BACKUP.md). Roda FORA do Render (que dorme e não tem disco
+# permanente): exporta o Neon com pg_dump 17, cifra com AES-256-GCM, envia ao Google Drive da conta B, baixa de
+# volta para conferir e só então aplica a retenção (7 diários, 4 semanais, 6 mensais).
+#
+# Falha = e-mail automático do GitHub para quem configurou o agendamento + faixa vermelha para o gestor no sistema.
+# Enquanto os Secrets não forem cadastrados, o workflow só avisa e termina sem erro (a faixa "ainda não tem cópia
+# de segurança" continua aparecendo para o gestor).
+name: Backup
+
+on:
+  schedule:
+    - cron: '0 5 * * *' # 05:00 UTC = 02:00 em Brasília (sem horário de verão). O GitHub pode atrasar alguns minutos.
+  workflow_dispatch: # "Run workflow" manual: ex.: antes de publicar uma migração arriscada.
+
+# Um backup (ou restauração) por vez; um disparo novo espera o anterior terminar em vez de cancelá-lo.
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Conferir se o backup já foi configurado
+        id: config
+        env:
+          BACKUP_CHAVE: ${{ secrets.BACKUP_CHAVE }}
+          BACKUP_ORIGEM_HOST: ${{ secrets.BACKUP_ORIGEM_HOST }}
+          BACKUP_ORIGEM_SENHA: ${{ secrets.BACKUP_ORIGEM_SENHA }}
+          RCLONE_TOKEN: ${{ secrets.RCLONE_DRIVE_TOKEN }}
+        run: |
+          faltando=""
+          for v in BACKUP_CHAVE BACKUP_ORIGEM_HOST BACKUP_ORIGEM_SENHA RCLONE_TOKEN; do
+            [ -n "${!v}" ] || faltando="$faltando $v"
+          done
+          if [ -n "$faltando" ]; then
+            echo "::warning title=Backup não configurado::Faltam os Secrets:$faltando (docs/BACKUP.md §2). Nada foi feito."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.config.outputs.ok == 'true'
+
+      - uses: actions/setup-java@v4
+        if: steps.config.outputs.ok == 'true'
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Instalar pg_dump 17 e rclone
+        if: steps.config.outputs.ok == 'true'
+        run: bash .github/scripts/instalar-ferramentas-backup.sh
+
+      - name: Gerar o .jar (a ferramenta de backup vai dentro dele)
+        if: steps.config.outputs.ok == 'true'
+        working-directory: backend
+        run: sh ./mvnw -B -q package -DskipTests
+
+      - name: Backup
+        if: steps.config.outputs.ok == 'true'
+        env:
+          BACKUP_CHAVE: ${{ secrets.BACKUP_CHAVE }}
+          BACKUP_ORIGEM_HOST: ${{ secrets.BACKUP_ORIGEM_HOST }}
+          BACKUP_ORIGEM_NOME: ${{ secrets.BACKUP_ORIGEM_NOME }}
+          BACKUP_ORIGEM_USUARIO: backup_frota
+          BACKUP_ORIGEM_SENHA: ${{ secrets.BACKUP_ORIGEM_SENHA }}
+          BACKUP_PG_BIN: /usr/lib/postgresql/17/bin
+          BACKUP_TRABALHO_DIRETORIO: ${{ runner.temp }}/backup
+          # Remote "drive_backup" do rclone definido só por variáveis (nenhum arquivo de configuração em disco).
+          RCLONE_CONFIG_DRIVE_BACKUP_TYPE: drive
+          RCLONE_CONFIG_DRIVE_BACKUP_SCOPE: drive.file
+          RCLONE_CONFIG_DRIVE_BACKUP_TOKEN: ${{ secrets.RCLONE_DRIVE_TOKEN }}
+          RCLONE_CONFIG_DRIVE_BACKUP_CLIENT_ID: ${{ secrets.RCLONE_DRIVE_CLIENT_ID }}
+          RCLONE_CONFIG_DRIVE_BACKUP_CLIENT_SECRET: ${{ secrets.RCLONE_DRIVE_CLIENT_SECRET }}
+        run: >
+          java -cp backend/target/gestao-frota.jar
+          -Dloader.main=br.com.gestaofrota.backup.ferramenta.FerramentaBackup
+          org.springframework.boot.loader.launch.PropertiesLauncher executar

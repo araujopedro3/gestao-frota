@@ -1,0 +1,118 @@
+# Restauração (Fase 8, docs/BACKUP.md §5 e §6).
+#
+# * Todo dia 1º (e quando disparado sem "confirmar"): TESTE de restauração. Baixa o backup mais recente do Google
+#   Drive, decifra, restaura num PostgreSQL 17 descartável criado só para este job, confere tabelas, linhas, totais
+#   das viagens e regras de consistência, e apaga tudo. A produção não é tocada. O resultado vai para a faixa do
+#   gestor (um teste que falha avisa, mesmo com os backups em dia).
+# * Restauração DE VERDADE: disparo manual com "confirmar" = nome do banco de destino, que precisa existir VAZIO no
+#   Neon, com os Secrets BACKUP_DESTINO_* apontando para ele. O banco atual nunca é apagado nem sobrescrito.
+name: Restauração
+
+on:
+  schedule:
+    - cron: '0 7 1 * *' # dia 1º, 04:00 em Brasília (depois do backup das 02:00)
+  workflow_dispatch:
+    inputs:
+      backup:
+        description: 'Backup: mais-recente ou o nome do arquivo (ex.: frota_20261201_020000.fbk)'
+        default: mais-recente
+        required: true
+      confirmar:
+        description: 'Vazio = só TESTE. Para restaurar DE VERDADE, digite o nome do banco de destino (vazio, no Neon).'
+        default: ''
+        required: false
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  restauracao:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    services:
+      # Servidor descartável do teste: existe só durante este job.
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: teste-descartavel
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - name: Conferir se o backup já foi configurado
+        id: config
+        env:
+          BACKUP_CHAVE: ${{ secrets.BACKUP_CHAVE }}
+          RCLONE_TOKEN: ${{ secrets.RCLONE_DRIVE_TOKEN }}
+        run: |
+          if [ -z "$BACKUP_CHAVE" ] || [ -z "$RCLONE_TOKEN" ]; then
+            echo "::warning title=Backup não configurado::Faltam os Secrets BACKUP_CHAVE e/ou RCLONE_DRIVE_TOKEN (docs/BACKUP.md §2)."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.config.outputs.ok == 'true'
+
+      - uses: actions/setup-java@v4
+        if: steps.config.outputs.ok == 'true'
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Instalar pg_restore 17 e rclone
+        if: steps.config.outputs.ok == 'true'
+        run: bash .github/scripts/instalar-ferramentas-backup.sh
+
+      - name: Gerar o .jar
+        if: steps.config.outputs.ok == 'true'
+        working-directory: backend
+        run: sh ./mvnw -B -q package -DskipTests
+
+      - name: Restaurar
+        if: steps.config.outputs.ok == 'true'
+        env:
+          BACKUP_CHAVE: ${{ secrets.BACKUP_CHAVE }}
+          # A origem só é usada para REGISTRAR o resultado do teste na tabela backups (faixa do gestor).
+          BACKUP_ORIGEM_HOST: ${{ secrets.BACKUP_ORIGEM_HOST }}
+          BACKUP_ORIGEM_NOME: ${{ secrets.BACKUP_ORIGEM_NOME }}
+          BACKUP_ORIGEM_USUARIO: backup_frota
+          BACKUP_ORIGEM_SENHA: ${{ secrets.BACKUP_ORIGEM_SENHA }}
+          BACKUP_TESTE_HOST: localhost
+          BACKUP_TESTE_NOME: postgres
+          BACKUP_TESTE_USUARIO: postgres
+          BACKUP_TESTE_SENHA: teste-descartavel
+          BACKUP_TESTE_SSL: disable
+          BACKUP_DESTINO_HOST: ${{ secrets.BACKUP_DESTINO_HOST }}
+          BACKUP_DESTINO_NOME: ${{ secrets.BACKUP_DESTINO_NOME }}
+          BACKUP_DESTINO_USUARIO: ${{ secrets.BACKUP_DESTINO_USUARIO }}
+          BACKUP_DESTINO_SENHA: ${{ secrets.BACKUP_DESTINO_SENHA }}
+          BACKUP_PG_BIN: /usr/lib/postgresql/17/bin
+          BACKUP_TRABALHO_DIRETORIO: ${{ runner.temp }}/backup
+          RCLONE_CONFIG_DRIVE_BACKUP_TYPE: drive
+          RCLONE_CONFIG_DRIVE_BACKUP_SCOPE: drive.file
+          RCLONE_CONFIG_DRIVE_BACKUP_TOKEN: ${{ secrets.RCLONE_DRIVE_TOKEN }}
+          RCLONE_CONFIG_DRIVE_BACKUP_CLIENT_ID: ${{ secrets.RCLONE_DRIVE_CLIENT_ID }}
+          RCLONE_CONFIG_DRIVE_BACKUP_CLIENT_SECRET: ${{ secrets.RCLONE_DRIVE_CLIENT_SECRET }}
+          # Entradas do disparo manual passam por variável (nunca interpoladas direto no script).
+          ENTRADA_BACKUP: ${{ inputs.backup || 'mais-recente' }}
+          ENTRADA_CONFIRMAR: ${{ inputs.confirmar }}
+        run: |
+          ferramenta() {
+            java -cp backend/target/gestao-frota.jar \
+              -Dloader.main=br.com.gestaofrota.backup.ferramenta.FerramentaBackup \
+              org.springframework.boot.loader.launch.PropertiesLauncher "$@"
+          }
+          if [ -z "$ENTRADA_CONFIRMAR" ]; then
+            ferramenta testar-restauracao --backup "$ENTRADA_BACKUP"
+          else
+            echo "::notice::Restauração DE VERDADE no banco '$ENTRADA_CONFIRMAR' (precisa estar vazio)."
+            ferramenta restaurar --backup "$ENTRADA_BACKUP" --confirmar "$ENTRADA_CONFIRMAR"
+          fi

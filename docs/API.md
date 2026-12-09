@@ -111,6 +111,9 @@ Paginação com `?pagina=0&tamanho=50` (máximo de 200). Filtros de período com
   - Erros 400: `PERIODO_OBRIGATORIO`, `PERIODO_INVERTIDO`, `PERIODO_LONGO` (mais de 60 meses). Motorista → 403.
 - `GET /painel/planilha` (mesmos parâmetros) → arquivo `.xlsx` com as abas Resumo, Mensal, Despesas por categoria, Por caminhão, Por motorista e Viagens. Dinheiro como número com formato de moeda.
 
+**Backup (Fase 8, D-041; só online):**
+- `GET /backup` → `{situacao (OK|NUNCA|FALHOU|ATRASADO), ultimoSucessoEm, ultimaExecucao {em, sucesso, etapa}, ultimoTesteRestauracao {em, sucesso, etapa}}`. `ATRASADO` = último sucesso há mais de 36 h; a falha mais recente tem prioridade. A mensagem técnica do erro **não** sai na API (fica no log do Actions). Motorista → 403.
+
 ---
 
 ## 4. Rotas do motorista (`/api/motorista/**`, papel MOTORISTA)

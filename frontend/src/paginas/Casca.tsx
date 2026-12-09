@@ -1,5 +1,6 @@
 import { useContext, useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
+import { AvisoDeBackup } from '../componentes/AvisoDeBackup.tsx'
 import { Botao } from '../componentes/ui.tsx'
 import { ContextoSincronizacao, type EstadoSincronizacao } from '../dados-locais/contexto.ts'
 import { ProvedorDeSincronizacao } from '../dados-locais/ProvedorDeSincronizacao.tsx'
@@ -75,6 +76,7 @@ function Moldura() {
         </nav>
       </header>
       {sync && <div className="print:hidden"><Indicador estado={sync.estado} sincronizarAgora={sync.sincronizarAgora} /></div>}
+      {usuario?.papel === 'GESTOR' && <AvisoDeBackup />}
       <main className="mx-auto flex max-w-3xl flex-col gap-6 px-5 py-8 print:max-w-none print:px-0 print:py-0">
         {confirmandoSaida && (
           <div role="alertdialog" aria-labelledby="t-saida" className="flex flex-col gap-3 border-l-8 border-sinal bg-white p-4">

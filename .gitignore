@@ -5,8 +5,13 @@
 *.dump
 *.sql.gz
 *.lbk
-backup/
-backups/
+*.fbk
+*.fbk.parcial
+# Pastas de cópias na raiz (ancoradas: o código do módulo backup/ e infra/backup/ são versionados).
+/backup/
+/backups/
+backup-trabalho/
+chave-backup*.txt
 rclone.conf
 
 # Java / Maven

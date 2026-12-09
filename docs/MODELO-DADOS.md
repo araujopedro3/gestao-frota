@@ -168,6 +168,9 @@ Retenção: **sem apagar**. Se uma linha `ACEITA` fosse removida, um reenvio tar
 ### 2.17 `log_sincronizacao` (§7.10)
 `id`, `usuario_id`, `dispositivo_id`, `tipo` (`PUSH`, `PULL`), `inicio`, `fim`, `resultado` (`OK`, `PARCIAL`, `ERRO`), `enviados`, `aceitos`, `rejeitados`, `conflitos`, `mensagens JSONB`. Retenção: 90 dias.
 
+### 2.18 `backups` (Fase 8, D-041)
+`id UUID DEFAULT gen_random_uuid()`, `tipo` (`BACKUP`, `TESTE_RESTAURACAO`), `sucesso`, `iniciado_em` (relógio do executor do Actions), `registrado_em DEFAULT now()` (relógio do banco: é o oficial), `arquivo`, `bytes`, `etapa` (obrigatória na falha), `mensagem` (até 500, sem segredos). Escrita só pela ferramenta de backup, com o papel `backup_frota` (`pg_read_all_data` + `INSERT` só aqui). Não entra na sincronização. Implementada em `V5__backups.sql`.
+
 ---
 
 ## 3. Índices para as consultas frequentes (§7)
