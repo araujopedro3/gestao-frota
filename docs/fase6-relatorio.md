@@ -1,6 +1,6 @@
 # Fase 6 — Offline do gestor e conflitos
 
-**Situação:** implementada e testada localmente em 08/12/2026, em dois commits locais (`25a205f` etapa 1, `358b56f` servidor da etapa 2) mais o commit do aparelho do gestor. **Ainda não publicada** no Render e **ainda não aprovada** pelo usuário.
+**Situação:** publicada no Render em 09/12/2026 (último commit `cc572eb`, CI verde). O usuário testou em produção. **Aprovada pelo usuário em 09/12/2026.** No teste, o usuário estranhou que o motorista não via as despesas da viagem; eram despesas lançadas pelo gestor, que pela regra não vão para o motorista (SINCRONIZACAO §4.3). O comportamento foi confirmado como correto.
 
 Decisões do plano (aprovado em 08/12/2026): (A) aprovar/desativar usuário, revogar aparelho, promover a gestor e ver a auditoria ficam só online; (B) resolver conflito exige conexão; (C) sem bibliotecas novas; (D) duas etapas: primeiro conflitos e Pendências da frota com o gestor online, depois o gestor offline. Decisões tomadas na implementação: D-031 a D-037.
 
@@ -103,4 +103,4 @@ Exemplo que guiou o desenho: o gestor muda o frete no celular, sem sinal, e o es
 
 ## 9. Situação
 
-Implementada e verificada localmente; **não publicada**; aguarda aprovação.
+Publicada, testada pelo usuário em produção e **aprovada em 09/12/2026**.

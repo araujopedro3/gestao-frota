@@ -9,11 +9,11 @@ Cada fase depende da aprovação da anterior. Legenda: ✅ concluída · 🟡 pa
 | 3 | Fundação técnica e autenticação | ✅ | Aprovada em 07/12/2026. Publicada no Render (42 testes no back-end, 15 no front-end; subida 31,7 s). [Relatório](fase3-relatorio.md) |
 | 4 | Gestão da frota e financeiro | ✅ | Aprovada em 08/12/2026, depois de testada pelo usuário em produção (66 testes no back-end, 24 no front-end). [Relatório](fase4-relatorio.md) |
 | 5 | Offline do motorista | ✅ | Aprovada em 08/12/2026, depois de testada pelo usuário em produção (82 testes no back-end, 49 no front-end, com as melhorias pedidas na aprovação). [Relatório](fase5-relatorio.md) |
-| 6 | Offline do gestor e conflitos | 🟡 | Etapas 1 e 2 implementadas e testadas localmente em 08/12/2026 (95 testes no back-end, 59 no front-end, roteiros no Chromium com a rede cortada). Falta publicar e a aprovação do usuário. [Relatório](fase6-relatorio.md) |
-| 7 | Painel e relatórios | ⏳ | |
+| 6 | Offline do gestor e conflitos | ✅ | Aprovada em 09/12/2026, depois de testada pelo usuário em produção (95 testes no back-end, 59 no front-end). [Relatório](fase6-relatorio.md) |
+| 7 | Painel e relatórios | 🟡 | Plano apresentado em 09/12/2026, aguardando aprovação. |
 | 8 | Backup e recuperação | ⏳ | |
 | 9 | PWA final e produção | ⏳ | |
-| 10 | Evoluções | ⏳ | Ver os [lembretes para o fim do projeto](#lembretes-para-o-fim-do-projeto). |
+| 10 | Evoluções | ⏳ | Ver os [lembretes para o fim do projeto](#lembretes-para-o-fim-do-projeto) e a [atualização pedida pelo usuário](fase10-atualizacao.md). |
 
 ## Lembretes para o fim do projeto
 
@@ -21,6 +21,7 @@ Pedidos do usuário em 08/12/2026, para tratar na reta final (Fases 9 e 10):
 - **Domínio curto** no lugar de `gestao-frota-j3n1.onrender.com`. Antes de registrar, pedir autorização, porque é um serviço pago.
 - **PWA no iOS:** conferir a instalação pelo Safari ("Adicionar à Tela de Início"), ícones e tela de abertura, e os limites do iOS (armazenamento, Service Worker e sincronização em segundo plano).
 - **Instalação no Android:** botão ou convite "Instalar aplicativo" e teste num celular de verdade.
+- **Atualização do sistema (09/12/2026):** regras, notificações, anexos, PDF da viagem, menu sanduíche e identidade visual nova. Pedido já filtrado contra o que existe em [fase10-atualizacao.md](fase10-atualizacao.md).
 
 ## O que já existe (07/12/2026)
 
