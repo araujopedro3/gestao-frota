@@ -467,3 +467,10 @@ D-056.
 ### 6. Pendência do dono
 Configurar no Render `VAPID_PUBLICA`, `VAPID_PRIVADA` e `VAPID_CONTATO`, que estão no arquivo de chaves gerado fora do repositório. Sem elas, a tela mostra "ainda não foram configuradas no servidor".
 
+
+### 7. Depois da publicação
+- **A publicação no Render deu certo:** o site serve a versão nova, a rota das notificações pede login e o service worker tem os eventos de push.
+- **O teste do GitHub falhou na primeira rodada,** antes dos testes, na instalação das ferramentas de backup.
+  - **Causa:** `rclone version | head -1` sob `pipefail`. O `head` fecha a leitura cedo, o rclone recebe SIGPIPE e o passo sai com o código 141. A falha é intermitente e também ameaçava o backup noturno, que usa o mesmo script.
+  - **Na segunda rodada do mesmo commit:** sucesso.
+  - **Correção:** trocar `head -1` por `awk 'NR == 1'`, que lê a saída inteira. Reproduzido localmente: com `head`, 141; com `awk`, 0.

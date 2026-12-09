@@ -26,5 +26,5 @@ echo "${RCLONE_SHA256}  ${pasta}/${arquivo}" | sha256sum -c -
 unzip -q "${pasta}/${arquivo}" -d "${pasta}"
 sudo install -m 0755 "${pasta}/rclone-${RCLONE_VERSAO}-linux-amd64/rclone" /usr/local/bin/rclone
 rm -rf "${pasta}"
-rclone version | head -1
+rclone version | awk 'NR == 1'   # awk lê tudo: com head, o rclone pode levar SIGPIPE (saída 141) sob pipefail
 
