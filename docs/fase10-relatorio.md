@@ -13,7 +13,7 @@ O pedido original, já filtrado, está em [fase10-atualizacao.md](fase10-atualiz
 | Etapa | Conteúdo | Situação |
 |---|---|---|
 | 10.1 | Menu sanduíche; observação e lembrete na finalização | ✅ Publicada e aprovada pelo usuário em 09/12/2026, depois de testada |
-| 10.2 | Categorias novas; multa com responsável | 🟡 Implementada e testada localmente; falta publicar |
+| 10.2 | Categorias novas; multa com responsável | 🟡 Publicada em 09/12/2026 (CI 48329669053 verde); aguardando o teste do usuário |
 | 10.3 | Coleta e destino detalhados; valor da carga | ⏳ |
 | 10.4 | Despesas visíveis ao motorista; consumo médio | ⏳ |
 | 10.5 | Identidade visual e logo | ⏳ |
@@ -148,5 +148,5 @@ Ver D-049. Os códigos são curtos para a coluna não precisar crescer, o respon
 - Um conflito no campo responsável (dois gestores trocando ao mesmo tempo) aparece em Decisões com o identificador do usuário, não com o nome. O mesmo já acontecia com o campo Motorista.
 
 ### 7. Pendências
-- Publicar e conferir em produção.
+- Publicada em 09/12/2026: CI verde e produção servindo a versão nova (a V7 foi aplicada, porque o servidor sobe validando as colunas). Falta o teste do usuário no aparelho.
 
