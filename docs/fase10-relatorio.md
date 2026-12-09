@@ -12,7 +12,7 @@ O pedido original, já filtrado, está em [fase10-atualizacao.md](fase10-atualiz
 
 | Etapa | Conteúdo | Situação |
 |---|---|---|
-| 10.1 | Menu sanduíche; observação e lembrete na finalização | Implementada e testada, aguardando aprovação e publicação |
+| 10.1 | Menu sanduíche; observação e lembrete na finalização | Publicada em 09/12/2026 (commit `37a5073`, CI verde), aguardando o seu teste |
 | 10.2 | Categorias novas; multa com responsável | ⏳ |
 | 10.3 | Coleta e destino detalhados; valor da carga | ⏳ |
 | 10.4 | Despesas visíveis ao motorista; consumo médio | ⏳ |
@@ -92,7 +92,7 @@ O teste de contrato fez o trabalho dele: o pull do motorista monta a viagem por 
 - Observado e fora do escopo: no Painel do celular, a fileira de períodos ("Últimos 6 meses") fica cortada à direita. Candidato para a 10.5 (identidade visual).
 
 ### 7. Pendências
-Publicação, que depende da sua autorização.
+Publicada em 09/12/2026: CI verde (159 testes, 0 pulados), front-end novo em produção e servidor no ar com a V6. Como o Hibernate valida as colunas na subida, o servidor não iniciaria sem a coluna nova. Falta o seu teste no celular (§8).
 
 ### 8. Como validar
 1. No celular, como **gestor**, toque em **Menu**. As abas, Alertas de KM, Minha conta e Sair devem estar lá.
