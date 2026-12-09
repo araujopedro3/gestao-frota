@@ -612,3 +612,22 @@ D-058.
 ### 7. Pendências
 - **Dono:** BACKUP.md §2 completo, incluindo a §2.6 (3 Secrets novos), além do Drive (ANEXOS-DRIVE.md).
 - **Limite aceito (D-058):** religar os arquivos num Drive novo não é automático. A falha da cópia dos anexos aparece no GitHub, não na faixa do gestor.
+
+## Complementos depois da 10.8b (sem depender do Drive)
+
+Pedidos pelo dono em 09/12/2026. Só testes e conferências: **nenhum código do sistema mudou**.
+
+1. **Fileira de períodos do Painel no celular** (observada na 10.1): conferida no Chromium com 390 px. Os botões de período quebram de linha e aparecem inteiros, e a página não rola para o lado. O que passa da tela são só as tabelas "Por caminhão" e "Por motorista", dentro da própria caixa de rolagem, como foi decidido. **Resolvido desde a 10.5.**
+2. **Teste da migração do banco local v1 → v2** (Fase 6), que faltava pela regra da SINCRONIZACAO §2.3: um banco da versão 1, com um registro na fila, abre na versão atual com a fila e as viagens intactas e com as tabelas do gestor vazias.
+3. **Notificações (pendência da 10.7):**
+   - `sw.test.ts` carrega o próprio `sw/sw.js` com um ambiente falso:
+     - o push vira notificação com o caminho da viagem;
+     - o push vazio ou estragado ainda mostra uma notificação;
+     - o toque com o app aberto traz a janela para frente e vai para a viagem;
+     - o toque com o app fechado abre uma janela;
+     - um endereço de outro site é ignorado. Com essa proteção retirada de propósito, o teste falha.
+   - **Chromium real:** uma mensagem de push entregue ao service worker pelo DevTools virou a notificação "Viagem iniciada", com o caminho `/viagens/<id>`. O reenvio com a mesma etiqueta substituiu a anterior.
+   - As URLs geradas pelo servidor (`/minhas-viagens/<id>` e `/viagens/<id>`) batem com as rotas do app.
+   - **Continua sem teste:** o toque físico na notificação do iPhone (depende do VAPID configurado).
+
+**Front-end: 163 testes**, build e oxlint sem avisos.

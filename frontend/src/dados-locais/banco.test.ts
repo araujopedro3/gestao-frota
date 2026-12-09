@@ -40,6 +40,28 @@ describe('migração do banco local (SINCRONIZACAO.md §2.3)', () => {
     for (const n of await Dexie.getDatabaseNames()) await Dexie.delete(n)
   })
 
+  it('versão 1 → 2 (Fase 6): a fila do motorista sobrevive e as tabelas do gestor nascem vazias', async () => {
+    // Um celular da Fase 5, ainda na versão 1, com um registro sem sinal esperando envio.
+    const antigo = new Dexie('frota-u-m0')
+    antigo.version(1).stores({
+      viagens: 'id, status', despesas: 'id, viagemId', historico: 'id, viagemId',
+      fila: '++ordem, &id, entidadeId, viagemId', confirmadas: 'id, confirmadaEm', pendencias: 'id, recebidaEm', meta: 'chave',
+    })
+    await antigo.open()
+    await antigo.table('fila').add({ id: 'op1', entidade: 'VIAGEM', entidadeId: 'v1', viagemId: 'v1', tentativas: 1 })
+    await antigo.table('viagens').put({ id: 'v1', status: 'EM_ANDAMENTO' })
+    antigo.close()
+
+    const banco = bancoDo('m0')
+    await banco.open()
+    expect(banco.verno).toBe(3)
+    expect((await banco.fila.toArray()).map((o) => o.id)).toEqual(['op1'])
+    expect((await banco.viagens.get('v1'))?.status).toBe('EM_ANDAMENTO')
+    expect(await banco.recebimentos.count()).toBe(0)
+    await banco.caminhoes.put({ id: 'c1' } as never)
+    expect(await banco.caminhoes.count()).toBe(1)
+  })
+
   it('versão 2 → 3 (10.8b): a fila, as pendências e os dados sobrevivem, e a fila de anexos nasce vazia', async () => {
     // Um aparelho ainda na versão 2, com uma operação esperando envio e uma recusada.
     const antigo = new Dexie('frota-u-m1')
