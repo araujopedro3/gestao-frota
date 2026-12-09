@@ -176,6 +176,18 @@ class AutenticacaoIntegracaoTest {
         api.getCom(novo, "/api/eu").andExpect(status().isOk());
     }
 
+    /**
+     * Abas do mesmo navegador dividem o cookie: se outra pessoa entrar numa aba, a renovação da outra aba devolve o
+     * token DESSA pessoa. A resposta diz de quem é o token, para a aba perceber a troca e não gravar os dados de uma
+     * pessoa no banco local de outra (correção da 10.5).
+     */
+    @Test
+    void renovacaoDizDeQuemEOToken() throws Exception {
+        var motorista = api.entrar(novoMotoristaAtivo(), ClienteApi.SENHA);
+        var r = api.ler(api.renovar(motorista.renovacao()).andExpect(status().isOk()));
+        assertThat(r.get("usuarioId").asString()).isEqualTo(motorista.usuarioId().toString());
+    }
+
     @Test
     void renovacaoRotacionaOsTokens() throws Exception {
         var s = api.entrar(novoMotoristaAtivo(), ClienteApi.SENHA);

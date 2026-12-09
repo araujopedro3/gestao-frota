@@ -46,8 +46,11 @@ export interface Pendencia {
 }
 
 export interface Meta {
-  /** papel: de quem são os dados guardados. Se a pessoa for promovida, o aparelho baixa tudo de novo. */
-  chave: 'cursor' | 'ultimaSincronizacao' | 'papel'
+  /**
+   * papel: de quem são os dados guardados. Se a pessoa for promovida, o aparelho baixa tudo de novo.
+   * recarga: marca de "já baixou tudo de novo" depois de uma correção que exigiu isso (ver sincronizacao.ts).
+   */
+  chave: 'cursor' | 'ultimaSincronizacao' | 'papel' | 'recarga'
   valor: string
 }
 
@@ -90,6 +93,19 @@ export class BancoDoUsuario extends Dexie {
       caminhoes: 'id',
       usuarios: 'id',
     })
+    // Outra aba apagou este banco (o gestor saiu, D-043): esta conexão fecha SEM reabrir sozinha. O padrão do Dexie
+    // reabriria no próximo acesso e recriaria o banco vazio, que então podia ser preenchido com a sessão de outra
+    // pessoa (correção da 10.5). O Dexie chama os ouvintes do último para o primeiro; devolver false impede o
+    // tratamento padrão (que fecharia permitindo reabrir). Atualização de versão segue o padrão.
+    this.on('versionchange', (ev) => {
+      if (ev.newVersion) return
+      this.close({ disableAutoOpen: true })
+      abertos.delete(this.usuarioId)
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent(EVENTO_BANCO_APAGADO, { detail: this.usuarioId }))
+      }
+      return false
+    })
   }
 
   /** As tabelas que vêm do servidor (podem ser apagadas e baixadas de novo, ao contrário da fila). */
@@ -97,6 +113,9 @@ export class BancoDoUsuario extends Dexie {
     return [this.viagens, this.despesas, this.historico, this.recebimentos, this.caminhoes, this.usuarios]
   }
 }
+
+/** Avisa a interface desta aba que outra aba apagou o banco de {@code detail} (a pessoa saiu da conta lá). */
+export const EVENTO_BANCO_APAGADO = 'frota:banco-apagado'
 
 const abertos = new Map<string, BancoDoUsuario>()
 

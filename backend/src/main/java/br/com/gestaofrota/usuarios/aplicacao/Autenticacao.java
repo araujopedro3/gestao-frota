@@ -117,7 +117,7 @@ public class Autenticacao {
      * Troca o token de renovação por um par novo (rotação). Se receber um token já trocado fora da tolerância, alguém
      * copiou o token: a sessão inteira é revogada (detecção de reuso, docs/SEGURANCA.md §1.4).
      */
-    public ParDeTokens renovar(String tokenRenovacao) {
+    public Renovacao renovar(String tokenRenovacao) {
         if (tokenRenovacao == null || tokenRenovacao.isBlank()) {
             throw sessaoInvalida();
         }
@@ -130,14 +130,14 @@ public class Autenticacao {
                 if (!s.ativa() || s.renovacaoExpirada(agora) || !contaEAparelhoAtivos(s)) {
                     return Resultado.INVALIDA;
                 }
-                return new Resultado(sessoes.rotacionar(s));
+                return new Resultado(sessoes.rotacionar(s), s.getUsuarioId());
             }
             Optional<Sessao> anterior = sessoesRepositorio.findByRenovacaoAnteriorHash(hash);
             if (anterior.isPresent() && anterior.get().ativa()) {
                 Sessao s = anterior.get();
                 if (s.dentroDaToleranciaDeReuso(agora, config.toleranciaReuso()) && !s.renovacaoExpirada(agora)
                     && contaEAparelhoAtivos(s)) {
-                    return new Resultado(sessoes.rotacionar(s));
+                    return new Resultado(sessoes.rotacionar(s), s.getUsuarioId());
                 }
                 s.revogar(Sessao.MotivoRevogacao.REUSO_DETECTADO, agora);
                 auditoria.registrar(Auditoria.Registro.de(s.getUsuarioId(), s.getDispositivoId(), "SESSAO", s.getId(),
@@ -150,7 +150,14 @@ public class Autenticacao {
         if (resultado.tokens() == null) {
             throw sessaoInvalida();
         }
-        return resultado.tokens();
+        return new Renovacao(resultado.tokens(), resultado.usuarioId());
+    }
+
+    /**
+     * Tokens novos e DE QUEM são. Abas do mesmo navegador dividem o cookie: se outra pessoa entrou numa aba, a
+     * renovação feita na outra devolve a sessão dessa pessoa, e o aplicativo precisa perceber a troca.
+     */
+    public record Renovacao(ParDeTokens tokens, UUID usuarioId) {
     }
 
     /** Encerra a sessão do token de renovação informado. Sem token, ou com token desconhecido, não faz nada. */
@@ -198,7 +205,7 @@ public class Autenticacao {
             "Sua sessão expirou. Entre novamente.");
     }
 
-    private record Resultado(ParDeTokens tokens) {
-        static final Resultado INVALIDA = new Resultado(null);
+    private record Resultado(ParDeTokens tokens, UUID usuarioId) {
+        static final Resultado INVALIDA = new Resultado(null, null);
     }
 }

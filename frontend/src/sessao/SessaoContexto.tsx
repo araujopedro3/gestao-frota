@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { apagarDadosSeNadaPendente, esquecerConexao, lembrarPerfil, perfilParaAbrirOffline } from '../dados-locais/banco.ts'
-import { ApiErro, aoExpirarSessao, api, definirToken, renovarSessao, sairDaSessao } from '../servicos/api.ts'
+import { EVENTO_BANCO_APAGADO, apagarDadosSeNadaPendente, esquecerConexao, lembrarPerfil, perfilParaAbrirOffline } from '../dados-locais/banco.ts'
+import { ApiErro, aoExpirarSessao, api, definirDono, definirToken, renovarSessao, sairDaSessao } from '../servicos/api.ts'
 import { dadosDoAparelho } from '../servicos/aparelho.ts'
 import { Contexto } from './contexto.ts'
 import type { UsuarioLogado } from './tipos.ts'
@@ -23,6 +23,7 @@ export function ProvedorDeSessao({ children }: { children: ReactNode }) {
       try {
         if (await renovarSessao()) {
           const eu = await api<UsuarioLogado>('GET', '/eu')
+          definirDono(eu.id)
           await lembrarPerfil(eu).catch(() => undefined)
           if (ativo) setUsuario({ id: eu.id, nome: eu.nome, papel: eu.papel })
         }
@@ -31,6 +32,7 @@ export function ProvedorDeSessao({ children }: { children: ReactNode }) {
         // guardados no aparelho. A sincronização renova a sessão sozinha quando a internet voltar.
         if (e instanceof ApiErro && e.status === 0) {
           const perfil = await perfilParaAbrirOffline().catch(() => null)
+          if (perfil) definirDono(perfil.id)
           if (ativo && perfil) setUsuario({ id: perfil.id, nome: perfil.nome, papel: perfil.papel })
         }
       } finally {
@@ -41,17 +43,35 @@ export function ProvedorDeSessao({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => {
-    aoExpirarSessao(() => {
+    aoExpirarSessao((motivo) => {
       // A fila NÃO é apagada: fica no banco deste usuário e é enviada quando ele entrar de novo.
-      setAviso('Sua sessão expirou. Entre de novo; o que estiver guardado neste aparelho será enviado.')
+      setAviso(motivo === 'OUTRA_CONTA'
+        ? 'Outra conta entrou neste aparelho, em outra aba. Entre de novo para continuar; o que estiver guardado aqui será enviado.'
+        : 'Sua sessão expirou. Entre de novo; o que estiver guardado neste aparelho será enviado.')
       setUsuario(null)
     })
     return () => aoExpirarSessao(null)
   }, [])
 
+  // A pessoa saiu da conta em OUTRA aba, que apagou o banco local dela: esta aba também sai (correção da 10.5).
+  const idAtual = usuario?.id
+  useEffect(() => {
+    if (!idAtual) return
+    const aoApagar = (e: Event) => {
+      if ((e as CustomEvent<string>).detail !== idAtual) return
+      definirToken(null)
+      definirDono(null)
+      setAviso('Você saiu desta conta em outra aba. Entre de novo para continuar.')
+      setUsuario(null)
+    }
+    window.addEventListener(EVENTO_BANCO_APAGADO, aoApagar)
+    return () => window.removeEventListener(EVENTO_BANCO_APAGADO, aoApagar)
+  }, [idAtual])
+
   const entrar = useCallback(async (email: string, senha: string) => {
     const r = await api<RespostaLogin>('POST', '/auth/login', { email, senha, dispositivo: dadosDoAparelho() })
     definirToken(r.tokenAcesso)
+    definirDono(r.usuario.id)
     await lembrarPerfil(r.usuario).catch(() => undefined)
     // Pede ao navegador para não apagar o banco local quando faltar espaço (a fila offline mora lá).
     void navigator.storage?.persist?.().catch(() => false)

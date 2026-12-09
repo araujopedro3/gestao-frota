@@ -43,7 +43,18 @@ public class ConsultaDeAlteracoes {
     public record Item(Entidade entidade, UUID id, Tipo tipo, Object dados) {
     }
 
-    public record Pagina(String cursor, boolean temMais, List<Item> alteracoes) {
+    /**
+     * {@code usuarioId}: para quem é a página. O aparelho confere com o dono do banco local antes de gravar (abas
+     * que dividem o cookie podem trocar de conta por baixo; correção da 10.5).
+     */
+    public record Pagina(String cursor, boolean temMais, List<Item> alteracoes, UUID usuarioId) {
+        Pagina(String cursor, boolean temMais, List<Item> alteracoes) {
+            this(cursor, temMais, alteracoes, null);
+        }
+
+        Pagina para(UUID usuario) {
+            return new Pagina(cursor, temMais, alteracoes, usuario);
+        }
     }
 
     public record Perfil(UUID id, String nome) {
@@ -75,6 +86,10 @@ public class ConsultaDeAlteracoes {
 
     @Transactional(readOnly = true)
     public Pagina buscar(UsuarioAutenticado ator, String cursor) {
+        return paginaDe(ator, cursor).para(ator.usuarioId());
+    }
+
+    private Pagina paginaDe(UsuarioAutenticado ator, String cursor) {
         UUID epoca = alteracoes.epoca();
         boolean gestor = ator.ehGestor();
         if (cursor == null || cursor.isBlank()) {

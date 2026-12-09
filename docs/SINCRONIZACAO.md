@@ -248,6 +248,7 @@ Continua em todas as entidades. Ele protege contra duas **transações do servid
 | Logout | Encerra a sessão no servidor, se houver conexão. **Não apaga** a outbox nem as pendências. Se houver operações pendentes, avisa: "N operações ficarão guardadas neste aparelho até você entrar de novo" |
 | Outro usuário entra no mesmo aparelho (cenário I) | Exige conexão. Abre o banco **dele**; o banco do anterior continua intacto e fechado |
 | O dono anterior volta | Faz login, o aplicativo reabre o banco dele, e a fila retoma de onde parou |
+| Duas abas no mesmo navegador e troca de conta (correção da 10.5, D-053) | As abas dividem o cookie. A renovação diz de quem é o token: a aba que esperava outra pessoa não usa o token e volta para a entrada ("Outra conta entrou neste aparelho"). Cada página do pull diz para quem é, e o aparelho não grava no banco de outra pessoa. Quando uma aba apaga o banco do gestor ao sair, as outras abas fecham esse banco **sem reabrir** e também saem ("Você saiu desta conta em outra aba") |
 | Aparelho perdido | O gestor revoga o aparelho, o que revoga as sessões dele; o próximo push vindo de lá é recusado. **Operações que nunca foram enviadas se perdem com o aparelho** (LIMITACOES.md) |
 | Armazenamento apagado pelo sistema ou pelo usuário | O aplicativo pede `navigator.storage.persist()` no primeiro login. Se mesmo assim os dados sumirem, o aparelho volta como uma instalação nova. Para reduzir o risco, o aplicativo **avisa quando há operações não enviadas há mais de 24 h** |
 

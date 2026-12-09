@@ -310,3 +310,31 @@ Ver D-052. Sem migração e sem mudança no back-end.
   - a coluna presa ganhou uma cor própria e sempre opaca (`bg-fixa`). No vidro do computador, os números não aparecem mais por baixo dela ao rolar.
 - **Evidência:** capturas com a tabela rolada para o lado no celular e no computador; 125 testes, build e oxlint sem erros.
 
+### 9. Defeito em produção: troca de conta com duas abas (09/12/2026)
+- **Relato do usuário:** depois que o motorista fez uma viagem e o gestor voltou ao mesmo iPhone, a viagem não aparecia, a aba Viagens ficava em branco e Caminhões vazio.
+- **Banco de produção (Neon), consultas só de leitura, autorizadas pelo dono:**
+  - 8 migrações aplicadas;
+  - 3 viagens consistentes e todas as operações aceitas;
+  - nenhum conflito;
+  - registros de sincronização presentes.
+
+  **O banco estava íntegro.**
+- **Causa (reproduzida com duas abas no Chromium, com a renovação por cookie funcionando como em produção):**
+  - a renovação devolveu o token do motorista para a aba que mostrava o gestor;
+  - o Dexie recriou o banco do gestor apagado;
+  - a sincronização gravou os dados do motorista no banco do gestor.
+
+  Ver D-053.
+- **Correção:**
+  - servidor: `usuarioId` na renovação e no pull;
+  - app: conferência do dono, banco apagado que não reabre, saída com aviso nas outras abas e recarga única dos aparelhos afetados.
+- **Testes:**
+  - back-end: **177, 0 falhas, 0 pulados** (+2: renovação e pull dizem de quem são);
+  - front-end: **132** (+8: token de outra conta recusado, página de outra pessoa não gravada, banco apagado não recriado e aviso às outras abas, recarga única com e sem internet);
+  - build e oxlint sem erros;
+  - a mesma reprodução com duas abas, depois da correção: banco do gestor certo (viagens no formato do gestor e caminhão presente), Viagens e Caminhões abrem, e a outra aba vai para a entrada com "Você saiu desta conta em outra aba".
+- **Não testado:**
+  - no navegador, o caso em que a aba recebe o token de outra conta sem o banco ter sido apagado (coberto por teste de componente);
+  - a recarga única num aparelho real afetado (coberta por teste de componente);
+  - Safari/iPhone.
+

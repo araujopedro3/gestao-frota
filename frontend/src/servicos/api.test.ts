@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { aoExpirarSessao, api, ApiErro, definirToken } from './api.ts'
+import { aoExpirarSessao, api, ApiErro, definirDono, definirToken } from './api.ts'
 
 /** Resposta falsa de fetch. Aqui o alvo é a lógica do cliente; a API real é testada no back-end com PostgreSQL. */
 function resposta(status: number, corpo?: unknown): Response {
@@ -19,6 +19,7 @@ describe('cliente da API', () => {
     fetchFalso.mockReset()
     vi.unstubAllGlobals()
     aoExpirarSessao(null)
+    definirDono(null)
   })
 
   it('envia o token no cabeçalho Authorization', async () => {
@@ -62,6 +63,29 @@ describe('cliente da API', () => {
 
     await expect(api('GET', '/eu')).rejects.toMatchObject({ status: 401, codigo: 'NAO_AUTENTICADO' })
     expect(perdeu).toHaveBeenCalledOnce()
+  })
+
+  it('renovação de OUTRA conta (outra aba entrou com outra pessoa): não usa o token e avisa a troca', async () => {
+    const perdeu = vi.fn()
+    aoExpirarSessao(perdeu)
+    definirDono('gestor-1')
+    fetchFalso
+      .mockResolvedValueOnce(resposta(401, {}))
+      .mockResolvedValueOnce(resposta(200, { tokenAcesso: 'token-do-motorista', usuarioId: 'motorista-9' }))
+
+    await expect(api('GET', '/sync/pull')).rejects.toMatchObject({ status: 401 })
+    expect(perdeu).toHaveBeenCalledWith('OUTRA_CONTA')
+    // A chamada NÃO foi repetida com o token da outra pessoa.
+    expect(fetchFalso).toHaveBeenCalledTimes(2)
+  })
+
+  it('renovação da mesma conta segue normalmente', async () => {
+    definirDono('gestor-1')
+    fetchFalso
+      .mockResolvedValueOnce(resposta(401, {}))
+      .mockResolvedValueOnce(resposta(200, { tokenAcesso: 'token-novo', usuarioId: 'gestor-1' }))
+      .mockResolvedValueOnce(resposta(200, { ok: true }))
+    expect(await api('GET', '/eu')).toEqual({ ok: true })
   })
 
   it('não tenta renovar quando o próprio login falha', async () => {

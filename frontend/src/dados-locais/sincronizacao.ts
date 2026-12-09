@@ -44,7 +44,16 @@ interface Pagina {
   cursor: string
   temMais: boolean
   alteracoes: Alteracao[]
+  /** Para quem o servidor montou a página (desde a correção da 10.5). */
+  usuarioId?: string
 }
+
+/**
+ * Sobe quando uma correção exige que os aparelhos baixem tudo de novo. 10.5.1: abas que dividiam o cookie podiam
+ * gravar os dados de uma pessoa no banco de outra (viagens no formato errado, caminhões faltando). Na primeira
+ * rodada, os dados vindos do servidor são apagados e baixados de novo; a fila fica.
+ */
+const RECARGA = '10.5.1'
 
 export interface Relatorio {
   enviadas: number
@@ -59,9 +68,10 @@ export interface Relatorio {
 export async function sincronizar(banco: BancoDoUsuario, chamar: Chamada = api, papel?: string): Promise<Relatorio> {
   const r: Relatorio = { enviadas: 0, recusadas: 0, adiadas: 0, recebidas: 0, avisos: {} }
   if (papel) await conferirPapel(banco, papel)
+  const recarregar = (await banco.meta.get('recarga'))?.valor !== RECARGA
   await enviarFila(banco, chamar, r)
   try {
-    await receber(banco, chamar, r)
+    await receber(banco, chamar, r, recarregar)
   } catch (e) {
     if (!(e instanceof ApiErro) || e.status !== 410) throw e
     // 410: o cursor não serve mais. Se o banco do servidor foi restaurado de um backup, as operações dos últimos
@@ -71,7 +81,7 @@ export async function sincronizar(banco: BancoDoUsuario, chamar: Chamada = api, 
       await reenviarConfirmadas(banco, chamar, r)
     }
     await apagarDadosDoServidor(banco)
-    await receber(banco, chamar, r)
+    await receber(banco, chamar, r, recarregar)
   }
   const limite = new Date(Date.now() - DIAS_DE_CONFIRMADAS * 86_400_000).toISOString()
   await banco.confirmadas.where('confirmadaEm').below(limite).delete()
@@ -159,19 +169,33 @@ function viagemDe(op: Operacao): string {
 
 // ------------------------------------------------------------------ recebimento
 
-async function receber(banco: BancoDoUsuario, chamar: Chamada, r: Relatorio): Promise<void> {
+/**
+ * {@code recarregar}: baixa do zero e troca os dados vindos do servidor na MESMA transação da primeira página. Sem
+ * internet, nada é apagado (o motorista na estrada continua vendo as viagens dele).
+ */
+async function receber(banco: BancoDoUsuario, chamar: Chamada, r: Relatorio, recarregar = false): Promise<void> {
+  let limpar = recarregar
   for (;;) {
-    const cursor = (await banco.meta.get('cursor'))?.valor
+    const cursor = limpar ? undefined : (await banco.meta.get('cursor'))?.valor
     const pagina = await chamar<Pagina>('GET', `/sync/pull${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`,
       undefined, LIMITE_MS)
+    if (pagina.usuarioId && pagina.usuarioId !== banco.usuarioId) {
+      // A sessão desta aba virou a de outra pessoa: nada é gravado (correção da 10.5).
+      throw new Error('Os dados recebidos são de outra conta. Entre de novo neste aparelho.')
+    }
     // Página e cursor na MESMA transação: se o aplicativo fechar no meio, a próxima rodada recomeça desta página.
     await banco.transaction('rw', [...banco.tabelasDoServidor(), banco.meta], async () => {
+      if (limpar) {
+        await Promise.all(banco.tabelasDoServidor().map((t) => t.clear()))
+        await banco.meta.put({ chave: 'recarga', valor: RECARGA })
+      }
       for (const a of pagina.alteracoes) {
         r.recebidas++
         await aplicar(banco, a, r)
       }
       await banco.meta.put({ chave: 'cursor', valor: pagina.cursor })
     })
+    limpar = false
     if (!pagina.temMais) return
   }
 }

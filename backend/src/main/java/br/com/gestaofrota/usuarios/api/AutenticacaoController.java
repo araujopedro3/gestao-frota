@@ -64,7 +64,8 @@ class AutenticacaoController {
     record LoginResposta(String tokenAcesso, Instant expiraEm, UsuarioLogado usuario) {
     }
 
-    record RenovacaoResposta(String tokenAcesso, Instant expiraEm) {
+    /** {@code usuarioId}: de quem é o token (correção da 10.5: abas que dividem o cookie). */
+    record RenovacaoResposta(String tokenAcesso, Instant expiraEm, UUID usuarioId) {
     }
 
     record RedefinicaoRequisicao(@NotBlank @Size(max = 254) String email, @NotBlank @Size(max = 40) String codigo,
@@ -110,18 +111,19 @@ class AutenticacaoController {
                                               @RequestHeader(name = CABECALHO_CSRF, required = false) String csrf,
                                               HttpServletRequest req) {
         exigirMesmaOrigem(csrf, req);
-        ParDeTokens t;
+        Autenticacao.Renovacao r;
         try {
-            t = autenticacao.renovar(token);
+            r = autenticacao.renovar(token);
         } catch (ErroAplicacao e) {
             // Cookie inválido é apagado, para o aplicativo não insistir com ele.
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                 .header(HttpHeaders.SET_COOKIE, cookie("", Duration.ZERO))
                 .body(TratadorDeErros.problema(HttpStatus.UNAUTHORIZED, e.codigo(), e.getMessage()));
         }
+        ParDeTokens t = r.tokens();
         return ResponseEntity.ok()
             .header(HttpHeaders.SET_COOKIE, cookie(t.renovacao(), Duration.between(Instant.now(), t.renovacaoExpiraEm())))
-            .body(new RenovacaoResposta(t.acesso(), t.acessoExpiraEm()));
+            .body(new RenovacaoResposta(t.acesso(), t.acessoExpiraEm(), r.usuarioId()));
     }
 
     @PostMapping("/sair")

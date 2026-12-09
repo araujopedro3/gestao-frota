@@ -7,6 +7,9 @@
  * - Em 401, tenta renovar UMA vez e repete a chamada. Renovações simultâneas são unificadas: duas renovações
  *   paralelas com o mesmo cookie pareceriam, para o servidor, um token copiado (detecção de reuso).
  * - Toda chamada tem tempo limite: o Render free pode levar mais de 30 s para acordar.
+ * - A renovação confere de QUEM é o token (correção da 10.5). Abas do mesmo navegador dividem o cookie: se outra
+ *   pessoa entrou numa aba, a renovação feita na outra devolveria a sessão dela. Essa aba não usa o token e volta
+ *   para a tela de entrada, em vez de gravar os dados de uma pessoa no banco local de outra.
  */
 export class ApiErro extends Error {
   readonly status: number
@@ -25,10 +28,19 @@ const LIMITE_PADRAO_MS = 20_000
 
 let tokenAcesso: string | null = null
 let renovacaoEmAndamento: Promise<boolean> | null = null
-let aoPerderSessao: (() => void) | null = null
+/** Por que a sessão desta aba acabou: expirou de vez, ou outra conta entrou neste navegador. */
+export type MotivoDaPerda = 'EXPIRADA' | 'OUTRA_CONTA'
+let aoPerderSessao: ((motivo: MotivoDaPerda) => void) | null = null
+/** De quem esta aba é. Nulo antes de saber (abertura do aplicativo): aí a renovação aceita qualquer dono. */
+let dono: string | null = null
+let contaTrocada = false
 
 export function definirToken(token: string | null): void {
   tokenAcesso = token
+}
+
+export function definirDono(usuarioId: string | null): void {
+  dono = usuarioId
 }
 
 export function temToken(): boolean {
@@ -36,7 +48,7 @@ export function temToken(): boolean {
 }
 
 /** Chamado quando a sessão acaba de vez (renovação recusada): a interface volta para a tela de entrada. */
-export function aoExpirarSessao(callback: (() => void) | null): void {
+export function aoExpirarSessao(callback: ((motivo: MotivoDaPerda) => void) | null): void {
   aoPerderSessao = callback
 }
 
@@ -79,7 +91,14 @@ export function renovarSessao(): Promise<boolean> {
         tokenAcesso = null
         return false
       }
-      tokenAcesso = ((await r.json()) as { tokenAcesso: string }).tokenAcesso
+      const corpo = (await r.json()) as { tokenAcesso: string; usuarioId?: string }
+      if (dono && corpo.usuarioId && corpo.usuarioId !== dono) {
+        // O cookie agora é de outra pessoa (entrou em outra aba). O cookie fica: ele é da outra aba.
+        tokenAcesso = null
+        contaTrocada = true
+        return false
+      }
+      tokenAcesso = corpo.tokenAcesso
       return true
     }
     renovacaoEmAndamento = (async () => {
@@ -103,7 +122,10 @@ async function responder(metodo: Metodo, caminho: string, corpo: unknown, limite
     if (await renovarSessao()) {
       resposta = await enviar(metodo, caminho, corpo, limiteMs)
     } else {
-      aoPerderSessao?.()
+      const motivo: MotivoDaPerda = contaTrocada ? 'OUTRA_CONTA' : 'EXPIRADA'
+      contaTrocada = false
+      dono = null
+      aoPerderSessao?.(motivo)
     }
   }
   if (!resposta.ok) throw await erroDe(resposta)
@@ -140,6 +162,7 @@ export async function sairDaSessao(): Promise<void> {
     await enviar('POST', '/auth/sair', undefined, 8_000, { 'X-Frota-Csrf': '1' })
   } finally {
     tokenAcesso = null
+    dono = null
   }
 }
 

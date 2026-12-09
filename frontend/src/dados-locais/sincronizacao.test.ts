@@ -1,14 +1,16 @@
+// @vitest-environment jsdom
 import 'fake-indexeddb/auto'
 import { afterEach, describe, expect, it } from 'vitest'
 import { ApiErro } from '../servicos/api.ts'
-import { BancoDoUsuario, bancoDo, fecharTodos } from './banco.ts'
+import Dexie from 'dexie'
+import { BancoDoUsuario, EVENTO_BANCO_APAGADO, apagarDadosSeNadaPendente, bancoDo, fecharTodos } from './banco.ts'
 import { enfileirar, type Operacao, type Pedido, type ResultadoOperacao } from './operacoes.ts'
 import { sincronizar, type Chamada } from './sincronizacao.ts'
 
 /** Servidor de mentira: decide o resultado de cada operação e entrega páginas de pull pré-montadas. */
 function servidor(opcoes: {
   decidir?: (op: Operacao) => Partial<ResultadoOperacao>
-  paginas?: { cursor: string; temMais: boolean; alteracoes: unknown[] }[]
+  paginas?: { cursor: string; temMais: boolean; alteracoes: unknown[]; usuarioId?: string }[]
   pullFalha?: ApiErro
 }) {
   const enviados: Operacao[][] = []
@@ -135,6 +137,64 @@ describe('ciclo de sincronização', () => {
     expect(s.enviados.flat().map((o) => o.id)).toEqual([a.id])
     expect(s.cursores).toEqual(['antigo', null])
     expect(await b.viagens.count()).toBe(0)
+  })
+
+  it('página do pull de OUTRA pessoa não é gravada (abas que dividem o cookie, correção da 10.5)', async () => {
+    const banco = novoBanco()
+    const { chamar } = servidor({ paginas: [{ cursor: 'c1', temMais: false, usuarioId: 'outra-pessoa',
+      alteracoes: [{ entidade: 'VIAGEM', id: 'v1', tipo: 'ATUALIZADA', dados: { id: 'v1', status: 'PLANEJADA' } }] }] })
+    await expect(sincronizar(banco, chamar, 'GESTOR')).rejects.toThrow(/outra conta/)
+    expect(await banco.viagens.count()).toBe(0)
+    expect(await banco.meta.get('cursor')).toBeUndefined()
+  })
+
+  it('página do próprio dono é gravada', async () => {
+    const banco = novoBanco()
+    const { chamar } = servidor({ paginas: [{ cursor: 'c1', temMais: false, usuarioId: banco.usuarioId,
+      alteracoes: [{ entidade: 'VIAGEM', id: 'v1', tipo: 'ATUALIZADA', dados: { id: 'v1', status: 'PLANEJADA' } }] }] })
+    await sincronizar(banco, chamar, 'GESTOR')
+    expect(await banco.viagens.count()).toBe(1)
+  })
+
+  it('aparelho afetado: na primeira rodada da versão nova, baixa tudo de novo e mantém a fila', async () => {
+    const banco = novoBanco()
+    // Estado deixado pelo defeito: viagem no formato errado, nenhum caminhão e cursor já avançado.
+    await banco.viagens.put({ id: 'velha', status: 'CONCLUIDA' } as never)
+    await banco.meta.put({ chave: 'cursor', valor: 'cursor-do-motorista' })
+    await banco.meta.put({ chave: 'papel', valor: 'GESTOR' })
+    await enfileirar(banco, iniciar(), autor(banco))
+    const { chamar, cursores } = servidor({ decidir: () => ({ situacao: 'ADIADA' }), paginas: [{ cursor: 'c1', temMais: false,
+      alteracoes: [{ entidade: 'CAMINHAO', id: 'k1', tipo: 'ATUALIZADA', dados: { id: 'k1', placa: 'ABC1234' } }] }] })
+    await sincronizar(banco, chamar, 'GESTOR')
+    expect(cursores[0]).toBeNull()                         // recomeçou do zero
+    expect(await banco.viagens.get('velha')).toBeUndefined()
+    expect(await banco.caminhoes.count()).toBe(1)
+    expect(await banco.fila.count()).toBe(1)               // a fila não se perde
+    // Só uma vez: a rodada seguinte continua do cursor.
+    await sincronizar(banco, chamar, 'GESTOR')
+    expect(cursores[1]).toBe('c1')
+  })
+
+  it('aparelho afetado SEM internet: a recarga espera, nada é apagado', async () => {
+    const banco = novoBanco()
+    await banco.viagens.put({ id: 'minha', status: 'EM_ANDAMENTO' } as never)
+    const chamar: Chamada = async () => { throw new ApiErro(0, 'SEM_CONEXAO', 'Sem conexão') }
+    await expect(sincronizar(banco, chamar, 'MOTORISTA')).rejects.toMatchObject({ codigo: 'SEM_CONEXAO' })
+    expect(await banco.viagens.get('minha')).toBeDefined()
+    expect(await banco.meta.get('recarga')).toBeUndefined()
+  })
+
+  it('banco apagado ao sair NÃO é recriado por outra aba que ainda o tinha aberto', async () => {
+    const id = `teste-aba-${Date.now()}`
+    const avisos: string[] = []
+    window.addEventListener(EVENTO_BANCO_APAGADO, (e) => avisos.push((e as CustomEvent<string>).detail))
+    const outraAba = new BancoDoUsuario(id)          // a conexão da outra aba
+    await outraAba.meta.put({ chave: 'papel', valor: 'GESTOR' })
+    await bancoDo(id).meta.count()                    // esta aba também abriu
+    expect(await apagarDadosSeNadaPendente(id)).toBe(true)
+    await expect(outraAba.viagens.put({ id: 'x', status: 'PLANEJADA' } as never)).rejects.toThrow()
+    expect(await Dexie.exists(`frota-u-${id}`)).toBe(false)
+    expect(avisos).toEqual([id])
   })
 
   it('cada usuário tem o próprio banco: a fila de um não aparece para o outro', async () => {

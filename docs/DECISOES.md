@@ -316,3 +316,16 @@ Critérios: peso, funcionamento offline, licença livre, manutenção ativa. **L
 - **Marca:** desenho próprio (caminhão em traço claro, ladrilho grafite com contorno turquesa e um trecho de estrada), no espírito do ladrilho do Lavacar, sem copiar o carro dele. Gera também os ícones do aplicativo instalado.
 - **Contraste:** os pares de cor principais ficam entre 4,66:1 e 11,25:1 (WCAG AA). A placa do caminhão fica sempre branca com letras pretas, em qualquer tema.
 
+### D-053 — Abas que dividem o cookie não misturam contas (correção depois da 10.5)
+- **Problema (09/12/2026, iPhone do dono):** gestor e motorista no mesmo Safari, com mais de uma aba aberta. O gestor saiu numa aba, o que apagou o banco local dele (D-043), e o motorista entrou. Duas coisas aconteceram na outra aba, que ainda mostrava o gestor:
+  - o Dexie **recriou** o banco do gestor;
+  - a renovação pelo cookie devolveu o token **do motorista**, sem a aba perceber.
+
+  A sincronização baixou os dados do motorista para dentro do banco do gestor e avançou o cursor. Resultado: viagens no formato do motorista (a tela de Viagens caía com `TypeError`), nenhum caminhão e "Tudo enviado". O banco do servidor estava íntegro (conferido só com leitura). O defeito foi reproduzido com duas abas no Chromium.
+- **Correção:**
+  - `/api/auth/renovar` devolve `usuarioId`. A aba compara com a dona dela e, se for outra pessoa, não usa o token e volta para a entrada;
+  - o pull devolve `usuarioId`, e o aparelho não grava página de outra pessoa;
+  - o banco apagado por outra aba fecha sem reabrir (o ouvinte de `versionchange` devolve `false` e impede o padrão do Dexie), e a aba sai da conta com aviso.
+- **Aparelhos já afetados:** uma recarga única (`meta.recarga = 10.5.1`). Na primeira rodada com internet, os dados vindos do servidor são trocados pelos novos **na mesma transação da primeira página**. Sem internet, nada é apagado; a fila nunca é apagada.
+- **Risco coberto também no sentido inverso:** uma aba do motorista que recebesse o token do gestor guardaria dados financeiros no armazenamento do aparelho. As mesmas conferências impedem isso.
+

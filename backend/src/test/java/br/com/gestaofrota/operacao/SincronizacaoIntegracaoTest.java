@@ -52,6 +52,20 @@ class SincronizacaoIntegracaoTest {
     // ---------------------------------------------------------------- push
 
     /** Cenário A: um dia inteiro offline (iniciar, duas despesas, finalizar) chega num lote só. */
+    /**
+     * Cada página do pull diz para quem ela é. O aparelho recusa gravar no banco de uma pessoa a página de outra
+     * (abas que dividem o cookie; correção da 10.5).
+     */
+    @Test
+    void pullDizParaQuemEAPagina() throws Exception {
+        var m = c.motorista("Dono do Pull");
+        var g = c.gestorNoAparelho();
+        assertThat(api.ler(api.getCom(m.tokenAcesso(), "/api/sync/pull").andExpect(status().isOk()))
+            .get("usuarioId").asString()).isEqualTo(m.usuarioId().toString());
+        assertThat(api.ler(api.getCom(g.tokenAcesso(), "/api/sync/pull").andExpect(status().isOk()))
+            .get("usuarioId").asString()).isEqualTo(g.usuarioId().toString());
+    }
+
     @Test
     void diaInteiroOfflineEntraEmUmLote() throws Exception {
         var m = c.motorista("Offline A");
