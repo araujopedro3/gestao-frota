@@ -11,7 +11,7 @@ Cada fase depende da aprovação da anterior. Legenda: ✅ concluída · 🟡 pa
 | 5 | Offline do motorista | ✅ | Aprovada em 08/12/2026, depois de testada pelo usuário em produção (82 testes no back-end, 49 no front-end, com as melhorias pedidas na aprovação). [Relatório](fase5-relatorio.md) |
 | 6 | Offline do gestor e conflitos | ✅ | Aprovada em 09/12/2026, depois de testada pelo usuário em produção (95 testes no back-end, 59 no front-end). [Relatório](fase6-relatorio.md) |
 | 7 | Painel e relatórios | 🟡 | Plano apresentado em 09/12/2026, aguardando aprovação. |
-| 8 | Backup e recuperação | ⏳ | |
+| 8 | Backup e recuperação | ⏳ | Pedido de backup do usuário já analisado e adaptado ao ambiente: [fase8-backup.md](fase8-backup.md). |
 | 9 | PWA final e produção | ⏳ | |
 | 10 | Evoluções | ⏳ | Ver os [lembretes para o fim do projeto](#lembretes-para-o-fim-do-projeto) e a [atualização pedida pelo usuário](fase10-atualizacao.md). |
 

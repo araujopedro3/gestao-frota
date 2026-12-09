@@ -59,7 +59,7 @@ O usuário entregou um prompt de atualização ("Atualização do sistema de ges
 7. **Anexos:**
    - Comprovantes de despesas (gestor e motorista).
    - Comprovantes de recebimentos (só o gestor).
-   - Decisão de armazenamento: o disco do Render se apaga a cada reinício, e o Neon gratuito tem 0,5 GB. Precisa de um serviço de arquivos, a aprovar.
+   - Decisão de armazenamento: o disco do Render se apaga a cada reinício, e o Neon gratuito tem 0,5 GB. Proposta do usuário (09/12/2026): Google Drive de uma conta A, com o backup numa conta B. Análise em [fase8-backup.md §4](fase8-backup.md#4-sobre-os-anexos-no-drive-pergunta-do-usuário-em-09122026).
 8. **Comprovante PDF da viagem finalizada:**
    - versão do motorista, sem nada financeiro restrito;
    - versão do gestor, completa, com resultado e referências dos anexos;
