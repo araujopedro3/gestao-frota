@@ -16,7 +16,7 @@ O pedido original, já filtrado, está em [fase10-atualizacao.md](fase10-atualiz
 | 10.2 | Categorias novas; multa com responsável | ✅ Publicada e aprovada pelo usuário em 09/12/2026 |
 | 10.3 | Coleta e destino detalhados; valor da carga | ✅ Publicada e aprovada pelo usuário em 09/12/2026 |
 | 10.4 | Despesas visíveis ao motorista; consumo médio | ✅ Publicada e aprovada pelo usuário em 09/12/2026 |
-| 10.5 | Identidade visual e logo | 🟡 Implementada localmente; aguardando aprovação para publicar |
+| 10.5 | Identidade visual e logo | 🟡 Publicada em 09/12/2026 (CI 48348742212 verde); aguardando o teste do usuário |
 | 10.6 | Comprovante PDF e Excel da viagem | ⏳ |
 | 10.7 | Notificações (Web Push) | ⏳ |
 | 10.8 | Anexos no Google Drive | ⏳ (depende das contas do dono) |
@@ -300,5 +300,5 @@ Ver D-052. Sem migração e sem mudança no back-end.
 - Nas capturas de página inteira, o fundo com brilhos aparece só na altura da janela. No uso normal ele fica fixo atrás do conteúdo.
 
 ### 7. Pendências
-- Aprovação para publicar.
+- Publicada em 09/12/2026: CI verde e produção servindo a versão nova, com as fontes (`font/woff2`), o ícone novo e as fontes no cache offline. Falta o teste do usuário no aparelho.
 
