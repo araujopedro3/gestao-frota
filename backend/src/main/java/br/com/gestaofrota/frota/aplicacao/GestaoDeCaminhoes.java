@@ -9,6 +9,7 @@ import br.com.gestaofrota.usuarios.aplicacao.UsuarioAutenticado;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
+import br.com.gestaofrota.compartilhado.dominio.Dinheiro;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.HashMap;
@@ -59,6 +60,17 @@ public class GestaoDeCaminhoes {
         return caminhoes.findAllByOrderByAtivoDescPlacaAsc().stream().map(CaminhaoResumo::de).toList();
     }
 
+    /** Pull do gestor (Fase 6). */
+    @Transactional(readOnly = true)
+    public List<UUID> idsParaSincronizacao() {
+        return caminhoes.findAll(org.springframework.data.domain.Sort.by("id")).stream().map(Caminhao::getId).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<CaminhaoResumo> porIds(java.util.Collection<UUID> ids) {
+        return ids.isEmpty() ? List.of() : caminhoes.findAllById(ids).stream().map(CaminhaoResumo::de).toList();
+    }
+
     @Transactional(readOnly = true)
     public CaminhaoResumo buscar(UsuarioAutenticado ator, UUID id) {
         ator.exigirGestor();
@@ -98,6 +110,48 @@ public class GestaoDeCaminhoes {
             "EDICAO").comAntesEDepois(antes, retrato(c)));
         alteracoes.registrar(RegistroDeAlteracoes.Entidade.CAMINHAO, c.getId(), null);
         return CaminhaoResumo.de(c);
+    }
+
+    /**
+     * Edição vinda da sincronização, com valor-base por campo ({@code placa, modelo, ano, capacidadeKg}). Caminhão
+     * não tem tela de conflitos: se outro aparelho mudou o mesmo campo, a edição é RECUSADA, com os valores atuais
+     * na mensagem, e vai para as pendências de quem editou.
+     */
+    @Transactional
+    public CaminhaoResumo editarPorCampos(UsuarioAutenticado ator, UUID id,
+                                          Map<String, br.com.gestaofrota.compartilhado.aplicacao.CamposComBase.Campo> campos) {
+        ator.exigirGestor();
+        Caminhao c = encontrar(id);
+        Map<String, String> atual = new java.util.LinkedHashMap<>();
+        atual.put("placa", c.getPlaca());
+        atual.put("modelo", c.getModelo());
+        atual.put("ano", String.valueOf(c.getAno()));
+        atual.put("capacidadeKg", Dinheiro.texto(c.getCapacidadeKg()));
+        for (String nome : campos.keySet()) {
+            if (!atual.containsKey(nome)) {
+                throw ErroAplicacao.dadosInvalidos("CAMPO_DESCONHECIDO", "Campo desconhecido: " + nome + ".");
+            }
+        }
+        var r = br.com.gestaofrota.compartilhado.aplicacao.CamposComBase.combinar(atual, campos,
+            java.util.Set.of("ano", "capacidadeKg"));
+        if (r.temConflito()) {
+            throw ErroAplicacao.regra("CAMINHAO_ALTERADO", "Outra pessoa alterou este caminhão enquanto você estava"
+                + " sem conexão (" + String.join(", ", r.conflitos().stream().map(x -> x.campo()).toList())
+                + "). Confira os dados atuais e edite de novo.");
+        }
+        if (r.aplicar().isEmpty()) {
+            return CaminhaoResumo.de(c);
+        }
+        Map<String, String> novo = new java.util.LinkedHashMap<>(atual);
+        novo.putAll(r.aplicar());
+        int ano;
+        try {
+            ano = Integer.parseInt(String.valueOf(novo.get("ano")));
+        } catch (NumberFormatException e) {
+            throw ErroAplicacao.dadosInvalidos("ANO_INVALIDO", "Ano inválido.");
+        }
+        return editar(ator, id, c.getVersao(), new DadosCaminhao(novo.get("placa"), novo.get("modelo"), ano,
+            Dinheiro.ler(novo.get("capacidadeKg"), "capacidadeKg"), null));
     }
 
     /** C5: com viagem em andamento, o caminhão não pode ser desativado. A linha fica bloqueada durante a conferência. */

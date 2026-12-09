@@ -1,5 +1,6 @@
 package br.com.gestaofrota.sincronizacao.aplicacao;
 
+import br.com.gestaofrota.compartilhado.aplicacao.FormatoDoGestor;
 import br.com.gestaofrota.compartilhado.aplicacao.RegistroDeAlteracoes;
 import br.com.gestaofrota.compartilhado.aplicacao.RegistroDeAlteracoes.Entidade;
 import br.com.gestaofrota.compartilhado.dominio.ErroAplicacao;
@@ -51,14 +52,22 @@ public class ConsultaDeAlteracoes {
     private record Posicao(UUID epoca, boolean inicial, long seq, int deslocamento) {
     }
 
+    private static final List<Entidade> ORDEM_DO_GESTOR = List.of(Entidade.USUARIO, Entidade.CAMINHAO,
+        Entidade.VIAGEM, Entidade.DESPESA, Entidade.RECEBIMENTO, Entidade.HISTORICO_VIAGEM);
+
     private final RegistroDeAlteracoes alteracoes;
     private final ViagensParaSincronizacao viagens;
     private final DespesasParaSincronizacao despesas;
     private final UsuariosParaOutrosModulos usuarios;
+    /** Ordem da primeira carga do gestor: pessoas e caminhões antes das viagens que os citam. */
+    private final List<FormatoDoGestor> formatosDoGestor;
 
     ConsultaDeAlteracoes(RegistroDeAlteracoes alteracoes, ViagensParaSincronizacao viagens,
-                         DespesasParaSincronizacao despesas, UsuariosParaOutrosModulos usuarios) {
+                         DespesasParaSincronizacao despesas, UsuariosParaOutrosModulos usuarios,
+                         List<FormatoDoGestor> formatosDoGestor) {
         this.alteracoes = alteracoes;
+        this.formatosDoGestor = formatosDoGestor.stream()
+            .sorted(java.util.Comparator.comparingInt(f -> ORDEM_DO_GESTOR.indexOf(f.entidade()))).toList();
         this.viagens = viagens;
         this.despesas = despesas;
         this.usuarios = usuarios;
@@ -66,14 +75,11 @@ public class ConsultaDeAlteracoes {
 
     @Transactional(readOnly = true)
     public Pagina buscar(UsuarioAutenticado ator, String cursor) {
-        if (!ator.ehMotorista()) {
-            // O pull do gestor (dados administrativos completos) chega com o offline do gestor, na Fase 6.
-            throw new ErroAplicacao(ErroAplicacao.Categoria.PERMISSAO_NEGADA, "SINCRONIZACAO_SO_MOTORISTA",
-                "A sincronização offline do gestor ainda não está disponível.");
-        }
         UUID epoca = alteracoes.epoca();
+        boolean gestor = ator.ehGestor();
         if (cursor == null || cursor.isBlank()) {
-            return primeiraCarga(ator.usuarioId(), new Posicao(epoca, true, alteracoes.seqAtual(), 0));
+            Posicao inicio = new Posicao(epoca, true, alteracoes.seqAtual(), 0);
+            return gestor ? primeiraCargaDoGestor(inicio) : primeiraCarga(ator.usuarioId(), inicio);
         }
         Posicao p = ler(cursor);
         if (!p.epoca().equals(epoca)) {
@@ -85,7 +91,64 @@ public class ConsultaDeAlteracoes {
         if (p.seq() > alteracoes.seqAtual()) {
             throw cursorInvalido();
         }
+        if (gestor) {
+            return p.inicial() ? primeiraCargaDoGestor(p) : incrementalDoGestor(p);
+        }
         return p.inicial() ? primeiraCarga(ator.usuarioId(), p) : incremental(ator.usuarioId(), p);
+    }
+
+    // ------------------------------------------------------------------ gestor (Fase 6)
+
+    /**
+     * Primeira carga do gestor: a frota inteira, no formato das rotas online do gestor. Os IDs são listados de novo a
+     * cada página (a lista é estável: ordem por entidade e por ID); o que for criado durante a carga chega depois,
+     * no incremental a partir do {@code seq} anotado no início, como no motorista.
+     */
+    private Pagina primeiraCargaDoGestor(Posicao p) {
+        List<Map.Entry<Entidade, UUID>> visiveis = new ArrayList<>();
+        for (FormatoDoGestor f : formatosDoGestor) {
+            f.todos().forEach(id -> visiveis.add(Map.entry(f.entidade(), id)));
+        }
+        int fim = Math.min(p.deslocamento() + TAMANHO_DA_PAGINA, visiveis.size());
+        List<Map.Entry<Entidade, UUID>> pagina = p.deslocamento() >= visiveis.size()
+            ? List.of() : visiveis.subList(p.deslocamento(), fim);
+        boolean temMais = fim < visiveis.size();
+        Posicao proxima = temMais ? new Posicao(p.epoca(), true, p.seq(), fim) : new Posicao(p.epoca(), false, p.seq(), 0);
+        return new Pagina(escrever(proxima), temMais, montarDoGestor(pagina));
+    }
+
+    private Pagina incrementalDoGestor(Posicao p) {
+        List<RegistroDeAlteracoes.Alteracao> linhas = alteracoes.todas(p.seq(), TAMANHO_DA_PAGINA + 1);
+        boolean temMais = linhas.size() > TAMANHO_DA_PAGINA;
+        if (temMais) {
+            linhas = linhas.subList(0, TAMANHO_DA_PAGINA);
+        }
+        Map<String, Map.Entry<Entidade, UUID>> unicas = new LinkedHashMap<>();
+        for (var a : linhas) {
+            String chave = a.entidade() + ":" + a.id();
+            unicas.remove(chave);
+            unicas.put(chave, Map.entry(a.entidade(), a.id()));
+        }
+        long ultimo = linhas.isEmpty() ? p.seq() : linhas.getLast().seq();
+        return new Pagina(escrever(new Posicao(p.epoca(), false, ultimo, 0)), temMais,
+            montarDoGestor(List.copyOf(unicas.values())));
+    }
+
+    private List<Item> montarDoGestor(List<Map.Entry<Entidade, UUID>> chaves) {
+        Map<Entidade, Set<UUID>> porTipo = chaves.stream().collect(Collectors.groupingBy(Map.Entry::getKey,
+            Collectors.mapping(Map.Entry::getValue, Collectors.toSet())));
+        Map<Entidade, Map<UUID, Object>> estados = new LinkedHashMap<>();
+        for (FormatoDoGestor f : formatosDoGestor) {
+            Set<UUID> ids = porTipo.getOrDefault(f.entidade(), Set.of());
+            estados.put(f.entidade(), ids.isEmpty() ? Map.of() : f.buscar(ids));
+        }
+        List<Item> itens = new ArrayList<>();
+        for (var c : chaves) {
+            Object dados = estados.getOrDefault(c.getKey(), Map.of()).get(c.getValue());
+            itens.add(dados == null ? new Item(c.getKey(), c.getValue(), Tipo.REMOVIDA, null)
+                : new Item(c.getKey(), c.getValue(), Tipo.ATUALIZADA, dados));
+        }
+        return itens;
     }
 
     // ------------------------------------------------------------------ primeira carga

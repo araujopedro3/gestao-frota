@@ -82,6 +82,20 @@ public class RegistroDeAlteracoes {
             .list();
     }
 
+    /** Todas as alterações depois de {@code seq}: o gestor vê a frota inteira (pull do gestor, Fase 6). */
+    @Transactional(readOnly = true)
+    public List<Alteracao> todas(long depoisDe, int limite) {
+        return jdbc.sql("""
+                SELECT seq, entidade, entidade_id, motorista_id, motorista_anterior_id
+                  FROM alteracoes WHERE seq > :seq ORDER BY seq LIMIT :limite
+                """)
+            .param("seq", depoisDe).param("limite", limite)
+            .query((rs, i) -> new Alteracao(rs.getLong("seq"), Entidade.valueOf(rs.getString("entidade")),
+                rs.getObject("entidade_id", UUID.class), rs.getObject("motorista_id", UUID.class),
+                rs.getObject("motorista_anterior_id", UUID.class)))
+            .list();
+    }
+
     /** Maior {@code seq} já confirmado (0 se nada mudou ainda): o ponto de partida de uma carga completa. */
     @Transactional(readOnly = true)
     public long seqAtual() {

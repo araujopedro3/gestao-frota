@@ -60,6 +60,17 @@ public class GestaoDeUsuarios {
         this.relogio = relogio;
     }
 
+    /** Pull do gestor (Fase 6): a lista de pessoas, para escolher motorista e mostrar nomes sem conexão. */
+    @Transactional(readOnly = true)
+    public List<UUID> idsParaSincronizacao() {
+        return usuarios.findAll(org.springframework.data.domain.Sort.by("id")).stream().map(Usuario::getId).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<UsuarioResumo> porIds(java.util.Collection<UUID> ids) {
+        return ids.isEmpty() ? List.of() : usuarios.findAllById(ids).stream().map(UsuarioResumo::de).toList();
+    }
+
     @Transactional(readOnly = true)
     public List<UsuarioResumo> listar(UsuarioAutenticado ator, Usuario.Situacao filtro) {
         ator.exigirGestor();

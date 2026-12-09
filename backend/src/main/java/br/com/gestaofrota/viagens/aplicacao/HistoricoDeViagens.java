@@ -84,6 +84,33 @@ public class HistoricoDeViagens {
             .list();
     }
 
+    /** Evento com a viagem a que pertence: é assim que o aparelho do gestor o guarda (pull, Fase 6). */
+    public record ItemDaViagem(UUID viagemId, ItemHistorico item) {
+    }
+
+    @Transactional(readOnly = true)
+    public List<UUID> idsParaSincronizacao() {
+        return jdbc.sql("SELECT id FROM historico_viagens ORDER BY id").query(UUID.class).list();
+    }
+
+    @Transactional(readOnly = true)
+    public List<ItemDaViagem> porIds(java.util.Collection<UUID> ids) {
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.sql("""
+                SELECT h.id, h.viagem_id, h.evento, h.detalhes::text AS detalhes, h.usuario_id, u.nome, h.ocorrido_em
+                  FROM historico_viagens h JOIN usuarios u ON u.id = h.usuario_id
+                 WHERE h.id IN (:ids)
+                """)
+            .param("ids", List.copyOf(ids))
+            .query((rs, i) -> new ItemDaViagem(rs.getObject("viagem_id", UUID.class),
+                new ItemHistorico(rs.getObject("id", UUID.class), rs.getString("evento"),
+                    lerDetalhes(rs.getString("detalhes")), rs.getObject("usuario_id", UUID.class), rs.getString("nome"),
+                    rs.getObject("ocorrido_em", OffsetDateTime.class).toInstant())))
+            .list();
+    }
+
     @SuppressWarnings("unchecked")
     private Map<String, Object> lerDetalhes(String texto) {
         return texto == null ? null : json.readValue(texto, Map.class);

@@ -52,12 +52,43 @@ public class Recebimentos {
         this.relogio = relogio;
     }
 
+    /** Pull do gestor (Fase 6). */
+    @Transactional(readOnly = true)
+    public List<UUID> idsParaSincronizacao() {
+        return recebimentos.findAll(org.springframework.data.domain.Sort.by("id")).stream()
+            .map(br.com.gestaofrota.financeiro.dominio.Recebimento::getId).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<RecebimentoResumo> porIds(java.util.Collection<UUID> ids) {
+        return ids.isEmpty() ? List.of() : recebimentos.findAllById(ids).stream().map(RecebimentoResumo::de).toList();
+    }
+
     @Transactional(readOnly = true)
     public List<RecebimentoResumo> listar(UsuarioAutenticado ator, UUID viagemId) {
         ator.exigirGestor();
         viagens.buscar(viagemId);
         return recebimentos.findByViagemIdOrderByDataAscCriadoEmAsc(viagemId).stream()
             .map(RecebimentoResumo::de).toList();
+    }
+
+    /** Registro vindo da sincronização (gestor offline): campos em texto, no formato da API. */
+    @Transactional
+    public RecebimentoResumo registrarDeTexto(UsuarioAutenticado ator, UUID viagemId, UUID id, String valor,
+                                              String data, String forma, String descricao) {
+        Recebimento.Forma f;
+        LocalDate d;
+        try {
+            f = Recebimento.Forma.valueOf(String.valueOf(forma));
+        } catch (IllegalArgumentException e) {
+            throw ErroAplicacao.dadosInvalidos("FORMA_INVALIDA", "Forma de recebimento inválida.");
+        }
+        try {
+            d = LocalDate.parse(String.valueOf(data));
+        } catch (RuntimeException e) {
+            throw ErroAplicacao.dadosInvalidos("DATA_INVALIDA", "Data inválida.");
+        }
+        return registrar(ator, viagemId, new NovoRecebimento(id, Dinheiro.ler(valor, "valor"), d, f, descricao));
     }
 
     /**

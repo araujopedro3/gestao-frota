@@ -29,10 +29,13 @@ public class Quilometragem {
     private final CaminhoesParaViagens caminhoes;
     private final UsuariosParaOutrosModulos usuarios;
     private final Auditoria auditoria;
+    private final br.com.gestaofrota.compartilhado.aplicacao.RegistroDeAlteracoes alteracoes;
     private final Clock relogio;
 
     Quilometragem(RegistroKmRepositorio registros, CaminhoesParaViagens caminhoes, UsuariosParaOutrosModulos usuarios,
-                  Auditoria auditoria, Clock relogio) {
+                  Auditoria auditoria, br.com.gestaofrota.compartilhado.aplicacao.RegistroDeAlteracoes alteracoes,
+                  Clock relogio) {
+        this.alteracoes = alteracoes;
         this.registros = registros;
         this.caminhoes = caminhoes;
         this.usuarios = usuarios;
@@ -63,6 +66,12 @@ public class Quilometragem {
         auditoria.registrar(Auditoria.Registro.de(ator.usuarioId(), ator.dispositivoId(), "REGISTRO_KM", r.getId(),
                 "ALERTA_ACEITO").comAntesEDepois(Map.of("situacao", "ABERTO"), Map.of("situacao", "ACEITO"))
             .comJustificativa(r.getJustificativa()));
+        if (r.getViagemId() != null) {
+            // Os alertas abertos fazem parte da viagem do gestor: o aparelho dele precisa receber a viagem de novo.
+            // O motorista não vê alertas, então não precisa.
+            alteracoes.registrar(br.com.gestaofrota.compartilhado.aplicacao.RegistroDeAlteracoes.Entidade.VIAGEM,
+                r.getViagemId(), null);
+        }
         return montar(List.of(r)).getFirst();
     }
 

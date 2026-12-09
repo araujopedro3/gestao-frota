@@ -96,6 +96,24 @@ public class GestaoDeViagens {
         return new Resultado<>(gestor(ator, v), avisos);
     }
 
+    /**
+     * Criação vinda da sincronização (gestor offline): campos em texto, no formato da API. O ID é o que o aparelho
+     * gerou, para as próximas operações offline (despesas, recebimentos) já apontarem para esta viagem.
+     */
+    @Transactional
+    public Resultado<ConsultaDeViagens.ViagemParaGestor> criarDeTexto(UsuarioAutenticado ator, UUID id,
+                                                                     Map<String, String> c) {
+        Viagem.DadosOperacionais dados = new Viagem.DadosOperacionais(c.get("cliente"), c.get("origem"),
+            c.get("destino"), c.get("carga"), Dinheiro.lerOpcional(c.get("pesoKg"), "peso"), c.get("observacoes"));
+        String motorista = c.get("motoristaId");
+        String caminhao = c.get("caminhaoId");
+        if (motorista == null || caminhao == null) {
+            throw ErroAplicacao.dadosInvalidos("DADOS_INCOMPLETOS", "Informe o motorista e o caminhão.");
+        }
+        return criar(ator, new NovaViagem(id, uuidDoCampo(motorista, "motoristaId"), uuidDoCampo(caminhao, "caminhaoId"),
+            dados, Dinheiro.ler(c.get("valorFrete"), "frete")));
+    }
+
     @Transactional
     public Resultado<ConsultaDeViagens.ViagemParaGestor> editar(UsuarioAutenticado ator, UUID id, Edicao e) {
         ator.exigirGestor();

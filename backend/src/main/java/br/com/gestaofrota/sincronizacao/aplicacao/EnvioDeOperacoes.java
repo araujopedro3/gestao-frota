@@ -3,10 +3,14 @@ package br.com.gestaofrota.sincronizacao.aplicacao;
 import br.com.gestaofrota.auditoria.aplicacao.Auditoria;
 import br.com.gestaofrota.compartilhado.aplicacao.CamposComBase;
 import br.com.gestaofrota.compartilhado.dominio.ErroAplicacao;
+import br.com.gestaofrota.compartilhado.dominio.Dinheiro;
 import br.com.gestaofrota.financeiro.aplicacao.Despesas;
+import br.com.gestaofrota.financeiro.aplicacao.Recebimentos;
+import br.com.gestaofrota.frota.aplicacao.GestaoDeCaminhoes;
 import br.com.gestaofrota.usuarios.aplicacao.UsuarioAutenticado;
 import br.com.gestaofrota.viagens.aplicacao.ExecucaoDeViagens;
 import br.com.gestaofrota.viagens.aplicacao.GestaoDeViagens;
+import br.com.gestaofrota.viagens.aplicacao.Quilometragem;
 import br.com.gestaofrota.viagens.aplicacao.ViagensParaSincronizacao;
 import java.time.Clock;
 import java.time.Instant;
@@ -94,7 +98,11 @@ public class EnvioDeOperacoes {
         Map.entry("MOTORISTA_EM_VIAGEM", "Finalize a outra viagem em andamento antes de iniciar esta."),
         Map.entry("NAO_ENCONTRADO", "A viagem pode ter sido passada para outro motorista. Avise o gestor."),
         Map.entry("KM_FINAL_MENOR_QUE_INICIAL", "Confira o KM do painel e lance de novo."),
-        Map.entry("CHEGADA_ANTES_DA_SAIDA", "Confira a data de chegada e lance de novo."));
+        Map.entry("CHEGADA_ANTES_DA_SAIDA", "Confira a data de chegada e lance de novo."),
+        Map.entry("FRETE_ABAIXO_DO_RECEBIDO", "Confira os recebimentos da viagem antes de baixar o frete."),
+        Map.entry("RECEBIDO_ACIMA_DO_FRETE", "Confira o frete e os recebimentos já lançados."),
+        Map.entry("CAMINHAO_ALTERADO", "Abra o caminhão, confira os dados atuais e edite de novo."),
+        Map.entry("PLACA_JA_CADASTRADA", "Já existe um caminhão com esta placa. Confira a lista de caminhões."));
 
     private record Registrada(byte[] hash, Resultado resultado) {
     }
@@ -105,6 +113,9 @@ public class EnvioDeOperacoes {
     private final ViagensParaSincronizacao viagens;
     private final Conflitos conflitos;
     private final Despesas despesas;
+    private final Recebimentos recebimentos;
+    private final GestaoDeCaminhoes caminhoes;
+    private final Quilometragem quilometragem;
     private final Auditoria auditoria;
     private final JdbcClient jdbc;
     private final JsonMapper json;
@@ -113,8 +124,12 @@ public class EnvioDeOperacoes {
 
     EnvioDeOperacoes(br.com.gestaofrota.usuarios.aplicacao.UsuariosParaOutrosModulos usuarios,
                      ExecucaoDeViagens execucao, GestaoDeViagens gestao, ViagensParaSincronizacao viagens,
-                     Conflitos conflitos, Despesas despesas, Auditoria auditoria, JdbcClient jdbc,
+                     Conflitos conflitos, Despesas despesas, Recebimentos recebimentos, GestaoDeCaminhoes caminhoes,
+                     Quilometragem quilometragem, Auditoria auditoria, JdbcClient jdbc,
                      JsonMapper json, TransactionTemplate transacao, Clock relogio) {
+        this.recebimentos = recebimentos;
+        this.caminhoes = caminhoes;
+        this.quilometragem = quilometragem;
         this.usuarios = usuarios;
         this.execucao = execucao;
         this.gestao = gestao;
@@ -269,8 +284,67 @@ public class EnvioDeOperacoes {
                 var r = gestao.editarPorCampos(ator, op.entidadeId(), campos(d), texto(d, "justificativa"));
                 yield comConflitos(ator, op, "VIAGEM", op.entidadeId(), r);
             }
+            // ---- gestor offline (Fase 6, etapa 2). Cada caso de uso confere o papel (exigirGestor).
+            case "CRIAR_VIAGEM" -> {
+                exigirEntidade(op, "VIAGEM");
+                Map<String, String> c = new LinkedHashMap<>();
+                for (String k : List.of("motoristaId", "caminhaoId", "cliente", "origem", "destino", "carga", "pesoKg",
+                    "observacoes", "valorFrete")) {
+                    c.put(k, texto(d, k));
+                }
+                yield Efeito.de(gestao.criarDeTexto(ator, op.entidadeId(), c).avisos());
+            }
+            case "CANCELAR_VIAGEM" -> {
+                exigirEntidade(op, "VIAGEM");
+                gestao.cancelar(ator, op.entidadeId(), texto(d, "motivo"));
+                yield Efeito.de(List.of());
+            }
+            case "ACEITAR_DIVERGENCIA_KM" -> {
+                exigirEntidade(op, "REGISTRO_KM");
+                quilometragem.aceitar(ator, op.entidadeId(), texto(d, "justificativa"));
+                yield Efeito.de(List.of());
+            }
+            case "REGISTRAR_RECEBIMENTO" -> {
+                exigirEntidade(op, "RECEBIMENTO");
+                recebimentos.registrarDeTexto(ator, uuid(d, "viagemId"), op.entidadeId(), texto(d, "valor"),
+                    texto(d, "data"), texto(d, "forma"), texto(d, "descricao"));
+                yield Efeito.de(List.of());
+            }
+            case "ESTORNAR_RECEBIMENTO" -> {
+                exigirEntidade(op, "RECEBIMENTO");
+                recebimentos.estornar(ator, op.entidadeId(), texto(d, "motivo"));
+                yield Efeito.de(List.of());
+            }
+            case "CRIAR_CAMINHAO" -> {
+                exigirEntidade(op, "CAMINHAO");
+                Integer km = d.hasNonNull("kmAtual") ? inteiro(d, "kmAtual") : null;
+                int ano;
+                try {
+                    ano = Integer.parseInt(String.valueOf(texto(d, "ano")).strip());
+                } catch (NumberFormatException e) {
+                    throw ErroAplicacao.dadosInvalidos("ANO_INVALIDO", "Ano inválido.");
+                }
+                caminhoes.cadastrar(ator, op.entidadeId(), new GestaoDeCaminhoes.DadosCaminhao(texto(d, "placa"),
+                    texto(d, "modelo"), ano, Dinheiro.ler(texto(d, "capacidadeKg"), "capacidadeKg"), km));
+                yield Efeito.de(List.of());
+            }
+            case "ALTERAR_CAMINHAO" -> {
+                exigirEntidade(op, "CAMINHAO");
+                caminhoes.editarPorCampos(ator, op.entidadeId(), campos(d));
+                yield Efeito.de(List.of());
+            }
+            case "DESATIVAR_CAMINHAO" -> {
+                exigirEntidade(op, "CAMINHAO");
+                caminhoes.desativar(ator, op.entidadeId());
+                yield Efeito.de(List.of());
+            }
+            case "REATIVAR_CAMINHAO" -> {
+                exigirEntidade(op, "CAMINHAO");
+                caminhoes.reativar(ator, op.entidadeId());
+                yield Efeito.de(List.of());
+            }
             default -> throw ErroAplicacao.regra("TIPO_NAO_SUPORTADO",
-                "Esta operação ainda não pode ser feita sem conexão. Faça-a pela tela, com internet.");
+                "Esta operação não pode ser feita sem conexão. Faça-a pela tela, com internet.");
         };
     }
 

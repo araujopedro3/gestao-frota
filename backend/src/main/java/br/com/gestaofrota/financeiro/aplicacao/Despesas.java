@@ -65,6 +65,17 @@ public class Despesas {
         this.relogio = relogio;
     }
 
+    /** Pull do gestor (Fase 6): todas as despesas, inclusive canceladas e administrativas. */
+    @Transactional(readOnly = true)
+    public List<UUID> idsParaSincronizacao() {
+        return despesas.findAll(org.springframework.data.domain.Sort.by("id")).stream().map(Despesa::getId).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<DespesaResumo> porIds(java.util.Collection<UUID> ids) {
+        return ids.isEmpty() ? List.of() : despesas.findAllById(ids).stream().map(DespesaResumo::de).toList();
+    }
+
     /** O motorista vê só as despesas que ele lançou; as administrativas do gestor não aparecem para ele. */
     @Transactional(readOnly = true)
     public List<DespesaResumo> listar(UsuarioAutenticado ator, UUID viagemId) {

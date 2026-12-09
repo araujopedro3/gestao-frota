@@ -94,6 +94,19 @@ public class ConsultaDeViagens {
         return paraGestor(List.of(encontrar(id)), true).getFirst();
     }
 
+    // ------------------------------------------------------------------ pull do gestor (Fase 6)
+
+    /** Uso interno do pull do gestor (quem chama já conferiu o papel). */
+    @Transactional(readOnly = true)
+    public List<UUID> idsParaSincronizacao() {
+        return viagens.findAll(org.springframework.data.domain.Sort.by("id")).stream().map(Viagem::getId).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<ViagemParaGestor> paraGestorPorIds(java.util.Collection<UUID> ids) {
+        return ids.isEmpty() ? List.of() : paraGestor(viagens.findAllById(ids), true);
+    }
+
     // ------------------------------------------------------------------ motorista
 
     @Transactional(readOnly = true)

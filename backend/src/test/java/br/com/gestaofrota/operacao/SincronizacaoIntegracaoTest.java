@@ -438,7 +438,8 @@ class SincronizacaoIntegracaoTest {
             daqui.replaceAll("\\|S\\|\\d+$", "|S|999999999").getBytes(java.nio.charset.StandardCharsets.UTF_8));
         api.getCom(m.tokenAcesso(), "/api/sync/pull?cursor=" + futuro).andExpect(status().isGone());
 
-        api.getCom(c.gestor(), "/api/sync/pull").andExpect(status().isForbidden());
+        // Desde a Fase 6 o gestor também sincroniza (ConflitosIntegracaoTest / GestorOfflineIntegracaoTest).
+        api.getCom(c.gestor(), "/api/sync/pull").andExpect(status().isOk());
     }
 
     // ---------------------------------------------------------------- apoio
