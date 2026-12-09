@@ -11,15 +11,13 @@ import { useSessao } from '../sessao/contexto.ts'
 /** Estrutura das telas logadas: barra verde com o nome e a navegação do papel. */
 export default function Casca() {
   const { usuario } = useSessao()
-  // O motorista trabalha a partir do aparelho (offline). O gestor continua online nesta fase.
-  if (usuario?.papel === 'MOTORISTA') {
-    return (
-      <ProvedorDeSincronizacao usuario={usuario}>
-        <Moldura />
-      </ProvedorDeSincronizacao>
-    )
-  }
-  return <Moldura />
+  // Motorista e gestor trabalham a partir do aparelho (offline). Usuários, Decisões e auditoria seguem online.
+  if (!usuario) return <Moldura />
+  return (
+    <ProvedorDeSincronizacao usuario={usuario}>
+      <Moldura />
+    </ProvedorDeSincronizacao>
+  )
 }
 
 function Moldura() {
@@ -28,11 +26,20 @@ function Moldura() {
   const [confirmandoSaida, setConfirmandoSaida] = useState(false)
   const recusadas = sync?.estado.recusadas ?? 0
   const decisoes = useDecisoesAbertas(usuario?.papel === 'GESTOR')
+  // Decisões e Usuários são telas online: depois de uma ação nelas, o aparelho baixa o resultado na hora.
+  const sincronizarAgora = sync?.sincronizarAgora
+  useEffect(() => {
+    if (!sincronizarAgora) return
+    const aoDecidir = () => sincronizarAgora()
+    window.addEventListener(EVENTO_DECISAO, aoDecidir)
+    return () => window.removeEventListener(EVENTO_DECISAO, aoDecidir)
+  }, [sincronizarAgora])
   const abas = usuario?.papel === 'GESTOR'
     ? [{ para: '/viagens', rotulo: 'Viagens' }, { para: '/caminhoes', rotulo: 'Caminhões' },
         { para: '/alertas-km', rotulo: 'Alertas de KM' },
         { para: '/decisoes', rotulo: decisoes > 0 ? `Decisões (${decisoes})` : 'Decisões' },
         { para: '/usuarios', rotulo: 'Usuários' },
+        ...(recusadas > 0 ? [{ para: '/pendencias', rotulo: `Pendências (${recusadas})` }] : []),
         { para: '/conta', rotulo: 'Minha conta' }]
     : [{ para: '/', rotulo: 'Minhas viagens' },
         { para: '/pendencias', rotulo: recusadas > 0 ? `Pendências (${recusadas})` : 'Pendências' },

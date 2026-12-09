@@ -3,6 +3,7 @@ import { Aviso, Botao, Campo, PlacaDeCodigos } from '../componentes/ui.tsx'
 import { api } from '../servicos/api.ts'
 import { formatarData, formatarDataHora } from '../servicos/formato.ts'
 import { useSessao } from '../sessao/contexto.ts'
+import { EVENTO_DECISAO } from './Decisoes.tsx'
 import type { Papel } from '../sessao/tipos.ts'
 
 type Situacao = 'AGUARDANDO' | 'ATIVO' | 'INATIVO'
@@ -100,6 +101,8 @@ function LinhaUsuario({ usuario: u, aoMudar }: { usuario: UsuarioResumo; aoMudar
     setOcupado(true)
     try {
       await acao()
+      // Aprovar, desativar ou promover muda a lista de motoristas que o aparelho guarda: sincroniza já.
+      window.dispatchEvent(new Event(EVENTO_DECISAO))
       if (recarregar) await aoMudar()
     } catch (e) {
       setErro(e instanceof Error ? e.message : 'A ação falhou.')

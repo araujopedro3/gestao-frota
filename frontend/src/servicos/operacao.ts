@@ -103,6 +103,8 @@ export const NOME_FORMA: Record<Forma, string> = {
 
 export interface Recebimento {
   id: string
+  versao?: number
+  viagemId: string
   valor: string
   data: string
   forma: Forma
@@ -145,6 +147,7 @@ export const TEXTO_AVISO: Record<string, string> = {
   KM_DIVERGENTE: 'O KM informado é diferente do último KM conhecido do caminhão. O gestor vai conferir.',
   PESO_ACIMA_DA_CAPACIDADE: 'O peso da carga passa da capacidade cadastrada do caminhão.',
   DATA_FORA_DO_PERIODO: 'A data da despesa está fora do período da viagem.',
+  GUARDADO_NO_APARELHO: 'Sem conexão agora: ficou guardado neste aparelho e será enviado sozinho quando a internet voltar.',
   CONFLITO: 'Outra pessoa mudou o mesmo dado enquanto você estava sem conexão. O gestor vai decidir qual valor fica.',
 }
 

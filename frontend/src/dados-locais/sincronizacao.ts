@@ -1,5 +1,6 @@
 import { ApiErro, api } from '../servicos/api.ts'
-import type { Despesa, ViagemMotorista } from '../servicos/operacao.ts'
+import type { UsuarioResumo } from '../paginas/Usuarios.tsx'
+import type { Caminhao, Despesa, Recebimento, ViagemMotorista } from '../servicos/operacao.ts'
 import type { BancoDoUsuario, EventoLocal } from './banco.ts'
 import { paraEnvio, type Operacao, type ResultadoOperacao } from './operacoes.ts'
 
@@ -15,7 +16,7 @@ const TAMANHO_DO_LOTE = 100
 const DIAS_DE_CONFIRMADAS = 7
 
 interface Alteracao {
-  entidade: 'VIAGEM' | 'DESPESA' | 'HISTORICO_VIAGEM' | 'USUARIO'
+  entidade: 'VIAGEM' | 'DESPESA' | 'HISTORICO_VIAGEM' | 'USUARIO' | 'RECEBIMENTO' | 'CAMINHAO'
   id: string
   tipo: 'ATUALIZADA' | 'REMOVIDA'
   dados?: unknown
@@ -37,8 +38,9 @@ export interface Relatorio {
   perfil?: { id: string; nome: string }
 }
 
-export async function sincronizar(banco: BancoDoUsuario, chamar: Chamada = api): Promise<Relatorio> {
+export async function sincronizar(banco: BancoDoUsuario, chamar: Chamada = api, papel?: string): Promise<Relatorio> {
   const r: Relatorio = { enviadas: 0, recusadas: 0, adiadas: 0, recebidas: 0, avisos: {} }
+  if (papel) await conferirPapel(banco, papel)
   await enviarFila(banco, chamar, r)
   try {
     await receber(banco, chamar, r)
@@ -50,16 +52,30 @@ export async function sincronizar(banco: BancoDoUsuario, chamar: Chamada = api):
     if (e.codigo === 'EPOCA_ALTERADA') {
       await reenviarConfirmadas(banco, chamar, r)
     }
-    await banco.transaction('rw', [banco.viagens, banco.despesas, banco.historico, banco.meta], async () => {
-      await Promise.all([banco.viagens.clear(), banco.despesas.clear(), banco.historico.clear(),
-        banco.meta.delete('cursor')])
-    })
+    await apagarDadosDoServidor(banco)
     await receber(banco, chamar, r)
   }
   const limite = new Date(Date.now() - DIAS_DE_CONFIRMADAS * 86_400_000).toISOString()
   await banco.confirmadas.where('confirmadaEm').below(limite).delete()
   await banco.meta.put({ chave: 'ultimaSincronizacao', valor: new Date().toISOString() })
   return r
+}
+
+/**
+ * Os dados guardados são de UM papel (a viagem do motorista não tem frete; a do gestor tem). Se a pessoa foi
+ * promovida, apaga o que veio do servidor e baixa de novo no formato novo. A fila fica: ela não se baixa de novo.
+ */
+async function conferirPapel(banco: BancoDoUsuario, papel: string): Promise<void> {
+  const guardado = (await banco.meta.get('papel'))?.valor
+  if (guardado === papel) return
+  if (guardado) await apagarDadosDoServidor(banco)
+  await banco.meta.put({ chave: 'papel', valor: papel })
+}
+
+async function apagarDadosDoServidor(banco: BancoDoUsuario): Promise<void> {
+  await banco.transaction('rw', [...banco.tabelasDoServidor(), banco.meta], async () => {
+    await Promise.all([...banco.tabelasDoServidor().map((t) => t.clear()), banco.meta.delete('cursor')])
+  })
 }
 
 // ------------------------------------------------------------------ envio
@@ -130,7 +146,7 @@ async function receber(banco: BancoDoUsuario, chamar: Chamada, r: Relatorio): Pr
     const pagina = await chamar<Pagina>('GET', `/sync/pull${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`,
       undefined, LIMITE_MS)
     // Página e cursor na MESMA transação: se o aplicativo fechar no meio, a próxima rodada recomeça desta página.
-    await banco.transaction('rw', [banco.viagens, banco.despesas, banco.historico, banco.meta], async () => {
+    await banco.transaction('rw', [...banco.tabelasDoServidor(), banco.meta], async () => {
       for (const a of pagina.alteracoes) {
         r.recebidas++
         await aplicar(banco, a, r)
@@ -149,6 +165,7 @@ async function aplicar(banco: BancoDoUsuario, a: Alteracao, r: Relatorio): Promi
         await banco.viagens.delete(a.id)
         await banco.despesas.where('viagemId').equals(a.id).delete()
         await banco.historico.where('viagemId').equals(a.id).delete()
+        await banco.recebimentos.where('viagemId').equals(a.id).delete()
       } else {
         await banco.viagens.put(a.dados as ViagemMotorista)
       }
@@ -161,7 +178,21 @@ async function aplicar(banco: BancoDoUsuario, a: Alteracao, r: Relatorio): Promi
       if (a.tipo === 'REMOVIDA') await banco.historico.delete(a.id)
       else await banco.historico.put(a.dados as EventoLocal)
       return
+    case 'RECEBIMENTO':
+      if (a.tipo === 'REMOVIDA') await banco.recebimentos.delete(a.id)
+      else await banco.recebimentos.put(a.dados as Recebimento)
+      return
+    case 'CAMINHAO':
+      if (a.tipo === 'REMOVIDA') await banco.caminhoes.delete(a.id)
+      else await banco.caminhoes.put(a.dados as Caminhao)
+      return
     case 'USUARIO':
-      if (a.tipo === 'ATUALIZADA') r.perfil = a.dados as { id: string; nome: string }
+      // O motorista recebe só o próprio cadastro; o gestor, o de todo mundo (para escolher motorista offline).
+      if (a.tipo === 'REMOVIDA') {
+        await banco.usuarios.delete(a.id)
+        return
+      }
+      await banco.usuarios.put(a.dados as UsuarioResumo)
+      if (a.id === banco.usuarioId) r.perfil = a.dados as { id: string; nome: string }
   }
 }

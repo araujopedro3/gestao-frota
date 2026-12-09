@@ -57,9 +57,12 @@ export function historicoComFila(viagemId: string, doServidor: EventoLocal[], fi
   const eventos: EventoNaTela[] = doServidor.filter((h) => h.viagemId === viagemId).map((h) => ({ ...h, pendente: false }))
   for (const op of fila) {
     if (op.entidadeId !== viagemId) continue
-    if (op.tipo === 'INICIAR_VIAGEM' || op.tipo === 'FINALIZAR_VIAGEM') {
-      eventos.push({ id: op.id, viagemId, evento: op.tipo === 'INICIAR_VIAGEM' ? 'INICIADA' : 'FINALIZADA',
-        ocorridoEm: op.criadoEmDispositivo, pendente: true })
+    const evento = ({ INICIAR_VIAGEM: 'INICIADA', FINALIZAR_VIAGEM: 'FINALIZADA', CRIAR_VIAGEM: 'CRIADA',
+      CANCELAR_VIAGEM: 'CANCELADA' } as Record<string, string>)[op.tipo]
+    if (evento) {
+      eventos.push({ id: op.id, viagemId, evento, ocorridoEm: op.criadoEmDispositivo, pendente: true,
+        detalhes: typeof op.dados.motivo === 'string' ? { motivo: op.dados.motivo }
+          : typeof op.dados.justificativa === 'string' ? { justificativa: op.dados.justificativa } : null })
     }
   }
   return eventos.sort((a, b) => a.ocorridoEm.localeCompare(b.ocorridoEm))

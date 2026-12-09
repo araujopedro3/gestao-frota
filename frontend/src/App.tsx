@@ -43,7 +43,7 @@ function Rotas() {
       <Route element={logado(<Casca />)}>
         <Route index element={gestor ? <Navigate to="/viagens" replace /> : <MinhasViagens />} />
         <Route path="minhas-viagens/:id" element={soMotorista(<ViagemDoMotorista />)} />
-        <Route path="pendencias" element={soMotorista(<Pendencias />)} />
+        <Route path="pendencias" element={<Pendencias />} />
         <Route path="viagens" element={soGestor(<Viagens />)} />
         <Route path="viagens/:id" element={soGestor(<FichaViagem />)} />
         <Route path="caminhoes" element={soGestor(<Caminhoes />)} />

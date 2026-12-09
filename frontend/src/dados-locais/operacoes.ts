@@ -6,13 +6,18 @@ import type { BancoDoUsuario, OperacaoNaFila } from './banco.ts'
  */
 export type TipoOperacao = 'INICIAR_VIAGEM' | 'FINALIZAR_VIAGEM' | 'REGISTRAR_DESPESA' | 'CORRIGIR_DESPESA'
   | 'CANCELAR_DESPESA'
+  // Só do gestor (Fase 6): o servidor confere o papel em cada uma.
+  | 'CRIAR_VIAGEM' | 'ALTERAR_VIAGEM' | 'CANCELAR_VIAGEM' | 'ACEITAR_DIVERGENCIA_KM' | 'REGISTRAR_RECEBIMENTO'
+  | 'ESTORNAR_RECEBIMENTO' | 'CRIAR_CAMINHAO' | 'ALTERAR_CAMINHAO' | 'DESATIVAR_CAMINHAO' | 'REATIVAR_CAMINHAO'
+
+export type Entidade = 'VIAGEM' | 'DESPESA' | 'RECEBIMENTO' | 'CAMINHAO' | 'REGISTRO_KM'
 
 export interface Operacao {
   id: string
   usuarioId: string
   dispositivoId: string
   tipo: TipoOperacao
-  entidade: 'VIAGEM' | 'DESPESA'
+  entidade: Entidade
   entidadeId: string
   dependeDe: string[]
   criadoEmDispositivo: string
@@ -35,15 +40,41 @@ export interface ResultadoOperacao {
   aplicados?: string[]
 }
 
-/** O que a tela pede; o resto (IDs, autor, dependências) é preenchido aqui. */
+/** Campo alterado com o valor que a pessoa VIU (base) e o novo: o servidor combina por campo (§6.1). */
+export type Campos = Record<string, { base: string | null; novo: string | null }>
+
+/** Campos de uma viagem nova, no formato da API (frete "12000.00"). */
+export interface DadosNovaViagem {
+  motoristaId: string
+  caminhaoId: string
+  cliente: string
+  origem: string
+  destino: string
+  carga: string | null
+  pesoKg: string | null
+  observacoes: string | null
+  valorFrete: string
+}
+
+/** O que a tela pede; o resto (IDs, autor, dependências) é preenchido aqui. justificativa: só o gestor manda. */
 export type Pedido =
-  | { tipo: 'INICIAR_VIAGEM'; viagemId: string; km: number; data: string }
-  | { tipo: 'FINALIZAR_VIAGEM'; viagemId: string; km: number; data: string }
+  | { tipo: 'INICIAR_VIAGEM'; viagemId: string; km: number; data: string; justificativa?: string }
+  | { tipo: 'FINALIZAR_VIAGEM'; viagemId: string; km: number; data: string; justificativa?: string }
   | { tipo: 'REGISTRAR_DESPESA'; viagemId: string; despesaId?: string; categoria: string; valor: string
-      litros: string | null; data: string; descricao: string | null }
-  | { tipo: 'CORRIGIR_DESPESA'; viagemId: string; despesaId: string
-      campos: Record<string, { base: string | null; novo: string | null }> }
+      litros: string | null; data: string; descricao: string | null; justificativa?: string | null }
+  | { tipo: 'CORRIGIR_DESPESA'; viagemId: string; despesaId: string; campos: Campos }
   | { tipo: 'CANCELAR_DESPESA'; viagemId: string; despesaId: string; motivo: string }
+  | { tipo: 'CRIAR_VIAGEM'; viagemId: string; dados: DadosNovaViagem }
+  | { tipo: 'ALTERAR_VIAGEM'; viagemId: string; campos: Campos; justificativa: string | null }
+  | { tipo: 'CANCELAR_VIAGEM'; viagemId: string; motivo: string }
+  | { tipo: 'ACEITAR_DIVERGENCIA_KM'; viagemId: string; registroId: string; justificativa: string }
+  | { tipo: 'REGISTRAR_RECEBIMENTO'; viagemId: string; recebimentoId?: string; valor: string; data: string
+      forma: string; descricao: string | null }
+  | { tipo: 'ESTORNAR_RECEBIMENTO'; viagemId: string; recebimentoId: string; motivo: string }
+  | { tipo: 'CRIAR_CAMINHAO'; caminhaoId: string; placa: string; modelo: string; ano: string; capacidadeKg: string
+      kmAtual: number | null }
+  | { tipo: 'ALTERAR_CAMINHAO'; caminhaoId: string; campos: Campos }
+  | { tipo: 'DESATIVAR_CAMINHAO' | 'REATIVAR_CAMINHAO'; caminhaoId: string }
 
 export interface Autor {
   usuarioId: string
@@ -55,24 +86,68 @@ export function montar(pedido: Pedido, autor: Autor, filaAtual: OperacaoNaFila[]
                        agora = new Date(), novoId: () => string = () => crypto.randomUUID()): OperacaoNaFila {
   const base = {
     id: novoId(), usuarioId: autor.usuarioId, dispositivoId: autor.dispositivoId, criadoEmDispositivo: agora.toISOString(),
-    versaoFormato: 1 as const, viagemId: pedido.viagemId, tentativas: 0,
+    versaoFormato: 1 as const, viagemId: 'viagemId' in pedido ? pedido.viagemId : '', tentativas: 0,
   }
+  /** IDs das operações na fila que satisfazem o filtro (as que precisam chegar antes desta). */
+  const antes = (filtro: (o: OperacaoNaFila) => boolean) => filaAtual.filter(filtro).map((o) => o.id)
+  /** Tudo o que ainda está na fila sobre a própria viagem (criação, início, alterações). */
+  const daViagem = (viagemId: string) => (o: OperacaoNaFila) => o.entidade === 'VIAGEM' && o.entidadeId === viagemId
+  const comJustificativa = (dados: Record<string, unknown>, j?: string | null) => (j ? { ...dados, justificativa: j } : dados)
   switch (pedido.tipo) {
     case 'INICIAR_VIAGEM':
-      return { ...base, tipo: pedido.tipo, entidade: 'VIAGEM', entidadeId: pedido.viagemId, dependeDe: [],
-        dados: { kmInicial: pedido.km, dataSaida: pedido.data } }
+      return { ...base, tipo: pedido.tipo, entidade: 'VIAGEM', entidadeId: pedido.viagemId,
+        dependeDe: antes(daViagem(pedido.viagemId)),
+        dados: comJustificativa({ kmInicial: pedido.km, dataSaida: pedido.data }, pedido.justificativa) }
     case 'FINALIZAR_VIAGEM':
       // Só finaliza depois de TUDO que foi feito nesta viagem ter chegado: início, despesas, correções.
       return { ...base, tipo: pedido.tipo, entidade: 'VIAGEM', entidadeId: pedido.viagemId,
-        dependeDe: filaAtual.filter((o) => o.viagemId === pedido.viagemId).map((o) => o.id),
-        dados: { kmFinal: pedido.km, dataChegada: pedido.data } }
+        dependeDe: antes((o) => o.viagemId === pedido.viagemId),
+        dados: comJustificativa({ kmFinal: pedido.km, dataChegada: pedido.data }, pedido.justificativa) }
     case 'REGISTRAR_DESPESA':
-      // A despesa só existe com a viagem em andamento: espera o início, se ele ainda não foi enviado.
+      // A despesa só existe com a viagem em andamento: espera a criação e o início, se ainda não foram enviados.
       return { ...base, tipo: pedido.tipo, entidade: 'DESPESA', entidadeId: pedido.despesaId ?? novoId(),
-        dependeDe: filaAtual.filter((o) => o.tipo === 'INICIAR_VIAGEM' && o.entidadeId === pedido.viagemId)
-          .map((o) => o.id),
-        dados: { viagemId: pedido.viagemId, categoria: pedido.categoria, valor: pedido.valor, litros: pedido.litros,
-          data: pedido.data, descricao: pedido.descricao } }
+        dependeDe: antes((o) => (o.tipo === 'INICIAR_VIAGEM' || o.tipo === 'CRIAR_VIAGEM')
+          && o.entidadeId === pedido.viagemId),
+        dados: comJustificativa({ viagemId: pedido.viagemId, categoria: pedido.categoria, valor: pedido.valor,
+          litros: pedido.litros, data: pedido.data, descricao: pedido.descricao }, pedido.justificativa) }
+    case 'CRIAR_VIAGEM':
+      // Um caminhão cadastrado offline precisa chegar antes da viagem que o usa.
+      return { ...base, tipo: pedido.tipo, entidade: 'VIAGEM', entidadeId: pedido.viagemId,
+        dependeDe: antes((o) => o.entidade === 'CAMINHAO' && o.entidadeId === pedido.dados.caminhaoId),
+        dados: { ...pedido.dados } }
+    case 'ALTERAR_VIAGEM': {
+      const caminhao = pedido.campos.caminhaoId?.novo
+      return { ...base, tipo: pedido.tipo, entidade: 'VIAGEM', entidadeId: pedido.viagemId,
+        dependeDe: antes((o) => daViagem(pedido.viagemId)(o) || (o.entidade === 'CAMINHAO' && o.entidadeId === caminhao)),
+        dados: comJustificativa({ campos: pedido.campos }, pedido.justificativa) }
+    }
+    case 'CANCELAR_VIAGEM':
+      return { ...base, tipo: pedido.tipo, entidade: 'VIAGEM', entidadeId: pedido.viagemId,
+        dependeDe: antes((o) => o.viagemId === pedido.viagemId), dados: { motivo: pedido.motivo } }
+    case 'ACEITAR_DIVERGENCIA_KM':
+      return { ...base, tipo: pedido.tipo, entidade: 'REGISTRO_KM', entidadeId: pedido.registroId,
+        dependeDe: [], dados: { justificativa: pedido.justificativa } }
+    case 'REGISTRAR_RECEBIMENTO':
+      // Depois da criação e das mudanças de frete ainda na fila (o recebido não pode passar do frete).
+      return { ...base, tipo: pedido.tipo, entidade: 'RECEBIMENTO', entidadeId: pedido.recebimentoId ?? novoId(),
+        dependeDe: antes(daViagem(pedido.viagemId)),
+        dados: { viagemId: pedido.viagemId, valor: pedido.valor, data: pedido.data, forma: pedido.forma,
+          descricao: pedido.descricao } }
+    case 'ESTORNAR_RECEBIMENTO':
+      return { ...base, tipo: pedido.tipo, entidade: 'RECEBIMENTO', entidadeId: pedido.recebimentoId,
+        dependeDe: antes((o) => o.entidadeId === pedido.recebimentoId), dados: { motivo: pedido.motivo } }
+    case 'CRIAR_CAMINHAO':
+      return { ...base, tipo: pedido.tipo, entidade: 'CAMINHAO', entidadeId: pedido.caminhaoId, dependeDe: [],
+        dados: { placa: pedido.placa, modelo: pedido.modelo, ano: pedido.ano, capacidadeKg: pedido.capacidadeKg,
+          kmAtual: pedido.kmAtual } }
+    case 'ALTERAR_CAMINHAO':
+    case 'DESATIVAR_CAMINHAO':
+    case 'REATIVAR_CAMINHAO':
+      return { ...base, tipo: pedido.tipo, entidade: 'CAMINHAO', entidadeId: pedido.caminhaoId,
+        // Desativar espera o fim das viagens que usam o caminhão e ainda estão na fila (C5).
+        dependeDe: antes((o) => o.entidadeId === pedido.caminhaoId
+          || (pedido.tipo === 'DESATIVAR_CAMINHAO' && o.tipo === 'FINALIZAR_VIAGEM')),
+        dados: pedido.tipo === 'ALTERAR_CAMINHAO' ? { campos: pedido.campos } : {} }
     case 'CORRIGIR_DESPESA':
     case 'CANCELAR_DESPESA':
       // Depois do lançamento e das correções anteriores da MESMA despesa.
@@ -106,4 +181,14 @@ export const NOME_OPERACAO: Record<TipoOperacao, string> = {
   REGISTRAR_DESPESA: 'Despesa lançada',
   CORRIGIR_DESPESA: 'Correção de despesa',
   CANCELAR_DESPESA: 'Cancelamento de despesa',
+  CRIAR_VIAGEM: 'Viagem criada',
+  ALTERAR_VIAGEM: 'Alteração da viagem',
+  CANCELAR_VIAGEM: 'Cancelamento da viagem',
+  ACEITAR_DIVERGENCIA_KM: 'Divergência de KM aceita',
+  REGISTRAR_RECEBIMENTO: 'Recebimento registrado',
+  ESTORNAR_RECEBIMENTO: 'Estorno de recebimento',
+  CRIAR_CAMINHAO: 'Caminhão cadastrado',
+  ALTERAR_CAMINHAO: 'Alteração do caminhão',
+  DESATIVAR_CAMINHAO: 'Caminhão desativado',
+  REATIVAR_CAMINHAO: 'Caminhão reativado',
 }

@@ -162,7 +162,7 @@ Ficam **fora do push** e exigem conexão (D-008): login, criação de conta, red
 |---|---|---|
 | Viagem | Todas, DTO completo | Só as suas, **DTO do motorista**, sem frete, recebimentos, lucro, a receber nem margem; com placa e modelo do caminhão |
 | Despesa | Todas | Só as que **ele mesmo** lançou, nas suas viagens. Despesas administrativas do gestor não vão para o aparelho dele |
-| Recebimento | Todos | **Nunca** |
+| Recebimento | Todos (Fase 6) | **Nunca** |
 | Caminhão | Todos | Só os dados embutidos nas viagens dele |
 | Usuário | Todos | Só o próprio perfil |
 | Histórico da viagem | Tudo | Só eventos com `visivel_motorista = true` |
@@ -296,7 +296,7 @@ Os testes de cada cenário estão em [TESTES.md](TESTES.md).
 
 ---
 
-## 13. O que a Fase 6 implementou (etapa 1: conflitos e Pendências da frota)
+## 13. O que a Fase 6 implementou (etapa 1: conflitos e Pendências da frota; etapa 2: gestor offline)
 
 **Servidor.**
 - `CamposComBase` (módulo compartilhado) faz a combinação por campo da §6.1. `GestaoDeViagens.editarPorCampos` e `Despesas.corrigirPorCampos` aplicam os campos sem disputa e devolvem os conflitantes, sem gravá-los. As regras continuam: frete abaixo do recebido é **recusa** (`FRETE_ABAIXO_DO_RECEBIDO`), não conflito.
@@ -309,7 +309,15 @@ Os testes de cada cenário estão em [TESTES.md](TESTES.md).
 
 **Gestor (online).** Aba "Decisões (n)" com os conflitos (antes das mudanças / fica agora / proposta; manter, usar a proposta ou digitar outro valor, com justificativa) e as Pendências da frota (lançar como administrativa ou arquivar).
 
-**Ainda não (etapa 2):** gestor offline (banco local, pull do gestor, as demais operações do gestor no push). Conflito em `motoristaId`/`caminhaoId` mostra o identificador, não o nome; só acontece quando o gestor offline existir.
+**Etapa 2 (gestor offline).**
+- *Pull do gestor.* Cada módulo fornece, na própria camada `api`, um `FormatoDoGestor` que monta os itens com os **mesmos DTOs** das rotas online (D-034). O módulo de sincronização só conhece a interface (no módulo compartilhado), e por isso não depende dos DTOs de ninguém (ArchUnit). Primeira carga: todas as entidades, na ordem pessoas → caminhões → viagens → despesas → recebimentos → histórico. Incremental: a tabela `alteracoes` inteira. Aceitar um alerta de KM agora registra a viagem, para o alerta sumir dos outros aparelhos.
+- *Push do gestor.* As operações administrativas listadas em API.md passam pelos mesmos casos de uso da tela. `ALTERAR_CAMINHAO` combina por campo; no mesmo campo, recusa (`CAMINHAO_ALTERADO`) em vez de conflito (D-036).
+- *Aparelho do gestor.* O banco local ganhou `recebimentos`, `caminhoes` e `usuarios` (Dexie `version(2)`, só tabelas novas: a fila fica intacta). As telas Viagens, Ficha, Caminhões e Alertas de KM leem do aparelho e gravam pela fila. A visão combinada (`visaoGestor.ts`) aplica a fila e **soma os totais** de despesas e recebimentos no próprio aparelho (D-035). Ao mudar de papel (motorista promovido), o aparelho apaga os dados baixados e baixa de novo no formato novo; a fila fica.
+- *Resposta na tela.* Com internet, a ação espera até 4 s pela resposta: recusa aparece no formulário e **não** vai para Pendências (D-037); sem internet, aviso "ficou guardado neste aparelho". O que for recusado depois (feito offline) aparece na aba Pendências, que agora existe também para o gestor (só aparece quando há algo).
+- *Corrida corrigida.* Uma ação feita durante uma rodada de sincronização esperava essa mesma rodada, que já tinha lido a fila antes dela; a tela dizia "guardado no aparelho" mesmo com internet. Agora espera a rodada terminar e roda outra.
+- *Continua online:* Usuários, Decisões, leituras de KM do caminhão e auditoria. Depois de uma ação em Usuários ou Decisões, o aparelho sincroniza na hora.
+
+**Limites conhecidos.** O último KM do caminhão (referência em cinza) só se atualiza quando o caminhão muda, e não quando uma viagem dele termina. Conflito em `motoristaId`/`caminhaoId` mostra o identificador, não o nome. O aparelho do gestor guarda dados financeiros sem criptografia (D-016).
 
 ## 12. O que a Fase 5 implementou e definiu
 

@@ -1,20 +1,26 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useMemo, useState, type FormEvent } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
-import { FormDespesa, FormMotivo, LinhaFinanceira, ListaDespesas, type Concluir } from '../componentes/Lancamentos.tsx'
+import {
+  FormDespesa, FormMotivo, LinhaFinanceira, ListaDespesas, SeloPendente, type Concluir,
+} from '../componentes/Lancamentos.tsx'
 import { Placa } from '../componentes/Placa.tsx'
 import { CampoCidade } from '../componentes/CampoCidade.tsx'
 import { Aviso, Avisos, Botao, Campo, CampoNumero, Dado, Selecao, Texto } from '../componentes/ui.tsx'
 import { useExecucao } from '../componentes/useExecucao.ts'
-import { api } from '../servicos/api.ts'
+import { useLocal, useSincronizacao } from '../dados-locais/contexto.ts'
+import { useEnviar, useFrota } from '../dados-locais/useFrota.ts'
+import { despesasComFila, historicoComFila } from '../dados-locais/visao.ts'
+import {
+  camposAlterados, camposDaViagem, caminhoesComFila, recebimentosComFila, viagensDoGestor, type ViagemGestorLocal,
+} from '../dados-locais/visaoGestor.ts'
 import { indicadores, somar } from '../servicos/financas.ts'
 import {
   formatarData, formatarDataHora, formatarDecimal, formatarDigitado, formatarMoeda, referenciaKm,
 } from '../servicos/formato.ts'
 import {
   COR_STATUS, NOME_EVENTO, NOME_FORMA, NOME_STATUS, TEXTO_AVISO, hojeIso, paraDecimalDaApi,
-  type Acao, type Caminhao, type Despesa, type Forma, type ItemHistorico, type Recebimento, type ViagemGestor,
+  type Forma, type ViagemGestor,
 } from '../servicos/operacao.ts'
-import type { UsuarioResumo } from './Usuarios.tsx'
 
 /** Nome curto dos avisos no histórico do gestor (o motorista não recebe os detalhes). */
 const NOME_AVISO: Record<string, string> = {
@@ -23,43 +29,42 @@ const NOME_AVISO: Record<string, string> = {
 
 type Painel = null | 'iniciar' | 'finalizar' | 'editar' | 'cancelar' | 'corrigirKm' | 'despesa' | 'recebimento'
 
-/** Ficha completa da viagem para o gestor (§6: só o gestor vê frete, recebimentos e resultado). */
+/**
+ * Ficha completa da viagem para o gestor (§6: só o gestor vê frete, recebimentos e resultado). Desde a Fase 6 lê
+ * do aparelho e grava pela fila: funciona sem internet, e o que ainda não foi enviado aparece marcado.
+ */
 export default function FichaViagem() {
-  const { id } = useParams()
+  const { id = '' } = useParams()
   const local = useLocation()
-  const [v, setV] = useState<ViagemGestor | null>(null)
-  const [despesas, setDespesas] = useState<Despesa[]>([])
-  const [recebimentos, setRecebimentos] = useState<Recebimento[]>([])
-  const [historico, setHistorico] = useState<ItemHistorico[]>([])
+  const { banco } = useSincronizacao()
+  const enviar = useEnviar()
+  const frota = useFrota()
+  const eventos = useLocal(() => banco.historico.where('viagemId').equals(id).toArray(), [banco, id])
   const [avisos, setAvisos] = useState<string[]>((local.state as { avisos?: string[] } | null)?.avisos ?? [])
-  const [erro, setErro] = useState<string | null>(null)
   const [painel, setPainel] = useState<Painel>(null)
-  const [versao, setVersao] = useState(0)
 
-  useEffect(() => {
-    let atual = true
-    Promise.all([
-      api<ViagemGestor>('GET', `/gestor/viagens/${id}`),
-      api<Despesa[]>('GET', `/gestor/viagens/${id}/despesas`),
-      api<Recebimento[]>('GET', `/gestor/viagens/${id}/recebimentos`),
-      api<ItemHistorico[]>('GET', `/gestor/viagens/${id}/historico`),
-    ]).then(([viagem, d, r, h]) => {
-      if (!atual) return
-      setV(viagem); setDespesas(d); setRecebimentos(r); setHistorico(h); setErro(null)
-    }).catch((e: unknown) => { if (atual) setErro(e instanceof Error ? e.message : 'Não foi possível carregar.') })
-    return () => { atual = false }
-  }, [id, versao])
+  const v = useMemo(() => (frota ? viagensDoGestor(frota).find((x) => x.id === id) : undefined), [frota, id])
 
-  /** Depois de cada ação: fecha o painel, guarda os avisos e busca tudo de novo (totais e histórico mudam). */
+  /** Depois de cada ação: fecha o painel e mostra os avisos. A tela se atualiza sozinha pelo banco local. */
   const concluir = useCallback((novosAvisos: string[] = []) => {
     setPainel(null)
     setAvisos(novosAvisos)
-    setVersao((x) => x + 1)
   }, [])
 
+  if (!frota) return <p className="text-asfalto-suave">Carregando…</p>
   if (!v) {
-    return erro ? <Aviso tipo="erro">{erro}</Aviso> : <p className="text-asfalto-suave">Carregando…</p>
+    return (
+      <>
+        <Link to="/viagens" className="font-semibold underline underline-offset-4">Voltar às viagens</Link>
+        <Aviso tipo="atencao">
+          Esta viagem não está neste aparelho. Se foi criada agora em outro aparelho, toque em Sincronizar agora.
+        </Aviso>
+      </>
+    )
   }
+  const despesas = despesasComFila(v.id, frota.despesas, frota.fila)
+  const recebimentos = recebimentosComFila(v.id, frota.recebimentos, frota.fila)
+  const historico = historicoComFila(v.id, eventos ?? [], frota.fila)
 
   const encerrada = v.status === 'CONCLUIDA' || v.status === 'CANCELADA'
   const km = v.kmInicial !== null && v.kmFinal !== null ? v.kmFinal - v.kmInicial : null
@@ -79,9 +84,9 @@ export default function FichaViagem() {
         <div className="flex flex-wrap items-center gap-3">
           <Placa placa={v.caminhao.placa} />
           <span className="text-lg">{v.motorista.nome}</span>
+          {v.pendente && <SeloPendente />}
         </div>
       </header>
-      {erro && <Aviso tipo="erro">{erro}</Aviso>}
       <Avisos avisos={avisos} textos={TEXTO_AVISO} />
       {v.motivoCancelamento && <Aviso tipo="atencao">Cancelada: {v.motivoCancelamento}</Aviso>}
 
@@ -124,7 +129,10 @@ export default function FichaViagem() {
             KM informado {formatarDecimal(String(a.kmInformado), 0)}, esperado{' '}
             {a.kmEsperado !== null ? formatarDecimal(String(a.kmEsperado), 0) : 'sem referência'}.
           </p>
-          <AceitarAlerta registroId={a.id} aoConcluir={() => concluir()} />
+          <FormMotivo titulo="Aceitar divergência" botao="Aceitar divergência" compacto campo="justificativa"
+            ajuda="Ex.: painel do caminhão trocado. O KM não muda." aoConcluir={concluir}
+            aoEnviar={(justificativa) => enviar({ tipo: 'ACEITAR_DIVERGENCIA_KM', viagemId: v.id, registroId: a.id,
+              justificativa })} />
         </Aviso>
       ))}
 
@@ -143,8 +151,8 @@ export default function FichaViagem() {
       {painel === 'corrigirKm' && <FormCorrigirKm viagem={v} aoConcluir={concluir} aoFechar={() => setPainel(null)} />}
       {painel === 'cancelar' && (
         <FormMotivo titulo="Cancelar viagem" ajuda="As despesas e recebimentos já lançados continuam registrados."
-          botao="Cancelar viagem" perigo url={`/gestor/viagens/${v.id}/cancelar`}
-          aoConcluir={() => concluir()} aoFechar={() => setPainel(null)} />
+          botao="Cancelar viagem" perigo aoEnviar={(motivo) => enviar({ tipo: 'CANCELAR_VIAGEM', viagemId: v.id, motivo })}
+          aoConcluir={concluir} aoFechar={() => setPainel(null)} />
       )}
 
       <section aria-labelledby="t-despesas" className="flex flex-col gap-3">
@@ -153,11 +161,11 @@ export default function FichaViagem() {
           {v.status !== 'PLANEJADA' && <Botao variante="secundario" onClick={() => abrir('despesa')}>Lançar despesa</Botao>}
         </div>
         {painel === 'despesa' && (
-          <FormDespesa url={`/gestor/viagens/${v.id}/despesas`} pedirJustificativa={encerrada}
-            aoConcluir={concluir} aoFechar={() => setPainel(null)} />
+          <FormDespesa pedirJustificativa={encerrada} aoConcluir={concluir} aoFechar={() => setPainel(null)}
+            aoSalvar={(d) => enviar({ tipo: 'REGISTRAR_DESPESA', viagemId: v.id, ...d })} />
         )}
-        <ListaDespesas despesas={despesas} urlCancelar={(d) => `/gestor/despesas/${d.id}/cancelar`}
-          aoMudar={() => concluir()} />
+        <ListaDespesas despesas={despesas} aoMudar={concluir}
+          cancelar={(d, motivo) => enviar({ tipo: 'CANCELAR_DESPESA', viagemId: v.id, despesaId: d.id, motivo })} />
       </section>
 
       <section aria-labelledby="t-recebimentos" className="flex flex-col gap-3">
@@ -168,17 +176,17 @@ export default function FichaViagem() {
           )}
         </div>
         {painel === 'recebimento' && (
-          <FormRecebimento viagemId={v.id} aoConcluir={() => concluir()} aoFechar={() => setPainel(null)} />
+          <FormRecebimento viagemId={v.id} aoConcluir={concluir} aoFechar={() => setPainel(null)} />
         )}
         {recebimentos.length === 0 && <p className="text-asfalto-suave">Nada recebido ainda.</p>}
         <ul className="flex flex-col gap-2">
           {recebimentos.map((r) => (
-            <LinhaFinanceira key={r.id} anulada={r.estornado} valor={r.valor}
+            <LinhaFinanceira key={r.id} anulada={r.estornado} valor={r.valor} pendente={r.pendente}
               titulo={`${NOME_FORMA[r.forma]}, ${formatarData(r.data)}`} descricao={r.descricao}
               motivo={r.motivoEstorno ? `Estornado: ${r.motivoEstorno}` : null}>
               {!r.estornado && (
-                <FormMotivo titulo="Estornar" botao="Estornar" perigo compacto url={`/gestor/recebimentos/${r.id}/estornar`}
-                  aoConcluir={() => concluir()} />
+                <FormMotivo titulo="Estornar" botao="Estornar" perigo compacto aoConcluir={concluir}
+                  aoEnviar={(motivo) => enviar({ tipo: 'ESTORNAR_RECEBIMENTO', viagemId: v.id, recebimentoId: r.id, motivo })} />
               )}
             </LinhaFinanceira>
           ))}
@@ -195,7 +203,7 @@ export default function FichaViagem() {
                 {h.evento === 'AVISO' && typeof h.detalhes?.aviso === 'string' && `: ${NOME_AVISO[h.detalhes.aviso] ?? h.detalhes.aviso}`}
               </p>
               <p className="text-sm text-asfalto-suave">
-                {h.usuario?.nome}, {formatarDataHora(h.ocorridoEm)}
+                {h.pendente ? 'Neste aparelho, aguardando envio' : h.usuario?.nome}, {formatarDataHora(h.ocorridoEm)}
                 {typeof h.detalhes?.justificativa === 'string' && `. ${h.detalhes.justificativa}`}
                 {typeof h.detalhes?.motivo === 'string' && `. ${h.detalhes.motivo}`}
               </p>
@@ -209,14 +217,6 @@ export default function FichaViagem() {
 
 // ---------------------------------------------------------------- formulários só do gestor
 
-function AceitarAlerta({ registroId, aoConcluir }: { registroId: string; aoConcluir: () => void }) {
-  return (
-    <FormMotivo titulo="Aceitar divergência" botao="Aceitar divergência" compacto campo="justificativa"
-      ajuda="Ex.: painel do caminhão trocado. O KM não muda." url={`/gestor/registros-km/${registroId}/aceitar`}
-      aoConcluir={aoConcluir} />
-  )
-}
-
 function FormTransicao({ viagem, tipo, aoConcluir, aoFechar }: {
   viagem: ViagemGestor; tipo: 'iniciar' | 'finalizar'; aoConcluir: Concluir; aoFechar: () => void
 }) {
@@ -224,13 +224,13 @@ function FormTransicao({ viagem, tipo, aoConcluir, aoFechar }: {
   const [data, setData] = useState(hojeIso())
   const [justificativa, setJustificativa] = useState('')
   const { erro, ocupado, executar } = useExecucao()
+  const enviar = useEnviar()
   return (
     <form className="flex flex-col gap-4 bg-white p-4" onSubmit={(e) => {
       e.preventDefault()
       void executar(async () => {
-        const r = await api<Acao<ViagemGestor>>('POST', `/gestor/viagens/${viagem.id}/${tipo}`,
-          { km: Number(km.replace(/\D/g, '')), data, justificativa, ocorridoEm: new Date().toISOString() })
-        aoConcluir(r.avisos)
+        aoConcluir(await enviar({ tipo: tipo === 'iniciar' ? 'INICIAR_VIAGEM' : 'FINALIZAR_VIAGEM', viagemId: viagem.id,
+          km: Number(km.replace(/\D/g, '')), data, justificativa }))
       })
     }}>
       <h3 className="text-xl font-semibold">{tipo === 'iniciar' ? 'Iniciar' : 'Finalizar'} em nome de {viagem.motorista.nome}</h3>
@@ -258,17 +258,17 @@ function FormCorrigirKm({ viagem, aoConcluir, aoFechar }: { viagem: ViagemGestor
   const [final, setFinal] = useState(formatarDigitado(String(viagem.kmFinal ?? ''), 0))
   const [justificativa, setJustificativa] = useState('')
   const { erro, ocupado, executar } = useExecucao()
-  const numero = (t: string) => (t ? Number(t.replace(/\D/g, '')) : null)
+  const enviar = useEnviar()
+  const numero = (t: string) => (t ? String(Number(t.replace(/\D/g, ''))) : null)
   return (
     <form className="flex flex-col gap-4 bg-white p-4" onSubmit={(e) => {
       e.preventDefault()
-      const ki = numero(inicial)
-      const kf = numero(final)
+      const antes = camposDaViagem(viagem)
+      const campos = camposAlterados({ kmInicial: antes.kmInicial, kmFinal: antes.kmFinal },
+        { kmInicial: numero(inicial), ...(viagem.kmFinal !== null ? { kmFinal: numero(final) } : {}) })
       void executar(async () => {
-        await api('POST', `/gestor/viagens/${viagem.id}/corrigir-km`, {
-          kmInicial: ki !== viagem.kmInicial ? ki : null, kmFinal: kf !== viagem.kmFinal ? kf : null, justificativa,
-        })
-        aoConcluir()
+        if (Object.keys(campos).length === 0) { aoConcluir(); return }
+        aoConcluir(await enviar({ tipo: 'ALTERAR_VIAGEM', viagemId: viagem.id, campos, justificativa }))
       })
     }}>
       <h3 className="text-xl font-semibold">Corrigir KM</h3>
@@ -289,30 +289,21 @@ function FormCorrigirKm({ viagem, aoConcluir, aoFechar }: { viagem: ViagemGestor
   )
 }
 
-function FormEditar({ viagem: v, aoConcluir, aoFechar }: { viagem: ViagemGestor; aoConcluir: Concluir; aoFechar: () => void }) {
+function FormEditar({ viagem: v, aoConcluir, aoFechar }: { viagem: ViagemGestorLocal; aoConcluir: Concluir; aoFechar: () => void }) {
   const [f, setF] = useState({
     cliente: v.cliente ?? '', origem: v.origem, destino: v.destino, carga: v.carga ?? '',
     pesoKg: v.pesoKg ? formatarDecimal(v.pesoKg, 2).replace(/,00$/, '') : '', observacoes: v.observacoes ?? '',
     valorFrete: formatarDecimal(v.valorFrete, 2), motoristaId: v.motorista.id, caminhaoId: v.caminhao.id,
     justificativa: '',
   })
-  const [motoristas, setMotoristas] = useState<UsuarioResumo[]>([])
-  const [caminhoes, setCaminhoes] = useState<Caminhao[]>([])
+  const frota = useFrota()
+  const enviar = useEnviar()
+  const motoristas = (frota?.usuarios ?? []).filter((x) => x.papel === 'MOTORISTA' && x.situacao === 'ATIVO')
+  const caminhoes = caminhoesComFila(frota?.caminhoes ?? [], frota?.fila ?? [])
+    .filter((x) => x.ativo || x.id === v.caminhao.id)
   const { erro, ocupado, executar } = useExecucao()
   const [erroLocal, setErroLocal] = useState<string | null>(null)
   const concluida = v.status === 'CONCLUIDA'
-
-  useEffect(() => {
-    let atual = true
-    Promise.all([api<UsuarioResumo[]>('GET', '/gestor/usuarios?situacao=ATIVO'), api<Caminhao[]>('GET', '/gestor/caminhoes')])
-      .then(([u, c]) => {
-        if (!atual) return
-        setMotoristas(u.filter((x) => x.papel === 'MOTORISTA'))
-        setCaminhoes(c.filter((x) => x.ativo || x.id === v.caminhao.id))
-      })
-      .catch(() => { /* sem as listas, a troca de motorista/caminhão só não aparece */ })
-    return () => { atual = false }
-  }, [v.caminhao.id])
 
   const campo = (nome: keyof typeof f) => ({
     value: f[nome],
@@ -326,18 +317,17 @@ function FormEditar({ viagem: v, aoConcluir, aoFechar }: { viagem: ViagemGestor;
     const pesoKg = f.pesoKg ? paraDecimalDaApi(f.pesoKg) : null
     if (!valorFrete || (f.pesoKg && !pesoKg)) { setErroLocal('Confira o frete e o peso.'); return }
     setErroLocal(null)
+    // Só os campos mudados, cada um com o valor que estava na tela (base): se outro aparelho mudou OUTRO campo
+    // enquanto este estava sem conexão, as duas mudanças ficam; no MESMO campo, vira conflito para decidir.
+    // Vazio vai como null: "" ≠ null contaria como alteração.
+    const campos = camposAlterados(camposDaViagem(v), {
+      cliente: f.cliente.trim() || null, origem: f.origem.trim(), destino: f.destino.trim(),
+      carga: f.carga.trim() || null, pesoKg, observacoes: f.observacoes.trim() || null, valorFrete,
+      motoristaId: f.motoristaId, caminhaoId: f.caminhaoId,
+    })
     void executar(async () => {
-      const r = await api<Acao<ViagemGestor>>('PATCH', `/gestor/viagens/${v.id}`, {
-        versao: v.versao,
-        // Vazio vai como null: o servidor compara com o que está gravado, e "" ≠ null contaria como alteração.
-        dados: { cliente: f.cliente.trim() || null, origem: f.origem.trim(), destino: f.destino.trim(),
-          carga: f.carga.trim() || null, pesoKg, observacoes: f.observacoes.trim() || null },
-        valorFrete,
-        motoristaId: f.motoristaId !== v.motorista.id ? f.motoristaId : null,
-        caminhaoId: f.caminhaoId !== v.caminhao.id ? f.caminhaoId : null,
-        justificativa: f.justificativa || null,
-      })
-      aoConcluir(r.avisos)
+      if (Object.keys(campos).length === 0) { aoConcluir(); return }
+      aoConcluir(await enviar({ tipo: 'ALTERAR_VIAGEM', viagemId: v.id, campos, justificativa: f.justificativa || null }))
     })
   }
 
@@ -379,12 +369,13 @@ function FormEditar({ viagem: v, aoConcluir, aoFechar }: { viagem: ViagemGestor;
   )
 }
 
-function FormRecebimento({ viagemId, aoConcluir, aoFechar }: { viagemId: string; aoConcluir: () => void; aoFechar: () => void }) {
+function FormRecebimento({ viagemId, aoConcluir, aoFechar }: { viagemId: string; aoConcluir: Concluir; aoFechar: () => void }) {
   const [valor, setValor] = useState('')
   const [forma, setForma] = useState<Forma>('PIX')
   const [data, setData] = useState(hojeIso())
   const [descricao, setDescricao] = useState('')
   const { erro, ocupado, executar } = useExecucao()
+  const enviar = useEnviar()
   const [erroLocal, setErroLocal] = useState<string | null>(null)
   return (
     <form className="flex flex-col gap-4 bg-white p-4" onSubmit={(e) => {
@@ -393,9 +384,8 @@ function FormRecebimento({ viagemId, aoConcluir, aoFechar }: { viagemId: string;
       if (!v) { setErroLocal('Valor: informe em reais, por exemplo 5.000,00.'); return }
       setErroLocal(null)
       void executar(async () => {
-        await api('POST', `/gestor/viagens/${viagemId}/recebimentos`,
-          { id: crypto.randomUUID(), valor: v, forma, data, descricao: descricao || null })
-        aoConcluir()
+        aoConcluir(await enviar({ tipo: 'REGISTRAR_RECEBIMENTO', viagemId, valor: v, forma, data,
+          descricao: descricao || null }))
       })
     }}>
       <div className="grid gap-4 sm:grid-cols-3">

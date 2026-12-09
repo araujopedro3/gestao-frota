@@ -195,3 +195,19 @@ Critérios: peso, funcionamento offline, licença livre, manutenção ativa. **L
 **Decisão:** "Lançar como administrativa" cria a despesa com o **mesmo ID** que o aparelho do motorista gerou.
 **Motivo:** se o motorista reenviar a despesa, por exemplo pela tela de Pendências dele, o servidor recusa o ID repetido em vez de duplicar o gasto.
 
+### D-034 — Pull do gestor com os mesmos DTOs das rotas online
+**Decisão:** cada módulo implementa `FormatoDoGestor` na própria camada `api`, reaproveitando o DTO da rota online. O módulo de sincronização recebe a lista de implementações e não conhece nenhum DTO.
+**Motivo:** com um formato só, as telas leem os mesmos campos com ou sem internet, e um campo novo numa rota não "esquece" de chegar ao aparelho. O teste de contrato compara item a item o pull com a rota online. A alternativa (DTOs próprios da sincronização) duplicaria os formatos e violaria a regra de arquitetura entre módulos.
+
+### D-035 — Totais da viagem do gestor somados no aparelho
+**Decisão:** no aparelho, `totalDespesas` e `totalRecebido` são somados a partir das despesas e recebimentos guardados (com a fila aplicada), e não lidos da viagem.
+**Motivo:** a viagem só volta pelo pull quando ela muda; um pedágio lançado pelo motorista não muda a viagem, e o total guardado ficaria velho. Somar no aparelho também mostra na hora o efeito do que está na fila. Mesma regra do servidor: canceladas e estornados não entram (D-013).
+
+### D-036 — Caminhão editado em dois aparelhos: recusa, não conflito
+**Decisão:** `ALTERAR_CAMINHAO` combina por campo; se o mesmo campo mudou nos dois lugares, a operação é recusada (`CAMINHAO_ALTERADO`) e vai para as Pendências de quem editou.
+**Motivo:** o cadastro de caminhão é pequeno, raro de editar e fácil de refazer; uma tela de conflitos só para ele não se paga. A recusa não sobrescreve nada em silêncio, que é a regra que importa.
+
+### D-037 — Recusa vista na hora não vai para Pendências do gestor
+**Decisão:** quando o gestor está com internet e o servidor recusa a ação, o erro aparece no próprio formulário e a operação recusada sai das Pendências locais. Só as recusas que chegam depois (de algo feito sem internet) ficam em Pendências.
+**Motivo:** a pessoa já leu o erro e corrige ali mesmo; manter a pendência obrigaria a descartar algo já resolvido. O motorista mantém o comportamento da Fase 5 (aprovado). No servidor, a operação recusada continua registrada.
+

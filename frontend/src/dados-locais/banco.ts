@@ -1,6 +1,7 @@
 import Dexie, { type EntityTable } from 'dexie'
 import type { Papel } from '../sessao/tipos.ts'
-import type { Despesa, ViagemMotorista } from '../servicos/operacao.ts'
+import type { UsuarioResumo } from '../paginas/Usuarios.tsx'
+import type { Caminhao, Despesa, Recebimento, ViagemMotorista } from '../servicos/operacao.ts'
 import type { Operacao, ResultadoOperacao } from './operacoes.ts'
 
 /**
@@ -11,12 +12,14 @@ import type { Operacao, ResultadoOperacao } from './operacoes.ts'
  * papel) para abrir o aplicativo sem internet; nenhum dado de negócio nem segredo.
  */
 
-/** Histórico como o motorista recebe: tipo do evento e hora. */
+/** Histórico como o motorista recebe: tipo do evento e hora. O gestor recebe também quem fez e os detalhes. */
 export interface EventoLocal {
   id: string
   viagemId: string
   evento: string
   ocorridoEm: string
+  detalhes?: Record<string, unknown> | null
+  usuario?: { id: string; nome: string }
 }
 
 /** Operação esperando envio. {@code ordem} é a ordem em que a pessoa fez as coisas e nunca muda. */
@@ -43,11 +46,16 @@ export interface Pendencia {
 }
 
 export interface Meta {
-  chave: 'cursor' | 'ultimaSincronizacao'
+  /** papel: de quem são os dados guardados. Se a pessoa for promovida, o aparelho baixa tudo de novo. */
+  chave: 'cursor' | 'ultimaSincronizacao' | 'papel'
   valor: string
 }
 
 export class BancoDoUsuario extends Dexie {
+  /**
+   * Viagens no formato do papel: ViagemMotorista para o motorista, ViagemGestor para o gestor (cada banco é de
+   * UMA pessoa, com UM papel; a troca de papel apaga e baixa de novo). O gestor lê por {@code viagensDoGestor}.
+   */
   viagens!: EntityTable<ViagemMotorista, 'id'>
   despesas!: EntityTable<Despesa, 'id'>
   historico!: EntityTable<EventoLocal, 'id'>
@@ -55,6 +63,10 @@ export class BancoDoUsuario extends Dexie {
   confirmadas!: EntityTable<Confirmada, 'id'>
   pendencias!: EntityTable<Pendencia, 'id'>
   meta!: EntityTable<Meta, 'chave'>
+  /** Só no aparelho do gestor (Fase 6). */
+  recebimentos!: EntityTable<Recebimento, 'id'>
+  caminhoes!: EntityTable<Caminhao, 'id'>
+  usuarios!: EntityTable<UsuarioResumo, 'id'>
 
   readonly usuarioId: string
 
@@ -72,6 +84,17 @@ export class BancoDoUsuario extends Dexie {
       pendencias: 'id, recebidaEm',
       meta: 'chave',
     })
+    // Fase 6: o gestor guarda a frota inteira. Só tabelas novas: a fila e o resto continuam como estavam.
+    this.version(2).stores({
+      recebimentos: 'id, viagemId',
+      caminhoes: 'id',
+      usuarios: 'id',
+    })
+  }
+
+  /** As tabelas que vêm do servidor (podem ser apagadas e baixadas de novo, ao contrário da fila). */
+  tabelasDoServidor() {
+    return [this.viagens, this.despesas, this.historico, this.recebimentos, this.caminhoes, this.usuarios]
   }
 }
 
@@ -129,11 +152,8 @@ export async function esquecerConexao(id: string): Promise<void> {
   await bancoGlobal().perfis.update(id, { conectado: false })
 }
 
-/**
- * O perfil para abrir sem internet: o último MOTORISTA que não saiu da conta. O gestor trabalha online
- * nesta fase (o offline dele é da Fase 6).
- */
+/** O perfil para abrir sem internet: a última pessoa (motorista ou gestor) que não saiu da conta. */
 export async function perfilParaAbrirOffline(): Promise<PerfilLocal | null> {
   const todos = await bancoGlobal().perfis.orderBy('ultimoAcesso').reverse().toArray()
-  return todos.find((p) => p.conectado && p.papel === 'MOTORISTA') ?? null
+  return todos.find((p) => p.conectado) ?? null
 }

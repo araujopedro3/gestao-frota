@@ -20,7 +20,7 @@ const planejada: ViagemMotorista = {
 let n = 0
 
 async function montar(chamar: Chamada) {
-  const usuario = { id: `motorista-${Date.now()}-${++n}`, nome: 'Zé' }
+  const usuario = { id: `motorista-${Date.now()}-${++n}`, nome: 'Zé', papel: 'MOTORISTA' as const }
   await bancoDo(usuario.id).viagens.put(planejada)
   render(
     <ProvedorDeSincronizacao usuario={usuario} chamar={chamar}>

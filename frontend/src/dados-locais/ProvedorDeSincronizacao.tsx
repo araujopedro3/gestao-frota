@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ApiErro } from '../servicos/api.ts'
 import { dadosDoAparelho } from '../servicos/aparelho.ts'
+import type { Papel } from '../sessao/tipos.ts'
 import { bancoDo, lembrarPerfil } from './banco.ts'
 import { ContextoSincronizacao, useLocal, type EstadoSincronizacao, type ResultadoRegistro } from './contexto.ts'
 import { enfileirar, type Pedido } from './operacoes.ts'
@@ -14,12 +15,12 @@ const ESPERA_DA_TELA_MS = 4_000
 const UM_DIA_MS = 86_400_000
 
 /**
- * Sincronização do motorista. Só uma rodada por vez, inclusive entre abas (trava do navegador por usuário).
+ * Sincronização do aparelho (motorista desde a Fase 5; gestor desde a Fase 6). Só uma rodada por vez, inclusive entre abas (trava do navegador por usuário).
  * Depois de uma falha, espera 2 s, 4 s, 8 s… até 5 min, com um pouco de sorteio para que vários aparelhos
  * voltando juntos não batam no servidor no mesmo instante.
  */
 export function ProvedorDeSincronizacao({ usuario, chamar, children }: {
-  usuario: { id: string; nome: string }; chamar?: Chamada; children: ReactNode
+  usuario: { id: string; nome: string; papel: Papel }; chamar?: Chamada; children: ReactNode
 }) {
   const banco = useMemo(() => bancoDo(usuario.id), [usuario.id])
   const [online, setOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine))
@@ -59,11 +60,11 @@ export function ProvedorDeSincronizacao({ usuario, chamar, children }: {
       setSincronizando(true)
       const relogio = setTimeout(() => setLento(true), AVISO_DE_LENTIDAO_MS)
       try {
-        const r = await sincronizar(banco, chamar)
+        const r = await sincronizar(banco, chamar, usuario.papel)
         falhas.current = 0
         setErro(null)
         setOnline(true)
-        if (r.perfil) await lembrarPerfil({ id: r.perfil.id, nome: r.perfil.nome, papel: 'MOTORISTA' })
+        if (r.perfil) await lembrarPerfil({ id: r.perfil.id, nome: r.perfil.nome, papel: usuario.papel })
         agendar(A_CADA_MS, () => void rodadaAtual.current())
         return r
       } catch (e) {
@@ -91,7 +92,7 @@ export function ProvedorDeSincronizacao({ usuario, chamar, children }: {
       }
     })
     return emAndamento.current
-  }, [agendar, banco, chamar, usuario.id])
+  }, [agendar, banco, chamar, usuario.id, usuario.papel])
 
   useEffect(() => { rodadaAtual.current = rodada }, [rodada])
 
@@ -114,19 +115,25 @@ export function ProvedorDeSincronizacao({ usuario, chamar, children }: {
 
   const registrar = useCallback(async (pedido: Pedido): Promise<ResultadoRegistro> => {
     const op = await enfileirar(banco, pedido, { usuarioId: usuario.id, dispositivoId: dadosDoAparelho().identificador })
+    // Se já havia uma rodada em andamento, ela leu a fila ANTES desta operação: espera e roda outra, para a
+    // resposta da tela ser sobre esta operação (e não "guardado no aparelho" com a internet funcionando).
+    const enviarEsta = async () => {
+      if (emAndamento.current) await emAndamento.current
+      return rodada()
+    }
     const relatorio = await Promise.race([
-      rodada(),
+      enviarEsta(),
       new Promise<null>((ok) => setTimeout(() => ok(null), ESPERA_DA_TELA_MS)),
     ])
     const recusa = await banco.pendencias.get(op.id)
     if (recusa) {
-      return { enviada: false, avisos: [], recusa: { mensagem: recusa.resultado.mensagem ?? 'O servidor recusou.',
+      return { operacaoId: op.id, enviada: false, avisos: [], recusa: { mensagem: recusa.resultado.mensagem ?? 'O servidor recusou.',
         sugestao: recusa.resultado.sugestao } }
     }
     const confirmada = await banco.confirmadas.get(op.id)
     const doResultado = confirmada ? [...(confirmada.resultado.avisos ?? []),
       ...(confirmada.resultado.situacao === 'CONFLITO' ? ['CONFLITO'] : [])] : []
-    return { enviada: Boolean(confirmada), avisos: relatorio?.avisos[op.id] ?? doResultado, recusa: null }
+    return { operacaoId: op.id, enviada: Boolean(confirmada), avisos: relatorio?.avisos[op.id] ?? doResultado, recusa: null }
   }, [banco, rodada, usuario.id])
 
   const estado: EstadoSincronizacao = {

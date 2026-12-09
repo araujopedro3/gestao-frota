@@ -6,7 +6,8 @@ import type { Pendencia } from '../dados-locais/banco.ts'
 import { useLocal, useSincronizacao } from '../dados-locais/contexto.ts'
 import { NOME_OPERACAO } from '../dados-locais/operacoes.ts'
 import { formatarData, formatarDataHora, formatarDecimal, formatarMoeda } from '../servicos/formato.ts'
-import { NOME_CATEGORIA, type Categoria } from '../servicos/operacao.ts'
+import { NOME_CATEGORIA, NOME_FORMA, type Categoria, type Forma } from '../servicos/operacao.ts'
+import { useSessao } from '../sessao/contexto.ts'
 
 /**
  * O que o servidor recusou (docs/SINCRONIZACAO.md §7). Nada some sozinho: o motorista lê o motivo e decide.
@@ -33,6 +34,7 @@ export default function Pendencias() {
 
 function ItemPendencia({ p }: { p: Pendencia }) {
   const { banco, registrar } = useSincronizacao()
+  const gestor = useSessao().usuario?.papel === 'GESTOR'
   const [corrigindo, setCorrigindo] = useState(false)
   const [descartando, setDescartando] = useState(false)
   const op = p.operacao
@@ -53,7 +55,7 @@ function ItemPendencia({ p }: { p: Pendencia }) {
         {p.resultado.sugestao && <p>{p.resultado.sugestao}</p>}
       </Aviso>
       {op.viagemId && (
-        <Link to={`/minhas-viagens/${op.viagemId}`} className="w-fit font-semibold underline underline-offset-4">
+        <Link to={gestor ? `/viagens/${op.viagemId}` : `/minhas-viagens/${op.viagemId}`} className="w-fit font-semibold underline underline-offset-4">
           Ver a viagem
         </Link>
       )}
@@ -102,5 +104,22 @@ function resumo(p: Pendencia): string {
       return `Motivo: ${String(d.motivo)}`
     case 'CORRIGIR_DESPESA':
       return 'Alteração de valores de uma despesa'
+    case 'CRIAR_VIAGEM':
+      return `${String(d.origem)} → ${String(d.destino)}, frete ${formatarMoeda(String(d.valorFrete))}`
+    case 'ALTERAR_VIAGEM':
+    case 'ALTERAR_CAMINHAO':
+      return `Campos alterados: ${Object.keys(d.campos as object).join(', ')}`
+    case 'REGISTRAR_RECEBIMENTO':
+      return `${NOME_FORMA[d.forma as Forma] ?? d.forma}, ${formatarMoeda(String(d.valor))}, ${formatarData(String(d.data))}`
+    case 'CANCELAR_VIAGEM':
+    case 'ESTORNAR_RECEBIMENTO':
+      return `Motivo: ${String(d.motivo)}`
+    case 'ACEITAR_DIVERGENCIA_KM':
+      return `Justificativa: ${String(d.justificativa)}`
+    case 'CRIAR_CAMINHAO':
+      return `Placa ${String(d.placa)}, ${String(d.modelo)}`
+    case 'DESATIVAR_CAMINHAO':
+    case 'REATIVAR_CAMINHAO':
+      return 'Mudança de situação do caminhão'
   }
 }

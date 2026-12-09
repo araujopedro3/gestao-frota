@@ -17,6 +17,8 @@ export interface EstadoSincronizacao {
 }
 
 export interface ResultadoRegistro {
+  /** ID da operação gravada na fila. */
+  operacaoId: string
   /** true se o servidor já confirmou; false se ficou guardado no aparelho para enviar depois. */
   enviada: boolean
   avisos: string[]

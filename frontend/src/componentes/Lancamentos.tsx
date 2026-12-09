@@ -12,8 +12,9 @@ export type Concluir = (avisos?: string[]) => void
 export function FormMotivo({ titulo, ajuda, botao, url, aoEnviar, campo = 'motivo', perigo = false, compacto = false,
   aoConcluir, aoFechar }: {
   titulo: string; ajuda?: string; botao: string; campo?: string; perigo?: boolean; compacto?: boolean
-  aoConcluir: () => void; aoFechar?: () => void
-} & ({ url: string; aoEnviar?: never } | { url?: never; aoEnviar: (texto: string) => Promise<void> })) {
+  aoConcluir: (avisos: string[]) => void; aoFechar?: () => void
+  /** aoEnviar: ação local (fila); pode devolver avisos (ex.: "guardado no aparelho"). */
+} & ({ url: string; aoEnviar?: never } | { url?: never; aoEnviar: (texto: string) => Promise<void | string[]> })) {
   const [aberto, setAberto] = useState(!compacto)
   const [texto, setTexto] = useState('')
   const { erro, ocupado, executar } = useExecucao()
@@ -25,9 +26,10 @@ export function FormMotivo({ titulo, ajuda, botao, url, aoEnviar, campo = 'motiv
       onSubmit={(e) => {
         e.preventDefault()
         void executar(async () => {
-          if (aoEnviar) await aoEnviar(texto)
+          let avisos: string[] = []
+          if (aoEnviar) avisos = (await aoEnviar(texto)) ?? []
           else await api('POST', url!, { [campo]: texto })
-          aoConcluir()
+          aoConcluir(avisos)
         })
       }}>
       {!compacto && <h3 className="text-xl font-semibold">{titulo}</h3>}
@@ -61,9 +63,9 @@ export function LinhaFinanceira({ titulo, valor, descricao, anulada, motivo, pen
 }
 
 export function ListaDespesas({ despesas, urlCancelar, cancelar, podeCancelar = () => true, aoMudar }: {
-  despesas: (Despesa & { pendente?: boolean })[]; podeCancelar?: (d: Despesa) => boolean; aoMudar: () => void
+  despesas: (Despesa & { pendente?: boolean })[]; podeCancelar?: (d: Despesa) => boolean; aoMudar: (avisos: string[]) => void
   /** Online (gestor): URL do cancelamento. Offline (motorista): ação que grava na fila. */
-  urlCancelar?: (d: Despesa) => string; cancelar?: (d: Despesa, motivo: string) => Promise<void>
+  urlCancelar?: (d: Despesa) => string; cancelar?: (d: Despesa, motivo: string) => Promise<void | string[]>
 }) {
   if (despesas.length === 0) return <p className="text-asfalto-suave">Nenhuma despesa lançada.</p>
   return (
@@ -92,6 +94,8 @@ export interface NovaDespesa {
   litros: string | null
   data: string
   descricao: string | null
+  /** Só o gestor, em viagem já encerrada. */
+  justificativa?: string | null
 }
 
 export function FormDespesa({ url, aoSalvar, pedirJustificativa = false, inicial, aoConcluir, aoFechar }: {
@@ -117,7 +121,8 @@ export function FormDespesa({ url, aoSalvar, pedirJustificativa = false, inicial
     setErroLocal(null)
     void executar(async () => {
       if (aoSalvar) {
-        aoConcluir(await aoSalvar({ categoria, valor: v, litros: l, data, descricao: descricao || null }))
+        aoConcluir(await aoSalvar({ categoria, valor: v, litros: l, data, descricao: descricao || null,
+          ...(pedirJustificativa ? { justificativa } : {}) }))
         return
       }
       const r = await api<{ avisos: string[] }>('POST', url!, {
