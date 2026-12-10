@@ -1,6 +1,6 @@
 # Backup e recuperação (Fase 8)
 
-Situação em 09/12/2026: **implementado e testado com PostgreSQL, pg_dump 18 e rclone reais**, e **configurado em produção** (§2.1 a §2.4 e §2.6 feitos pelo dono em 09/12/2026). O Neon de produção é PostgreSQL 18 (D-059). A primeira execução real copiou os anexos, mas recusou o pg_dump 17. Depois da troca para o 18, o backup manual de 09/12/2026 (run 48445970007, `frota_20261209_221002.fbk`) e a restauração de teste (run 48446291705) passaram (§2.5). Daí em diante, o backup roda toda noite às 02:00 e a restauração de teste todo dia 1º.
+Situação em 09/12/2026: **implementado e testado com PostgreSQL, pg_dump 18 e rclone reais**, e **configurado em produção** (§2.1 a §2.4 e §2.6 feitos pelo dono em 09/12/2026). O Neon de produção é PostgreSQL 18 (D-059). A primeira execução real copiou os anexos, mas recusou o pg_dump 17. Depois da troca para o 18, o backup manual de 09/12/2026 (run 48445970007, `frota_20261209_221002.fbk`) e a restauração de teste (run 48446291705) passaram (§2.5). Daí em diante, o backup roda toda noite às 02:17 (era 02:00; a execução agendada de 10/12/2026 não foi iniciada pelo GitHub) e a restauração de teste todo dia 1º.
 
 Decisões: D-039 a D-042 em [DECISOES.md](DECISOES.md). Análise do pedido original: [fase8-backup.md](fase8-backup.md).
 
@@ -9,7 +9,7 @@ Decisões: D-039 a D-042 em [DECISOES.md](DECISOES.md). Análise do pedido origi
 ## 1. Como funciona
 
 ```
-GitHub Actions, todo dia às 02:00 de Brasília (backup.yml)
+GitHub Actions, todo dia às 02:17 de Brasília (backup.yml)
   1. Confere: chave, rclone, acesso ao Drive, pg_dump 18, banco (conexão DIRETA do Neon)
   2. pg_dump do Neon com o papel backup_frota (só lê), num instantâneo consistente
      + "impressão digital" do mesmo instantâneo: linhas por tabela, totais das viagens, maior seq, Flyway
