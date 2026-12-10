@@ -74,6 +74,35 @@ export function historicoComFila(viagemId: string, doServidor: EventoLocal[], fi
 }
 
 /** Atuais = planejadas e em andamento; o resto vai para "Anteriores". */
-export function ehAtual(v: ViagemMotorista): boolean {
+export function ehAtual(v: Pick<ViagemMotorista, 'status'>): boolean {
   return v.status === 'PLANEJADA' || v.status === 'EM_ANDAMENTO'
+}
+
+/** O que a ordem precisa saber de uma viagem (serve para a do motorista e para a do gestor). */
+type ParaOrdenar = Pick<ViagemMotorista, 'status' | 'dataSaida' | 'dataChegada' | 'encerradaEm'>
+
+/**
+ * Chave de ordem das encerradas (a maior vem primeiro): o momento em que a viagem terminou, dado pelo servidor.
+ * Sem ele (finalizada neste aparelho e ainda não enviada, ou dado antigo), vale o dia de chegada ou de saída com
+ * "T99", que fica acima de qualquer horário daquele dia: o que acabou de ser finalizado aparece no topo.
+ */
+function chaveDeEncerramento(v: ParaOrdenar): string {
+  return v.encerradaEm ?? `${v.dataChegada ?? v.dataSaida ?? ''}T99`
+}
+
+/**
+ * Ordem das listas de viagens: primeiro as abertas (planejadas e em andamento), pela data de saída, a mais recente
+ * primeiro (sem data, no topo); depois as encerradas, a que terminou por último primeiro.
+ */
+export function compararViagens(a: ParaOrdenar, b: ParaOrdenar): number {
+  const abertaA = ehAtual(a)
+  const abertaB = ehAtual(b)
+  if (abertaA !== abertaB) return abertaA ? -1 : 1
+  return abertaA
+    ? (b.dataSaida ?? '9999').localeCompare(a.dataSaida ?? '9999')
+    : chaveDeEncerramento(b).localeCompare(chaveDeEncerramento(a))
+}
+
+export function ordenarViagens<V extends ParaOrdenar>(viagens: V[]): V[] {
+  return [...viagens].sort(compararViagens)
 }

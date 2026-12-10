@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import br.com.gestaofrota.PostgresTeste;
 import br.com.gestaofrota.RelogioDeTeste;
 import br.com.gestaofrota.usuarios.ClienteApi;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -44,7 +45,7 @@ class ViagensIntegracaoTest {
     static final Set<String> CHAVES_MOTORISTA = Set.of("id", "versao", "status", "caminhao", "cliente", "origem",
         "destino", "carga", "pesoKg", "kmInicial", "kmFinal", "dataSaida", "dataChegada", "observacoes",
         "observacoesFinalizacao", "coletaLocal", "coletaEndereco", "coletaInfo", "entregaLocal", "entregaEndereco",
-        "entregaInfo", "dataPrevistaEntrega");
+        "entregaInfo", "dataPrevistaEntrega", "encerradaEm");
 
     /** Nomes que não podem aparecer em NENHUM nível de NENHUMA resposta ao motorista. */
     static final Set<String> PROIBIDAS_MOTORISTA = Set.of("valorFrete", "frete", "totalDespesas", "totalRecebido",
@@ -401,5 +402,41 @@ class ViagensIntegracaoTest {
             .isEqualTo("Cliente recebeu com avaria na lona.");
         JsonNode doMotorista = api.ler(api.getCom(m.tokenAcesso(), "/api/motorista/viagens/" + id));
         assertThat(doMotorista.get("observacoesFinalizacao").asString()).isEqualTo("Cliente recebeu com avaria na lona.");
+    }
+
+    // ---------------------------------------------------------------- ordem das viagens anteriores (09/12/2026)
+
+    @Test
+    void motoristaRecebeOMomentoEmQueAViagemTerminou() throws Exception {
+        var m = c.motorista("Motorista Ordem Anteriores");
+        String planejada = c.viagem(m, "7000.00").get("viagem").get("id").asString();
+        String primeira = c.viagem(m, "7000.00").get("viagem").get("id").asString();
+        String segunda = c.viagem(m, "7000.00").get("viagem").get("id").asString();
+        for (String id : List.of(primeira, segunda)) {
+            c.iniciar(m, id, 100_000);
+            api.postCom(m.tokenAcesso(), "/api/motorista/viagens/" + id + "/finalizar", Map.of("kmFinal", 100_400,
+                "dataChegada", Cenario.hoje().toString())).andExpect(status().isOk());
+        }
+        String cancelada = c.viagem(m, "7000.00").get("viagem").get("id").asString();
+        api.postCom(c.gestor(), "/api/gestor/viagens/" + cancelada + "/cancelar", Map.of("motivo", "Carga cancelada"))
+            .andExpect(status().isOk());
+
+        java.util.function.Function<String, JsonNode> ler = (id) -> {
+            try {
+                return api.ler(api.getCom(m.tokenAcesso(), "/api/motorista/viagens/" + id).andExpect(status().isOk()))
+                    .get("encerradaEm");
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        };
+        // Mesmo dia de saída e de chegada: só o momento exato desempata, e a segunda terminou depois da primeira.
+        Instant fim1 = Instant.parse(ler.apply(primeira).asString());
+        Instant fim2 = Instant.parse(ler.apply(segunda).asString());
+        assertThat(fim2).isAfter(fim1);
+        assertThat(Instant.parse(ler.apply(cancelada).asString())).isAfter(fim2);
+        assertThat(ler.apply(planejada).isNull()).isTrue();
+        // O gestor recebe o mesmo momento (ordena a lista "Viagens" dele).
+        JsonNode doGestor = api.ler(api.getCom(c.gestor(), "/api/gestor/viagens/" + segunda).andExpect(status().isOk()));
+        assertThat(Instant.parse(doGestor.get("encerradaEm").asString())).isEqualTo(fim2);
     }
 }

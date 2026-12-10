@@ -3,7 +3,7 @@ import { somar } from '../servicos/financas.ts'
 import type { Caminhao, Despesa, Recebimento, ViagemGestor } from '../servicos/operacao.ts'
 import type { BancoDoUsuario, OperacaoNaFila } from './banco.ts'
 import type { Campos, DadosNovaViagem } from './operacoes.ts'
-import { despesasComFila, textoOuNulo } from './visao.ts'
+import { compararViagens, despesasComFila, textoOuNulo } from './visao.ts'
 
 /**
  * A frota como o gestor vê no aparelho (Fase 6): último estado vindo do servidor + operações ainda na fila, na
@@ -142,8 +142,7 @@ export function viagensDoGestor(f: Frota): ViagemGestorLocal[] {
     const despesas = despesasComFila(v.id, f.despesas, f.fila).filter((x) => !x.cancelada).map((x) => x.valor)
     const recebidos = recebimentosComFila(v.id, f.recebimentos, f.fila).filter((x) => !x.estornado).map((x) => x.valor)
     return { ...v, totalDespesas: somar(despesas, 2), totalRecebido: somar(recebidos, 2) }
-  }).sort((a, b) => Number(novas.includes(b.id)) - Number(novas.includes(a.id))
-    || (b.dataSaida ?? '9999').localeCompare(a.dataSaida ?? '9999'))
+  }).sort((a, b) => Number(novas.includes(b.id)) - Number(novas.includes(a.id)) || compararViagens(a, b))
 }
 
 /** Valor de cada campo da viagem como texto, no formato da API: a "base" das alterações por campo. */

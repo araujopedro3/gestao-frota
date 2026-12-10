@@ -35,7 +35,8 @@ final class ViagemDtos {
                            String motivoCancelamento, UUID iniciadoPor, UUID finalizadoPor,
                            List<AlertaKmDto> alertas, String observacoesFinalizacao, String coletaLocal, String coletaEndereco, String coletaInfo,
                            String entregaLocal, String entregaEndereco, String entregaInfo, LocalDate dataPrevistaEntrega,
-                           String valorCarga, String outrosValores, String outrosValoresDescricao) {
+                           String valorCarga, String outrosValores, String outrosValoresDescricao,
+                           Instant encerradaEm) {
 
         static ViagemGestorDto de(ConsultaDeViagens.ViagemParaGestor v) {
             var d = v.detalhes();
@@ -48,7 +49,7 @@ final class ViagemDtos {
                 v.alertas().stream().map(a -> new AlertaKmDto(a.id(), a.kmInformado(), a.kmEsperado(), a.diferenca()))
                     .toList(), v.observacoesFinalizacao(), d.coletaLocal(), d.coletaEndereco(), d.coletaInfo(), d.entregaLocal(), d.entregaEndereco(), d.entregaInfo(),
                 d.dataPrevistaEntrega(), Dinheiro.texto(v.valores().valorCarga()),
-                Dinheiro.texto(v.valores().outrosValores()), v.valores().outrosValoresDescricao());
+                Dinheiro.texto(v.valores().outrosValores()), v.valores().outrosValoresDescricao(), v.encerradaEm());
         }
     }
 
@@ -60,7 +61,8 @@ final class ViagemDtos {
                               String origem, String destino, String carga, String pesoKg, Integer kmInicial,
                               Integer kmFinal, LocalDate dataSaida, LocalDate dataChegada, String observacoes,
                               String observacoesFinalizacao, String coletaLocal, String coletaEndereco, String coletaInfo,
-                           String entregaLocal, String entregaEndereco, String entregaInfo, LocalDate dataPrevistaEntrega) {
+                           String entregaLocal, String entregaEndereco, String entregaInfo, LocalDate dataPrevistaEntrega,
+                              Instant encerradaEm) {
 
         static ViagemMotoristaDto de(ConsultaDeViagens.ViagemParaMotorista v) {
             var d = v.detalhes();
@@ -69,7 +71,7 @@ final class ViagemDtos {
                     v.caminhao().ultimaKm()), v.cliente(), v.origem(),
                 v.destino(), v.carga(), Dinheiro.texto(v.pesoKg()), v.kmInicial(), v.kmFinal(), v.dataSaida(),
                 v.dataChegada(), v.observacoes(), v.observacoesFinalizacao(), d.coletaLocal(), d.coletaEndereco(), d.coletaInfo(), d.entregaLocal(), d.entregaEndereco(), d.entregaInfo(),
-                d.dataPrevistaEntrega());
+                d.dataPrevistaEntrega(), v.encerradaEm());
         }
     }
 

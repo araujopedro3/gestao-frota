@@ -103,6 +103,14 @@ describe('viagens do gestor no aparelho', () => {
     // Cancelar espera tudo o que foi feito antes nesta viagem.
     expect(f[1].dependeDe).toEqual([f[0].id])
   })
+  it('ordem da lista: em andamento primeiro; depois a que terminou por último, mesmo no mesmo dia', () => {
+    const fim = (id: string, encerradaEm: string): ViagemGestor =>
+      ({ ...viagem, id, status: 'CONCLUIDA', dataSaida: '2026-12-09', dataChegada: '2026-12-09', encerradaEm, alertas: [] })
+    const lista = viagensDoGestor(frota({ viagens: [
+      fim('manha', '2026-12-09T12:00:00Z'), viagem, fim('noite', '2026-12-10T01:20:00Z'), fim('tarde', '2026-12-09T18:00:00Z'),
+    ] }))
+    expect(lista.map((v) => v.id)).toEqual(['v1', 'noite', 'tarde', 'manha'])
+  })
 })
 
 describe('recebimentos e caminhões no aparelho', () => {

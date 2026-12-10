@@ -53,6 +53,8 @@ export interface ViagemGestor extends DetalhesNaViagem, ValoresNaViagem {
   alertas: { id: string; kmInformado: number; kmEsperado: number | null; diferenca: number | null }[]
   /** Fase 10: o que quem finalizou escreveu. Dados antigos do aparelho podem não ter o campo. */
   observacoesFinalizacao?: string | null
+  /** Momento em que terminou (finalizada ou cancelada), pelo relógio do servidor. Dados antigos podem não ter. */
+  encerradaEm?: string | null
 }
 
 export interface ViagemMotorista extends DetalhesNaViagem {
@@ -73,6 +75,8 @@ export interface ViagemMotorista extends DetalhesNaViagem {
   observacoes: string | null
   /** Fase 10: o que quem finalizou escreveu. Dados antigos do aparelho podem não ter o campo. */
   observacoesFinalizacao?: string | null
+  /** Momento em que terminou (finalizada ou cancelada), pelo relógio do servidor. Dados antigos podem não ter. */
+  encerradaEm?: string | null
 }
 
 /** Resposta das ações: a viagem atualizada e os avisos que não impediram a operação. */

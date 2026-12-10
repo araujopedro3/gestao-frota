@@ -32,7 +32,7 @@ public class ViagensParaSincronizacao {
                                     String observacoes, String observacoesFinalizacao, String coletaLocal,
                                     String coletaEndereco, String coletaInfo, String entregaLocal,
                                     String entregaEndereco, String entregaInfo,
-                                    java.time.LocalDate dataPrevistaEntrega) {
+                                    java.time.LocalDate dataPrevistaEntrega, Instant encerradaEm) {
 
         static ViagemDoMotorista de(ConsultaDeViagens.ViagemParaMotorista v) {
             var d = v.detalhes();
@@ -41,7 +41,7 @@ public class ViagensParaSincronizacao {
                 v.destino(), v.carga(), br.com.gestaofrota.compartilhado.dominio.Dinheiro.texto(v.pesoKg()),
                 v.kmInicial(), v.kmFinal(), v.dataSaida(), v.dataChegada(), v.observacoes(),
                 v.observacoesFinalizacao(), d.coletaLocal(), d.coletaEndereco(), d.coletaInfo(), d.entregaLocal(), d.entregaEndereco(), d.entregaInfo(),
-                d.dataPrevistaEntrega());
+                d.dataPrevistaEntrega(), v.encerradaEm());
         }
     }
 

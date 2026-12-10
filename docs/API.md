@@ -191,7 +191,8 @@ Os indicadores (lucro, margem, por KM) **não vêm** no DTO: são calculados no 
   "observacoesFinalizacao": null,  // Fase 10 (D-048): o que quem finalizou escreveu; não é dado financeiro
   "coletaLocal": "…", "coletaEndereco": "…", "coletaInfo": "…",   // Fase 10 (D-050): ele precisa chegar ao lugar
   "entregaLocal": "…", "entregaEndereco": "…", "entregaInfo": "…",
-  "dataPrevistaEntrega": "2026-12-20"
+  "dataPrevistaEntrega": "2026-12-20",
+  "encerradaEm": null   // desde 09/12/2026: momento (servidor) em que foi finalizada ou cancelada; ordena as "Anteriores"
 }
 ```
 

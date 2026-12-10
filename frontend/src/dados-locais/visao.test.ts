@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Despesa, ViagemMotorista } from '../servicos/operacao.ts'
 import type { OperacaoNaFila } from './banco.ts'
 import { montar, type Pedido } from './operacoes.ts'
-import { despesasComFila, historicoComFila, viagemComFila } from './visao.ts'
+import { despesasComFila, historicoComFila, ordenarViagens, viagemComFila } from './visao.ts'
 
 const autor = { usuarioId: 'u1', dispositivoId: 'a1' }
 let contador = 0
@@ -98,5 +98,39 @@ describe('dependências entre operações', () => {
     const [despesa] = fila({ tipo: 'REGISTRAR_DESPESA', viagemId: 'v1', categoria: 'PEDAGIO', valor: '10.00',
       litros: null, data: '2026-12-08', descricao: null })
     expect(despesa.dependeDe).toEqual([])
+  })
+})
+
+describe('ordem das viagens anteriores', () => {
+  const encerrada = (id: string, dataChegada: string | null, encerradaEm?: string | null): ViagemMotorista =>
+    ({ ...planejada, id, status: 'CONCLUIDA', dataSaida: '2026-12-09', dataChegada, encerradaEm })
+
+  it('mesmo dia: a que terminou por último vem primeiro, pelo momento do servidor', () => {
+    const lista = [
+      encerrada('manha', '2026-12-09', '2026-12-09T12:00:00Z'),
+      encerrada('noite', '2026-12-09', '2026-12-10T01:20:00Z'),
+      encerrada('tarde', '2026-12-09', '2026-12-09T18:30:00Z'),
+      encerrada('ontem', '2026-12-08', '2026-12-08T20:00:00Z'),
+    ]
+    expect(ordenarViagens(lista).map((v) => v.id)).toEqual(['noite', 'tarde', 'manha', 'ontem'])
+  })
+
+  it('finalizada no aparelho (sem o momento do servidor) fica no topo do seu dia; dado antigo usa a data', () => {
+    const lista = [
+      encerrada('servidor', '2026-12-09', '2026-12-09T22:00:00Z'),
+      encerrada('aparelho', '2026-12-09'),
+      encerrada('antiga', '2026-12-01', null),
+    ]
+    expect(ordenarViagens(lista).map((v) => v.id)).toEqual(['aparelho', 'servidor', 'antiga'])
+  })
+
+  it('abertas vêm antes das encerradas, pela data de saída; a lista original não muda', () => {
+    const a: ViagemMotorista = { ...planejada, id: 'a', status: 'EM_ANDAMENTO', dataSaida: '2026-12-01' }
+    const b: ViagemMotorista = { ...planejada, id: 'b', status: 'EM_ANDAMENTO', dataSaida: '2026-12-05' }
+    const semData: ViagemMotorista = { ...planejada, id: 'sem-data' }
+    const fim = encerrada('fim', '2026-12-09', '2026-12-10T01:00:00Z')
+    const original = [fim, a, b, semData]
+    expect(ordenarViagens(original).map((v) => v.id)).toEqual(['sem-data', 'b', 'a', 'fim'])
+    expect(original.map((v) => v.id)).toEqual(['fim', 'a', 'b', 'sem-data'])
   })
 })

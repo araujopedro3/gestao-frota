@@ -9,6 +9,7 @@ import br.com.gestaofrota.viagens.dominio.RegistroKmRepositorio;
 import br.com.gestaofrota.viagens.dominio.Viagem;
 import br.com.gestaofrota.viagens.dominio.ViagemRepositorio;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.EnumSet;
 import java.util.List;
@@ -43,7 +44,7 @@ public class ConsultaDeViagens {
                                    BigDecimal totalDespesas, BigDecimal totalRecebido, String observacoes,
                                    String motivoCancelamento, UUID iniciadoPor, UUID finalizadoPor,
                                    List<AlertaKm> alertas, String observacoesFinalizacao, Viagem.Detalhes detalhes,
-                                   Viagem.ValoresDaCarga valores) {
+                                   Viagem.ValoresDaCarga valores, Instant encerradaEm) {
     }
 
     /** {@code ultimaKm}: último KM conhecido do painel, só como referência ao digitar o KM de saída. */
@@ -54,7 +55,8 @@ public class ConsultaDeViagens {
     public record ViagemParaMotorista(UUID id, long versao, Viagem.Status status, CaminhaoDoMotorista caminhao,
                                       String cliente, String origem, String destino, String carga, BigDecimal pesoKg,
                                       Integer kmInicial, Integer kmFinal, LocalDate dataSaida, LocalDate dataChegada,
-                                      String observacoes, String observacoesFinalizacao, Viagem.Detalhes detalhes) {
+                                      String observacoes, String observacoesFinalizacao, Viagem.Detalhes detalhes,
+                                      Instant encerradaEm) {
     }
 
     public enum SituacaoMotorista { ATUAIS, HISTORICO }
@@ -160,7 +162,7 @@ public class ConsultaDeViagens {
                 v.getCarga(), v.getPesoKg(), v.getKmInicial(), v.getKmFinal(), v.getDataSaida(), v.getDataChegada(),
                 v.getValorFrete(), t.despesas(), t.recebido(), v.getObservacoes(), v.getMotivoCancelamento(),
                 v.getIniciadoPor(), v.getFinalizadoPor(), alertas, v.getObservacoesFinalizacao(), v.getDetalhes(),
-                v.getValores());
+                v.getValores(), encerradaEm(v));
         }).toList();
     }
 
@@ -168,7 +170,14 @@ public class ConsultaDeViagens {
         return new ViagemParaMotorista(v.getId(), v.getVersao(), v.getStatus(),
             new CaminhaoDoMotorista(c.placa(), c.modelo(), c.ultimaKmConhecida()), v.getCliente(), v.getOrigem(), v.getDestino(),
             v.getCarga(), v.getPesoKg(), v.getKmInicial(), v.getKmFinal(), v.getDataSaida(), v.getDataChegada(),
-            v.getObservacoes(), v.getObservacoesFinalizacao(), v.getDetalhes());
+            v.getObservacoes(), v.getObservacoesFinalizacao(), v.getDetalhes(),
+            // Momento em que a viagem terminou (relógio do servidor): ordena as "Anteriores" do motorista.
+            encerradaEm(v));
+    }
+
+    /** Momento em que a viagem terminou (relógio do servidor), ou null se ainda não terminou: ordena as listas. */
+    static Instant encerradaEm(Viagem v) {
+        return v.getCanceladoEm() != null ? v.getCanceladoEm() : v.getFinalizadoEm();
     }
 
     private Viagem encontrar(UUID id) {

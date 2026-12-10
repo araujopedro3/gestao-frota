@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { SeloPendente } from '../componentes/Lancamentos.tsx'
 import { Placa } from '../componentes/Placa.tsx'
 import { useLocal, useSincronizacao } from '../dados-locais/contexto.ts'
-import { ehAtual, viagemComFila } from '../dados-locais/visao.ts'
+import { ehAtual, ordenarViagens, viagemComFila } from '../dados-locais/visao.ts'
 import { formatarData } from '../servicos/formato.ts'
 import { COR_STATUS, NOME_STATUS } from '../servicos/operacao.ts'
 
@@ -18,9 +18,8 @@ export default function MinhasViagens() {
   const [situacao, setSituacao] = useState<Situacao>('ATUAIS')
   const lista = useLocal(async () => {
     const [viagens, fila] = await Promise.all([banco.viagens.toArray(), banco.fila.orderBy('ordem').toArray()])
-    return viagens.map((v) => viagemComFila(v, fila))
-      .filter((v) => (situacao === 'ATUAIS') === ehAtual(v))
-      .sort((a, b) => (b.dataSaida ?? '9999').localeCompare(a.dataSaida ?? '9999'))
+    return ordenarViagens(viagens.map((v) => viagemComFila(v, fila))
+      .filter((v) => (situacao === 'ATUAIS') === ehAtual(v)))
   }, [banco, situacao])
   const nuncaSincronizou = estado.ultimaSincronizacao === null
 
