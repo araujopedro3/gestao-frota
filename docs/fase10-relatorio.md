@@ -16,10 +16,10 @@ O pedido original, já filtrado, está em [fase10-atualizacao.md](fase10-atualiz
 | 10.2 | Categorias novas; multa com responsável | ✅ Publicada e aprovada pelo usuário em 09/12/2026 |
 | 10.3 | Coleta e destino detalhados; valor da carga | ✅ Publicada e aprovada pelo usuário em 09/12/2026 |
 | 10.4 | Despesas visíveis ao motorista; consumo médio | ✅ Publicada e aprovada pelo usuário em 09/12/2026 |
-| 10.5 | Identidade visual e logo | 🟡 Publicada em 09/12/2026 (CI 48348742212 verde); aguardando o teste do usuário |
-| 10.6 | Comprovante PDF e Excel da viagem | 🟡 Publicada em 09/12/2026 (d21cd13); aguardando o teste do usuário |
-| 10.7 | Notificações (Web Push) | 🟡 Publicada em 09/12/2026 (29a2693); falta o dono configurar o VAPID |
-| 10.8 | Anexos no Google Drive | 10.8a publicada (c17e41f). 10.8b implementada em 09/12/2026, não publicada. Falta o dono configurar o Drive e o backup |
+| 10.5 | Identidade visual e logo | ✅ Publicada; testada pelo dono no celular em 09/12/2026 (com os ajustes de cor e do login) |
+| 10.6 | Comprovante PDF e Excel da viagem | ✅ Publicada (d21cd13). Sem teste específico do dono registrado: ver "Não testado" no fechamento |
+| 10.7 | Notificações (Web Push) | ✅ Publicada; VAPID configurado e aviso recebido no celular do dono em 09/12/2026 |
+| 10.8 | Anexos no Google Drive | ✅ 10.8a e 10.8b publicadas; Drive A configurado; câmera, PDF e modo avião testados pelo dono em 09/12/2026 |
 
 ---
 
@@ -631,3 +631,95 @@ Pedidos pelo dono em 09/12/2026. Só testes e conferências: **nenhum código do
    - **Continua sem teste:** o toque físico na notificação do iPhone (depende do VAPID configurado).
 
 **Front-end: 163 testes**, build e oxlint sem avisos.
+
+---
+
+## Fechamento da Fase 10 (09/12/2026)
+
+### 1. Feito
+- **Configuração de produção, com o dono:**
+  - **Google Drive da conta A:** app OAuth "Em produção". O Google exigiu uma página de política de privacidade, criada em `/privacidade.html` (c97438b). As 3 variáveis `DRIVE_*` foram para o Render.
+  - **Backup:**
+    - papel `backup_frota` no Neon;
+    - Drive B na conta de backup do Sistema-Loja, com o cliente OAuth da conta A reaproveitado (decisão do dono);
+    - chave gerada e impressa;
+    - 10 Secrets cadastrados pelo `gh`, sem nenhum valor passar pelo chat.
+  - **Notificações:** VAPID configurado no Render.
+  - **Render:** só publica depois do CI verde. O serviço antigo `gestao-frota-poc` foi apagado.
+- **Correções encontradas no uso real:**
+  - **PostgreSQL 18 (D-059, 2e78178):** o Neon de produção é 18, e o projeto supunha 17. A ferramenta de backup recusou o `pg_dump` 17 antes de gravar qualquer coisa. Backup, restauração e testes passaram para o 18.
+  - **Anexos de celular recusados (fb130d3):** o filtro de tamanho (D-044) deixava `POST /api/anexos` no limite de 64 KB. Passou a 6 MB, o teto do multipart.
+  - **Ajustes visuais pedidos pelo dono (7f23ac0, 698a2d0):**
+    - selo "Aguardando envio" em pílula azul;
+    - quadro do anexo em azul;
+    - o amarelo deu lugar ao azul do sistema;
+    - a faixa de sincronização some com tudo enviado;
+    - as telas sem login ficam sempre no tema escuro.
+  - **Ordem das viagens (9d8984f, 286e95c):**
+    - motorista e gestor recebem `encerradaEm`, e as listas mostram a que terminou por último primeiro;
+    - a marca `RECARGA` subiu, para os aparelhos baixarem tudo uma vez. O motorista não apaga o aparelho ao sair (D-043), por isso o campo novo não chegaria às viagens antigas sem a recarga.
+
+### 2. Arquivos
+- **Back-end:**
+  - `LimiteDoCorpo`;
+  - `ViagemDtos`, `ConsultaDeViagens`, `ViagensParaSincronizacao`, `Viagem`;
+  - `Postgres` (comentário);
+  - testes `AnexosIntegracaoTest`, `LimiteDoCorpoTest`, `ViagensIntegracaoTest`, `PostgresTeste`, `BackupIntegracaoTest`, `pg-docker.sh`.
+- **Front-end:**
+  - `Anexos`, `Lancamentos`, `AvisoDeVersao`, `Casca` (com o `Indicador` exportado), `App`, `MinhasViagens`;
+  - `visao.ts`, `visaoGestor.ts`, `sincronizacao.ts`, `tema.ts`, `operacao.ts`;
+  - `public/privacidade.*`, `sw/sw.js`;
+  - testes novos `Indicador.test.tsx` e casos novos em `visao`, `visaoGestor`, `sincronizacao`, `tema` e `sw`.
+- **Workflows:** `backup.yml`, `restauracao.yml`, `ci.yml`, `instalar-ferramentas-backup.sh`.
+- **Documentos:** DECISOES (D-044, D-052, D-059), BACKUP, API §5.2, SEGURANCA, OPERACAO, ARQUITETURA, README.
+
+### 3. Decisões
+- **D-059:** cliente do PostgreSQL 18. O banco local do `docker-compose` continua no 17.
+- **Complemento da D-044:** 6 MB para `/api/anexos`.
+- **Complemento da D-052:** login escuro; azul no lugar do amarelo.
+- **`encerradaEm`:** não é dado financeiro. O teste de contrato do motorista o inclui.
+- **Drive B:** com o cliente OAuth da conta A.
+  - **Risco aceito pelo dono:** apagar esse cliente para os anexos e o backup juntos.
+
+### 4. Testes, com evidência
+| O quê | Resultado |
+|---|---|
+| `./mvnw verify` (backup com `pg_dump` 18 e rclone reais) | **202 testes, 0 falhas, 0 pulados** |
+| `npm test` / build / oxlint | **174 testes**, build e lint sem avisos |
+| Testes que reproduzem os defeitos | Foto de 500 KB (413 antes, 201 depois); `encerradaEm` ausente (falhava antes); aparelho com a recarga 10.5.1 baixa tudo de novo (falhava antes) |
+| Mutações | Retirar a regra que esconde a faixa, voltar à ordem antiga (motorista e gestor): os testes falham |
+| Backup real em produção | Run 48445970007: `frota_20261209_221002.fbk` exportado, cifrado, enviado ao Drive B e conferido; anexos copiados sem repetir |
+| Restauração de teste real | Run 48446291705: tabelas, linhas, totais e histórico do Flyway iguais ao backup, num PostgreSQL 18 descartável |
+| Celular do dono (produção) | Anexo com o Drive A; aviso de notificação recebido; faixa e selo novos; ordem das listas no gestor e no motorista; login escuro; câmera, PDF e modo avião. Resultado **informado pelo dono**: "todos funcionam" |
+
+### 5. Não testado
+- **Restauração real em produção:** um banco perdido de verdade nunca foi restaurado. Só o teste de restauração mensal, num banco descartável, foi feito.
+- **Primeira execução agendada:** o backup das 02:00 e a restauração do dia 1º ainda não rodaram pelo agendamento, só manualmente.
+- **Testes no aparelho:** não os vi rodar. O resultado é o que o dono informou.
+- **Banco local no PostgreSQL 18:** não foi testado com o `docker-compose`.
+- **Comprovante e planilha (10.6):** não há registro de que o dono gerou o PDF e o Excel da viagem no celular. Vale um teste rápido: abrir uma viagem concluída e tocar em "Comprovante da viagem (PDF)" e em "Baixar planilha (Excel)".
+
+### 6. Problemas encontrados (todos corrigidos)
+- **PostgreSQL 17 suposto, 18 em produção.**
+- **Limite de 64 KB nos anexos.** Os testes não pegaram porque o MockMvc não declara o `Content-Length` do multipart.
+- **Ordem aleatória** das viagens do mesmo dia.
+- **Motorista sem o campo novo** até a recarga.
+- **Senha do dono do banco no chat:** o dono colou a senha do `neondb_owner` aqui e a trocou em seguida.
+- **Primeira cópia do VAPID errada:** resolvida com o "Add from .env" do Render.
+
+### 7. Pendências
+- **Do dono:** guardar uma cópia digital da chave do backup. A impressa já existe.
+- **Para conferir no dia 10/12/2026:** o backup das 02:00 terminou com sucesso. A faixa do gestor avisa se falhar.
+- **Melhoria futura, fora das 10 fases:** busca de viagens.
+- **Opcional:** banco local no PostgreSQL 18, recriando o volume.
+
+### 8. Como validar
+- **No celular:** as telas e os fluxos de cima.
+- **No GitHub Actions:** as execuções de backup e de restauração em verde.
+- **No Drive B:** a pasta `BACKUPS/gestao-frota`, com o `.fbk` e `Anexos/`.
+
+### 9. Situação
+**Todas as etapas da Fase 10 estão publicadas e configuradas em produção.**
+
+### 10. Aprovação
+**Fase 10 aprovada pelo dono em 09/12/2026. Com ela, o projeto das 10 fases está concluído.** No mesmo dia, o dono gerou e guardou códigos de emergência novos do gestor, porque os anteriores se perderam; a lista antiga deixou de valer.

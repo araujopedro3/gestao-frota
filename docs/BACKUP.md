@@ -1,6 +1,6 @@
 # Backup e recuperação (Fase 8)
 
-Situação em 09/12/2026: **implementado e testado com PostgreSQL, pg_dump 18 e rclone reais**, e **configurado em produção** (§2.1 a §2.4 e §2.6 feitos pelo dono em 09/12/2026). O Neon de produção é PostgreSQL 18 (D-059). A primeira execução real copiou os anexos, mas recusou o pg_dump 17; depois da troca para o 18, a confirmação é a próxima execução (§2.5).
+Situação em 09/12/2026: **implementado e testado com PostgreSQL, pg_dump 18 e rclone reais**, e **configurado em produção** (§2.1 a §2.4 e §2.6 feitos pelo dono em 09/12/2026). O Neon de produção é PostgreSQL 18 (D-059). A primeira execução real copiou os anexos, mas recusou o pg_dump 17. Depois da troca para o 18, o backup manual de 09/12/2026 (run 48445970007, `frota_20261209_221002.fbk`) e a restauração de teste (run 48446291705) passaram (§2.5). Daí em diante, o backup roda toda noite às 02:00 e a restauração de teste todo dia 1º.
 
 Decisões: D-039 a D-042 em [DECISOES.md](DECISOES.md). Análise do pedido original: [fase8-backup.md](fase8-backup.md).
 

@@ -11,9 +11,11 @@ Cada fase depende da aprovação da anterior. Legenda: ✅ concluída · 🟡 pa
 | 5 | Offline do motorista | ✅ | Aprovada em 08/12/2026, depois de testada pelo usuário em produção (82 testes no back-end, 49 no front-end, com as melhorias pedidas na aprovação). [Relatório](fase5-relatorio.md) |
 | 6 | Offline do gestor e conflitos | ✅ | Aprovada em 09/12/2026, depois de testada pelo usuário em produção (95 testes no back-end, 59 no front-end). [Relatório](fase6-relatorio.md) |
 | 7 | Painel e relatórios | ✅ | Aprovada em 09/12/2026, depois de publicada (CI verde). [Relatório](fase7-relatorio.md) |
-| 8 | Backup e recuperação | 🟡 | Implementada e testada com PostgreSQL, pg_dump 17 e rclone reais em 09/12/2026. **Falta a configuração com as contas do dono** (Neon, Drive B, Secrets) e o primeiro teste real. [Guia](BACKUP.md) · [Relatório](fase8-relatorio.md) |
+| 8 | Backup e recuperação | ✅ | Implementada e testada com PostgreSQL, pg_dump e rclone reais. Configurada em produção em 09/12/2026 (Neon PostgreSQL 18, D-059): backup real (run 48445970007) e restauração de teste (run 48446291705) passaram. [Guia](BACKUP.md) |
 | 9 | PWA final e produção | ✅ | Aprovada em 09/12/2026 depois de testada pelo usuário no iPhone (persistência por vários dias e Android real ainda em observação). Publicada (commit `037bcef`, CI verde) (ícones, instalação, proteção dos dados, limites, revisão de segurança, operação). **Faltam os testes em Android e iPhone reais** ([roteiro](fase9-roteiro-aparelhos.md)). [Relatório](fase9-relatorio.md) |
-| 10 | Evoluções | 🟡 | Em andamento por etapas ([relatório](fase10-relatorio.md)): 10.1 implementada em 09/12/2026. | Ver os [lembretes para o fim do projeto](#lembretes-para-o-fim-do-projeto) e a [atualização pedida pelo usuário](fase10-atualizacao.md). |
+| 10 | Evoluções | ✅ | Aprovada em 09/12/2026, depois de testada pelo dono no celular em produção (202 testes no back-end, 174 no front-end). Anexos, backup e notificações configurados. [Relatório](fase10-relatorio.md) |
+
+**Projeto das 10 fases concluído em 09/12/2026.** Próxima melhoria pedida pelo dono, fora das 10 fases e com plano próprio: busca de viagens.
 
 ## Lembretes para o fim do projeto
 
