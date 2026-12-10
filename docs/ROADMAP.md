@@ -15,7 +15,7 @@ Cada fase depende da aprovação da anterior. Legenda: ✅ concluída · 🟡 pa
 | 9 | PWA final e produção | ✅ | Aprovada em 09/12/2026 depois de testada pelo usuário no iPhone (persistência por vários dias e Android real ainda em observação). Publicada (commit `037bcef`, CI verde) (ícones, instalação, proteção dos dados, limites, revisão de segurança, operação). **Faltam os testes em Android e iPhone reais** ([roteiro](fase9-roteiro-aparelhos.md)). [Relatório](fase9-relatorio.md) |
 | 10 | Evoluções | ✅ | Aprovada em 09/12/2026, depois de testada pelo dono no celular em produção (202 testes no back-end, 174 no front-end). Anexos, backup e notificações configurados. [Relatório](fase10-relatorio.md) |
 
-**Projeto das 10 fases concluído em 09/12/2026.** Próxima melhoria pedida pelo dono, fora das 10 fases e com plano próprio: busca de viagens.
+**Projeto das 10 fases concluído em 09/12/2026.** Primeira melhoria depois das 10 fases (aprovada e feita em 09/12/2026): busca de viagens no aparelho, nas telas Viagens (gestor) e Minhas viagens (motorista), por cidade, cliente, carga, placa, motorista e data. Decisões do dono: sem domínio pago, sem app em loja e sem plano pago do Render.
 
 ## Lembretes para o fim do projeto
 

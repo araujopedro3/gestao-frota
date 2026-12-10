@@ -6,6 +6,7 @@ import { SeloPendente } from '../componentes/Lancamentos.tsx'
 import { Placa } from '../componentes/Placa.tsx'
 import { CampoCidade } from '../componentes/CampoCidade.tsx'
 import { Aviso, Botao, Campo, CampoNumero, Selecao, Texto } from '../componentes/ui.tsx'
+import { buscarViagens } from '../dados-locais/busca.ts'
 import { useEnviar, useFrota } from '../dados-locais/useFrota.ts'
 import { caminhoesComFila, viagensDoGestor } from '../dados-locais/visaoGestor.ts'
 import { cidadesUsadas } from '../servicos/cidades.ts'
@@ -23,10 +24,11 @@ const FILTROS: { valor: StatusViagem | null; rotulo: string }[] = [
 export default function Viagens() {
   const [filtro, setFiltro] = useState<StatusViagem | null>(null)
   const [nova, setNova] = useState(false)
+  const [busca, setBusca] = useState('')
   // Do aparelho (Fase 6): a lista abre sem internet e já mostra o que foi feito offline.
   const frota = useFrota()
   const todas = useMemo(() => (frota ? viagensDoGestor(frota) : null), [frota])
-  const lista = todas?.filter((v) => !filtro || v.status === filtro) ?? null
+  const lista = todas ? buscarViagens(todas.filter((v) => !filtro || v.status === filtro), busca) : null
 
   return (
     <>
@@ -44,8 +46,14 @@ export default function Viagens() {
           </button>
         ))}
       </div>
+      <Campo rotulo="Buscar viagem" type="search" value={busca} onChange={(e) => setBusca(e.target.value)}
+        placeholder="Cidade, cliente, carga, placa, motorista ou data" autoComplete="off" />
       {lista === null && <p className="text-asfalto-suave">Carregando…</p>}
-      {lista?.length === 0 && <p className="text-asfalto-suave">Nenhuma viagem nesta lista.</p>}
+      {lista?.length === 0 && (
+        <p className="text-asfalto-suave">
+          {busca.trim() ? `Nenhuma viagem encontrada para "${busca.trim()}".` : 'Nenhuma viagem nesta lista.'}
+        </p>
+      )}
       <ul className="flex flex-col gap-3">
         {lista?.map((v) => (
           <li key={v.id}>
