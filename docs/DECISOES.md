@@ -264,6 +264,7 @@ Critérios: peso, funcionamento offline, licença livre, manutenção ativa. **L
 
 ### D-044 — Limite do corpo no servidor (256 KB / 64 KB) e lote por tamanho no aparelho
 **Decisão:** um filtro (`LimiteDoCorpo`) recusa com **413 `CORPO_GRANDE`** os envios acima de 256 KB em `/api/sync/push` e de 64 KB nas demais rotas, antes de o JSON ser lido. O aparelho monta lotes de no máximo 100 operações **e** 200 KB.
+- **Correção em 09/12/2026 (teste no celular da 10.8b):** a rota de envio de anexo (`POST /api/anexos`, D-057) tinha ficado com o limite de 64 KB, e as fotos de celular (177 KB e 488 KB) eram recusadas com 413. Ela passou a ter **6 MB**, o mesmo teto do multipart (5 MB por arquivo). Os testes da 10.8a não pegaram porque o MockMvc não declara o `Content-Length` do multipart, e o filtro só lia um corpo vazio. O teste novo declara o tamanho como o servidor real.
 **Por quê:** com 512 MB de RAM, um corpo gigante (por erro ou de propósito) não pode chegar ao Jackson. A folga de 56 KB no aparelho cobre o envelope do JSON e as diferenças de contagem de bytes.
 
 ### D-045 — Recuperação do único gestor por um script SQL com pgcrypto

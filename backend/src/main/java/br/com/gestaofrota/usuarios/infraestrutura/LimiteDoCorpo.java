@@ -17,7 +17,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
  * Tamanho máximo do corpo das requisições da API (Fase 9, SINCRONIZACAO.md §3): 256 KB para um lote de
- * sincronização e 64 KB para o resto (o maior formulário do sistema tem poucos KB). Acima disso → 413
+ * sincronização, 6 MB para o envio de anexo (o mesmo teto do multipart: 5 MB por arquivo, D-057) e 64 KB para o
+ * resto (o maior formulário do sistema tem poucos KB). Acima disso → 413
  * {@code CORPO_GRANDE}, antes de o JSON ser lido: um envio gigante não ocupa a memória do servidor gratuito.
  *
  * <p>Sem Content-Length (envio "chunked"), o filtro lê no máximo limite + 1 byte para decidir.
@@ -26,6 +27,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 class LimiteDoCorpo extends OncePerRequestFilter {
 
     static final int LIMITE_SINCRONIZACAO = 256 * 1024;
+    static final int LIMITE_ANEXO = 6 * 1024 * 1024;
     static final int LIMITE_PADRAO = 64 * 1024;
 
     @Override
@@ -36,7 +38,11 @@ class LimiteDoCorpo extends OncePerRequestFilter {
     }
 
     static int limitePara(String caminho) {
-        return caminho.equals("/api/sync/push") ? LIMITE_SINCRONIZACAO : LIMITE_PADRAO;
+        return switch (caminho) {
+            case "/api/sync/push" -> LIMITE_SINCRONIZACAO;
+            case "/api/anexos" -> LIMITE_ANEXO;
+            default -> LIMITE_PADRAO;
+        };
     }
 
     @Override

@@ -202,6 +202,27 @@ class AnexosIntegracaoTest {
     }
 
     @Test
+    void fotoDoTamanhoDeUmCelularPassaPeloLimiteDoCorpo() throws Exception {
+        // Defeito visto em produção em 09/12/2026: o filtro LimiteDoCorpo (64 KB para as rotas comuns) recusava
+        // com 413 as fotos de celular (177 KB e 488 KB). O limite do anexo é o do multipart (5 MB por arquivo).
+        var m = motorista("Motorista Foto Grande");
+        String viagem = viagemIniciada(m);
+        String d = despesa(m.tokenAcesso(), "/api/motorista/viagens/", viagem, "COMBUSTIVEL", "500.00");
+        byte[] grande = bytes(new int[] {0xFF, 0xD8, 0xFF, 0xE0}, "x".repeat(500 * 1024));
+        // O MockMvc não declara o Content-Length do multipart (o filtro então via -1 e deixava passar, e por isso o
+        // defeito não apareceu nos testes da 10.8a). Aqui o corpo é declarado como no servidor de verdade.
+        mvc.perform(multipart("/api/anexos")
+                .file(new MockMultipartFile("arquivo", "IMG_0741.jpg", "image/jpeg", grande))
+                .param("id", UUID.randomUUID().toString()).param("alvo", "DESPESA").param("alvoId", d)
+                .header("Authorization", "Bearer " + m.tokenAcesso())
+                .with(pedido -> {
+                    pedido.setContent(new byte[grande.length + 512]);
+                    return pedido;
+                }))
+            .andExpect(status().isCreated());
+    }
+
+    @Test
     void driveForaDoArLimiteEDesligado() throws Exception {
         var m = motorista("Motorista Limite");
         String viagem = viagemIniciada(m);

@@ -52,5 +52,6 @@ class LimiteDoCorpoTest {
     void limitesPorCaminho() {
         assertThat(LimiteDoCorpo.limitePara("/api/sync/push")).isEqualTo(256 * 1024);
         assertThat(LimiteDoCorpo.limitePara("/api/gestor/viagens")).isEqualTo(64 * 1024);
+        assertThat(LimiteDoCorpo.limitePara("/api/anexos")).isEqualTo(6 * 1024 * 1024);
     }
 }

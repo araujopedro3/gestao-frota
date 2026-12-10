@@ -93,7 +93,7 @@ Trocar ou redefinir a senha, desativar o usuário e revogar o aparelho **revogam
 
 - IPv6 é agrupado por /64, como no `LimitadorDeLogin` do projeto anterior, porque um único aparelho pode trocar de endereço dentro do mesmo /64.
 - O IP real vem do `X-Forwarded-For` posto pelo proxy do Render (`FORWARD_HEADERS_STRATEGY=native`, já configurado). **Confirmado na Fase 9** (`IpRealAtrasDoProxyTest`, com o Tomcat de verdade): o proxy acrescenta o IP real no fim do cabeçalho, e o Tomcat lê da direita para a esquerda, parando no primeiro endereço que não é de proxy interno. Um cliente que inventa `X-Forwarded-For: 6.6.6.1` a cada tentativa continua bloqueado na 6ª. O mesmo teste falha com `FORWARD_HEADERS_STRATEGY=none`, o que mostra que ele mede a configuração.
-- **Tamanho do corpo (Fase 9):** `POST`/`PUT`/`PATCH` em `/api` acima de **256 KB** (`/api/sync/push`) ou **64 KB** (demais rotas) recebem **413 `CORPO_GRANDE`** antes de o JSON ser lido (`LimiteDoCorpo`). Sem `Content-Length`, o filtro lê no máximo limite + 1 byte.
+- **Tamanho do corpo (Fase 9):** `POST`/`PUT`/`PATCH` em `/api` acima de **256 KB** (`/api/sync/push`), **6 MB** (`/api/anexos`, desde 09/12/2026, D-044) ou **64 KB** (demais rotas) recebem **413 `CORPO_GRANDE`** antes de o JSON ser lido (`LimiteDoCorpo`). Sem `Content-Length`, o filtro lê no máximo limite + 1 byte.
 
 ---
 
