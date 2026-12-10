@@ -4,12 +4,13 @@ Sistema para controlar viagens, motoristas, caminhões, despesas, recebimentos e
 
 **No ar:** https://gestao-frota-j3n1.onrender.com (planos gratuitos do Render e do Neon; o primeiro acesso do dia pode levar até um minuto).
 
-> **Situação (09/12/2026):** Fases 1 a 7 aprovadas. Fase 8 (backup) implementada, falta a configuração com as contas do dono. Fase 9 (PWA final e produção) implementada, faltam os testes em Android e iPhone reais. Detalhes em [docs/ROADMAP.md](docs/ROADMAP.md).
+> **Situação (09/12/2026):** as 10 fases do projeto estão concluídas e aprovadas, e o sistema está em uso em produção, com backup, anexos e notificações configurados. Depois delas veio a primeira melhoria, a busca de viagens. Detalhes em [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## O que o sistema faz
 
-- **Motorista:** vê as próprias viagens, inicia e finaliza com KM, lança despesas (com litros no abastecimento), tudo **sem internet** se preciso. Nunca recebe frete, recebimentos nem lucro (a separação é feita no servidor).
-- **Gestor:** cadastra caminhões, motoristas e viagens; aprova cadastros; registra recebimentos; resolve conflitos e pendências da sincronização; acompanha o **painel** (lucro, custo/KM, consumo, por caminhão e motorista) e exporta relatórios em Excel. Também funciona offline.
+- **Motorista:** vê e busca as próprias viagens, inicia e finaliza com KM, lança despesas (com litros no abastecimento) e anexa fotos ou PDFs de comprovantes, tudo **sem internet** se preciso. Nunca recebe frete, recebimentos nem lucro (a separação é feita no servidor).
+- **Gestor:** cadastra caminhões, motoristas e viagens; aprova cadastros; registra recebimentos; resolve conflitos e pendências da sincronização; acompanha o **painel** (lucro, custo/KM, consumo, por caminhão e motorista); busca viagens por cidade, cliente, carga, placa, motorista ou data; gera o comprovante da viagem em PDF e relatórios em Excel. Também funciona offline.
+- **Avisos e anexos:** notificações no celular (Web Push) e comprovantes guardados no Google Drive.
 - **Segurança e confiabilidade:** sessões com renovação e revogação por aparelho, limite de tentativas, auditoria, nenhuma exclusão física de viagens, despesas ou recebimentos, backup cifrado diário com teste de restauração mensal.
 
 Para instalar no celular: [docs/INSTALACAO.md](docs/INSTALACAO.md).
@@ -42,7 +43,7 @@ gestao-frota/
 ├── frontend/                React + TypeScript + Vite (PWA)
 ├── docs/                    documentação técnica, decisões e relatórios de fase
 ├── infra/                   SQL de operação (papel do backup, recuperação do gestor)
-├── poc/fase1-viabilidade/   prova de conceito DESCARTÁVEL da Fase 1 (medições)
+├── poc/fase1-viabilidade/   prova de conceito da Fase 1 (medições; o serviço no Render já foi apagado)
 ├── .github/workflows/       CI, backup diário e teste de restauração mensal
 ├── Dockerfile               imagem única de produção (API + front-end + PWA)
 ├── docker-compose.yml       PostgreSQL de desenvolvimento
@@ -92,6 +93,7 @@ Operação e uso:
 - [docs/OPERACAO.md](docs/OPERACAO.md): produção, variáveis, publicação, o que vigiar, incidentes, recuperação do gestor
 - [docs/INSTALACAO.md](docs/INSTALACAO.md): instalar no Android e no iPhone
 - [docs/BACKUP.md](docs/BACKUP.md): backup cifrado, teste de restauração e configuração
+- [docs/ANEXOS-DRIVE.md](docs/ANEXOS-DRIVE.md): anexos no Google Drive
 
 Projeto:
 - [docs/ROADMAP.md](docs/ROADMAP.md): fases e situação de cada uma
@@ -99,6 +101,7 @@ Projeto:
 - [docs/DECISOES.md](docs/DECISOES.md): registro de decisões técnicas
 - [docs/LIMITACOES.md](docs/LIMITACOES.md): limitações dos serviços gratuitos e do modo offline
 - [docs/fase1-viabilidade.md](docs/fase1-viabilidade.md): relatório da Fase 1 (medições e análise do projeto anterior)
+- [docs/fase10-relatorio.md](docs/fase10-relatorio.md): relatório da Fase 10 e fechamento do projeto
 - [docs/PROMPT-MASTER.md](docs/PROMPT-MASTER.md): requisitos originais (fonte única)
 
 Especificação (Fase 2):

@@ -31,7 +31,7 @@ do passo 2 como Secrets do GitHub.
 ## 2. Gerar o token (no seu computador)
 
 ```
-node infra/anexos/gerar-token-drive.mjs C:\caminho\client_secret.json C:\Users\pedro\Documents\gestao-frota-drive-PRODUCAO.txt
+node infra/anexos/gerar-token-drive.mjs C:\caminho\client_secret.json C:\caminho\gestao-frota-drive-PRODUCAO.txt
 ```
 
 - O script mostra um endereço. Abra-o no navegador, entre com a **conta A** e autorize.
