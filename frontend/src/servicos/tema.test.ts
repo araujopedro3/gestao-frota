@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest'
-import { aplicarTema, temaDoPapel, temaGuardado } from './tema.ts'
+import { aplicarTema, aplicarTemaDaEntrada, temaDoPapel, temaGuardado } from './tema.ts'
 
 describe('tema por papel (10.5)', () => {
   beforeEach(() => { localStorage.clear(); delete document.documentElement.dataset.tema })
@@ -15,6 +15,13 @@ describe('tema por papel (10.5)', () => {
     expect(temaGuardado()).toBe('escuro')
     aplicarTema('claro')
     expect(document.documentElement.dataset.tema).toBe('claro')
+    expect(temaGuardado()).toBe('claro')
+  })
+
+  it('telas sem login usam o escuro, sem esquecer o tema de quem usou o aparelho', () => {
+    aplicarTema('claro')
+    aplicarTemaDaEntrada()
+    expect(document.documentElement.dataset.tema).toBe('escuro')
     expect(temaGuardado()).toBe('claro')
   })
 })

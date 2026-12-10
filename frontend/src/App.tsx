@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { type ReactNode, useLayoutEffect } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { AvisoDeVersao } from './componentes/AvisoDeVersao.tsx'
 import AlertasKm from './paginas/AlertasKm.tsx'
@@ -20,6 +20,13 @@ import ViagemDoMotorista from './paginas/ViagemDoMotorista.tsx'
 import Viagens from './paginas/Viagens.tsx'
 import { useSessao } from './sessao/contexto.ts'
 import { ProvedorDeSessao } from './sessao/SessaoContexto.tsx'
+import { aplicarTemaDaEntrada } from './servicos/tema.ts'
+
+/** Telas sem login: sempre no tema escuro, o padrão do sistema, antes do primeiro desenho. */
+function TelaSemLogin({ children }: { children: ReactNode }) {
+  useLayoutEffect(() => { aplicarTemaDaEntrada() }, [])
+  return children
+}
 
 /**
  * Rotas. Esconder as telas do gestor do motorista é só conforto visual: quem protege os dados é o servidor,
@@ -31,7 +38,7 @@ function Rotas() {
     return <p className="p-8 text-asfalto-suave" role="status">Abrindo…</p>
   }
   const logado = (el: ReactNode) => (usuario ? el : <Navigate to="/entrar" replace />)
-  const deslogado = (el: ReactNode) => (usuario ? <Navigate to="/" replace /> : el)
+  const deslogado = (el: ReactNode) => (usuario ? <Navigate to="/" replace /> : <TelaSemLogin>{el}</TelaSemLogin>)
   const gestor = usuario?.papel === 'GESTOR'
   const soGestor = (el: ReactNode) => (gestor ? el : <Navigate to="/" replace />)
   const soMotorista = (el: ReactNode) => (gestor ? <Navigate to="/" replace /> : el)
