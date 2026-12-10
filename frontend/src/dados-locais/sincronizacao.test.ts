@@ -191,6 +191,19 @@ describe('ciclo de sincronização', () => {
     expect(cursores[1]).toBe('c1')
   })
 
+  it('aparelho com a recarga do encerradaEm baixa tudo de novo: some a viagem de teste apagada no servidor (09/12/2026)', async () => {
+    const banco = novoBanco()
+    // A exclusão não passa pelo cursor: só a recarga tira do aparelho o que o servidor não tem mais.
+    await banco.viagens.put({ id: 'teste', status: 'CONCLUIDA' } as never)
+    await banco.meta.put({ chave: 'cursor', valor: 'cursor-antigo' })
+    await banco.meta.put({ chave: 'papel', valor: 'MOTORISTA' })
+    await banco.meta.put({ chave: 'recarga', valor: '2026-12-09-encerradaEm' })
+    const { chamar, cursores } = servidor({ paginas: [{ cursor: 'c1', temMais: false, alteracoes: [] }] })
+    await sincronizar(banco, chamar, 'MOTORISTA')
+    expect(await banco.viagens.get('teste')).toBeUndefined()
+    expect(cursores[0]).toBeNull()
+  })
+
   it('aparelho afetado SEM internet: a recarga espera, nada é apagado', async () => {
     const banco = novoBanco()
     await banco.viagens.put({ id: 'minha', status: 'EM_ANDAMENTO' } as never)

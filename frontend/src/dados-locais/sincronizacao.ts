@@ -54,8 +54,10 @@ interface Pagina {
  * rodada, os dados vindos do servidor são apagados e baixados de novo; a fila fica.
  * 09/12/2026: as viagens ganharam {@code encerradaEm} (ordem das listas). O motorista não apaga o aparelho
  * ao sair (D-043), e viagem que não muda não volta pelo cursor: sem a recarga, as antigas ficariam sem o campo.
+ * 09/12/2026 (D-060): limpeza única dos dados de teste no servidor. Exclusão não passa pelo cursor; a recarga tira
+ * dos aparelhos as viagens e o caminhão de teste.
  */
-const RECARGA = '2026-12-09-encerradaEm'
+const RECARGA = '2026-12-09-limpeza-testes'
 
 export interface Relatorio {
   enviadas: number

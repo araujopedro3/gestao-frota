@@ -387,3 +387,12 @@ Aprovada pelo dono em 09/12/2026, depois da primeira execução real do backup.
 - **Decisão:** o cliente do PostgreSQL usado no backup e na restauração passa a ser o 18 (`postgresql-client-18`), e o banco descartável do teste de restauração usa `postgres:18-alpine`. Os testes de integração (Testcontainers) e os testes do backup no CI também passam para o 18, para testar a mesma versão de produção.
 - **Fora desta decisão:** o banco local do `docker-compose.yml` continua no 17. Trocá-lo exige apagar o volume local, porque os arquivos de dados do 17 não abrem no 18. Isso não afeta a produção.
 - **Lição:** conferir a versão do serviço de produção em vez de supor. A trava da própria ferramenta pegou o erro antes de existir um backup inválido.
+
+### D-060 — Limpeza única dos dados de teste em produção
+Pedida pelo dono em 09/12/2026, antes do uso real.
+- **O que saiu:** as 4 viagens de teste (todas do caminhão ABC1234 e do motorista Teste1), com as 7 despesas, o recebimento, os 3 registros de anexo, o histórico, os registros de KM, as notificações e os registros de sincronização delas, e o caminhão ABC1234. O usuário Teste1 **fica**, a pedido do dono.
+- **Exceção à regra "sem exclusão física":** feita direto no banco, numa transação só, com os gatilhos `*_sem_exclusao` e `historico_imutavel` desligados apenas dentro dela e religados no fim (conferido). A regra continua valendo para todo o resto; o sistema segue sem tela para apagar.
+- **Mantido:** a auditoria (imutável), com uma linha nova `LIMPEZA_DADOS_TESTE` que registra o que saiu, e as `operacoes_processadas`, que impedem um aparelho de recriar uma viagem ao reenviar uma operação antiga.
+- **Desfazer:** snapshot do Neon `antes-limpeza-testes-2026-12-09`, tirado antes da limpeza. Os backups anteriores também têm os dados.
+- **Aparelhos:** exclusão não passa pelo cursor da sincronização. A marca `RECARGA` em `sincronizacao.ts` subiu para `2026-12-09-limpeza-testes`: cada aparelho baixa tudo de novo uma vez (a fila local fica). Trocar a época da sincronização foi descartado, porque faria os aparelhos reenviarem as operações confirmadas.
+- **Fica para o dono:** as 3 fotos continuam no Drive da conta A (o servidor não apaga arquivos lá) e na cópia cifrada do Drive B.
