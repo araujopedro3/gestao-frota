@@ -105,9 +105,10 @@ function Moldura() {
 
 /**
  * Faixa de situação logo abaixo da barra: o motorista precisa saber, de relance, se o que registrou já chegou
- * ao escritório. Amarela quando há algo esperando; cinza quando está tudo enviado.
+ * ao escritório. Só aparece quando há algo a saber: registro ou anexo esperando, anexo recusado, sem conexão, erro,
+ * servidor acordando ou aparelho ainda não sincronizado. Com tudo enviado, some (a sincronização segue automática).
  */
-function Indicador({ estado: e, sincronizarAgora }: { estado: EstadoSincronizacao; sincronizarAgora: () => void }) {
+export function Indicador({ estado: e, sincronizarAgora }: { estado: EstadoSincronizacao; sincronizarAgora: () => void }) {
   const frase = !e.online
     ? 'Sem conexão. Você pode continuar registrando normalmente.'
     : e.sincronizando
@@ -116,9 +117,11 @@ function Indicador({ estado: e, sincronizarAgora }: { estado: EstadoSincronizaca
         ? `A última tentativa falhou: ${e.erro}`
         : e.pendentes > 0 || e.anexosPendentes > 0 ? 'Há registros esperando envio.' : 'Tudo enviado.'
   const esperando = e.pendentes > 0 || e.anexosPendentes > 0 || e.anexosRecusados > 0 || !e.online || Boolean(e.erro)
+    || e.pendenteAntiga
+  if (!esperando && !(e.sincronizando && e.lento) && e.ultimaSincronizacao) return null
   return (
     <div role="status" aria-live="polite"
-      className={`mx-auto lg:mt-3 lg:max-w-5xl lg:rounded-2xl lg:border-2 border-b-2 ${esperando ? 'border-faixa bg-faixa-clara' : 'border-linha bg-concreto'}`}>
+      className={`mx-auto lg:mt-3 lg:max-w-5xl lg:rounded-2xl lg:border-2 border-b-2 ${esperando ? 'border-placa/40 bg-azul-suave' : 'border-linha bg-concreto'}`}>
       <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-2">
         <div className="flex flex-col">
           <p className="font-semibold">{frase}</p>

@@ -93,9 +93,9 @@ function ItemNaFila({ anexo: a, pendente, aoDescartar }: {
   const foto = a.tipo.startsWith('image/')
   const recusado = a.situacao === 'RECUSADO'
   return (
-    <li className={`rounded-2xl border-2 px-3 py-2 ${recusado ? 'border-sinal' : 'border-dashed border-faixa'}`}>
+    <li className={`rounded-2xl border-2 px-4 py-3 ${recusado ? 'border-sinal bg-sinal-claro' : 'border-placa/40 bg-azul-suave'}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="min-w-0 break-words text-sm">
+        <p className="min-w-0 break-words">
           <span className="font-semibold">{foto ? 'Foto' : 'PDF'}:</span> {a.nome}{' '}
           <span className="text-asfalto-suave">({formatarTamanho(a.tamanho)})</span>
         </p>
@@ -110,9 +110,9 @@ function ItemNaFila({ anexo: a, pendente, aoDescartar }: {
         )}
       </div>
       {recusado
-        ? <p className="text-sm font-semibold text-sinal">Não enviado: {a.erro}</p>
+        ? <p className="mt-1 font-semibold text-sinal">Não enviado: {a.erro}</p>
         : (
-          <p className="text-sm text-asfalto-suave">
+          <p className="mt-1 text-asfalto-suave">
             {pendente ? 'Guardado neste aparelho. Será enviado depois deste lançamento.' : 'Guardado neste aparelho, aguardando envio.'}
           </p>
         )}
@@ -145,9 +145,9 @@ function ItemDoAnexo({ anexo: a, podeRemover, aoRemover }: {
   }, [url])
   const foto = a.tipo.startsWith('image/')
   return (
-    <li className="rounded-2xl border-2 border-linha px-3 py-2">
+    <li className="rounded-2xl border-2 border-linha px-4 py-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="min-w-0 break-words text-sm">
+        <p className="min-w-0 break-words">
           <span className="font-semibold">{foto ? 'Foto' : 'PDF'}:</span> {a.nomeOriginal}{' '}
           <span className="text-asfalto-suave">({formatarTamanho(a.tamanhoBytes)})</span>
         </p>

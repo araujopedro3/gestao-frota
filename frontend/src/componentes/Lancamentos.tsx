@@ -248,7 +248,12 @@ export function FormDespesa({ url, aoSalvar, pedirJustificativa = false, inicial
 /** Marca o que foi feito neste aparelho e ainda não chegou ao servidor. */
 export function SeloPendente() {
   return (
-    <span className="inline-flex w-fit items-center gap-1 rounded border-2 border-dashed border-asfalto px-2 text-sm font-semibold">
+    <span className="my-2 inline-flex w-fit items-center gap-1.5 rounded-full bg-azul-suave px-3 py-1 text-sm font-semibold text-placa">
+      <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.5"
+        strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 7v5l3 2" />
+      </svg>
       Aguardando envio
     </span>
   )
