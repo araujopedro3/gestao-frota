@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Instala no executor do GitHub Actions (Ubuntu) as ferramentas do backup (Fase 8):
-#   * cliente do PostgreSQL 17 (pg_dump/pg_restore), do repositório oficial do PostgreSQL (PGDG). Precisa ser 17,
+#   * cliente do PostgreSQL 18 (pg_dump/pg_restore), do repositório oficial do PostgreSQL (PGDG). Precisa ser 18,
 #     a mesma versão principal do Neon: um pg_dump mais antigo que o servidor se recusa a exportar.
 #   * rclone, versão fixa, conferida pelo SHA-256 gravado AQUI (não pelo arquivo de hashes baixado na hora).
 # Usado pelo CI (testes) e pelos workflows de backup e de restauração.
@@ -16,8 +16,8 @@ sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
 echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" \
   | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
 sudo apt-get update -qq
-sudo apt-get install -y -qq --no-install-recommends postgresql-client-17 > /dev/null
-/usr/lib/postgresql/17/bin/pg_dump --version
+sudo apt-get install -y -qq --no-install-recommends postgresql-client-18 > /dev/null
+/usr/lib/postgresql/18/bin/pg_dump --version
 
 pasta="$(mktemp -d)"
 arquivo="rclone-${RCLONE_VERSAO}-linux-amd64.zip"

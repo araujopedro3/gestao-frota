@@ -7,7 +7,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
 /**
- * PostgreSQL REAL para os testes de integração (Testcontainers). Mesma versão principal do Neon (17).
+ * PostgreSQL REAL para os testes de integração (Testcontainers). Mesma versão principal do Neon (18).
  * Importe com @Import(PostgresTeste.class). Exige Docker em execução.
  */
 @TestConfiguration(proxyBeanMethods = false)
@@ -16,6 +16,6 @@ public class PostgresTeste {
     @Bean
     @ServiceConnection
     PostgreSQLContainer postgres() {
-        return new PostgreSQLContainer(DockerImageName.parse("postgres:17-alpine"));
+        return new PostgreSQLContainer(DockerImageName.parse("postgres:18-alpine"));
     }
 }

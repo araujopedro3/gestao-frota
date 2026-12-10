@@ -22,7 +22,7 @@
    a tela nunca espera o servidor      (medido na Fase 1)
 ```
 
-**Preparado para hospedagem paga (§3):** a mesma imagem Docker roda numa VPS Linux. Toda a configuração vem por variáveis de ambiente, e nada depende de recurso exclusivo do Render ou do Neon além de um PostgreSQL 17 comum.
+**Preparado para hospedagem paga (§3):** a mesma imagem Docker roda numa VPS Linux. Toda a configuração vem por variáveis de ambiente, e nada depende de recurso exclusivo do Render ou do Neon além de um PostgreSQL 18 comum.
 
 ---
 

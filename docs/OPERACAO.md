@@ -7,7 +7,7 @@ Guia para quem mantém o sistema no ar: o que existe, como publicar, o que vigia
 | Peça | Onde | Plano | Observação |
 |---|---|---|---|
 | Aplicativo (API + telas + PWA) | Render, serviço web Docker, Virginia | Gratuito | `https://gestao-frota-j3n1.onrender.com`. Uma imagem só (`Dockerfile`). Dorme após 15 min sem acesso. |
-| Banco | Neon, PostgreSQL 17, us-east-1 | Gratuito | Conexão **direta** (host sem `-pooler`), com SSL. Migrações pelo Flyway, ao subir o aplicativo. |
+| Banco | Neon, PostgreSQL 18, us-east-1 | Gratuito | Conexão **direta** (host sem `-pooler`), com SSL. Migrações pelo Flyway, ao subir o aplicativo. |
 | Código, CI, backup agendado | GitHub (repositório + Actions) | Gratuito | `ci.yml` em cada push; `backup.yml` diário; `restauracao.yml` mensal. |
 | Cópias de segurança | Google Drive B | Gratuito | Configuração pendente do dono ([BACKUP.md §2](BACKUP.md)). |
 

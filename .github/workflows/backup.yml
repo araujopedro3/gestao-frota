@@ -1,5 +1,5 @@
 # Backup diário cifrado do banco (Fase 8, docs/BACKUP.md) e, desde a 10.8b, cópia dos anexos (D-058). Roda FORA do Render (que dorme e não tem disco
-# permanente): exporta o Neon com pg_dump 17, cifra com AES-256-GCM, envia ao Google Drive da conta B, baixa de
+# permanente): exporta o Neon com pg_dump 18, cifra com AES-256-GCM, envia ao Google Drive da conta B, baixa de
 # volta para conferir e só então aplica a retenção (7 diários, 4 semanais, 6 mensais).
 #
 # Falha = e-mail automático do GitHub para quem configurou o agendamento + faixa vermelha para o gestor no sistema.
@@ -54,7 +54,7 @@ jobs:
           java-version: '21'
           cache: maven
 
-      - name: Instalar pg_dump 17 e rclone
+      - name: Instalar pg_dump 18 e rclone
         if: steps.config.outputs.ok == 'true'
         run: bash .github/scripts/instalar-ferramentas-backup.sh
 
@@ -71,7 +71,7 @@ jobs:
           BACKUP_ORIGEM_NOME: ${{ secrets.BACKUP_ORIGEM_NOME }}
           BACKUP_ORIGEM_USUARIO: backup_frota
           BACKUP_ORIGEM_SENHA: ${{ secrets.BACKUP_ORIGEM_SENHA }}
-          BACKUP_PG_BIN: /usr/lib/postgresql/17/bin
+          BACKUP_PG_BIN: /usr/lib/postgresql/18/bin
           BACKUP_TRABALHO_DIRETORIO: ${{ runner.temp }}/backup
           # Remote "drive_backup" do rclone definido só por variáveis (nenhum arquivo de configuração em disco).
           RCLONE_CONFIG_DRIVE_BACKUP_TYPE: drive

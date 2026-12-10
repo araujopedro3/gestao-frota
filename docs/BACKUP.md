@@ -1,8 +1,6 @@
 # Backup e recuperação (Fase 8)
 
-Situação em 09/12/2026: **implementado e testado com PostgreSQL, pg_dump 17 e rclone reais**, mas **ainda não configurado em produção**. Faltam os passos da §2, que exigem as contas do dono (Neon, Google Drive da conta B e GitHub). Enquanto isso:
-- os workflows terminam com o aviso "Backup não configurado" e não fazem nada;
-- o gestor vê a faixa "Os dados ainda não têm cópia de segurança automática".
+Situação em 09/12/2026: **implementado e testado com PostgreSQL, pg_dump 18 e rclone reais**, e **configurado em produção** (§2.1 a §2.4 e §2.6 feitos pelo dono em 09/12/2026). O Neon de produção é PostgreSQL 18 (D-059). A primeira execução real copiou os anexos, mas recusou o pg_dump 17; depois da troca para o 18, a confirmação é a próxima execução (§2.5).
 
 Decisões: D-039 a D-042 em [DECISOES.md](DECISOES.md). Análise do pedido original: [fase8-backup.md](fase8-backup.md).
 
@@ -12,7 +10,7 @@ Decisões: D-039 a D-042 em [DECISOES.md](DECISOES.md). Análise do pedido origi
 
 ```
 GitHub Actions, todo dia às 02:00 de Brasília (backup.yml)
-  1. Confere: chave, rclone, acesso ao Drive, pg_dump 17, banco (conexão DIRETA do Neon)
+  1. Confere: chave, rclone, acesso ao Drive, pg_dump 18, banco (conexão DIRETA do Neon)
   2. pg_dump do Neon com o papel backup_frota (só lê), num instantâneo consistente
      + "impressão digital" do mesmo instantâneo: linhas por tabela, totais das viagens, maior seq, Flyway
   3. Pacote ZIP: banco.dump + manifesto.json (hashes e impressão digital)
@@ -25,7 +23,7 @@ GitHub Actions, todo dia às 02:00 de Brasília (backup.yml)
 Falhou? E-mail automático do GitHub + faixa no sistema. Nada antigo é apagado.
 
 Todo dia 1º às 04:00 (restauracao.yml): TESTE de restauração
-  baixa o mais recente → decifra → restaura num PostgreSQL 17 descartável do próprio job →
+  baixa o mais recente → decifra → restaura num PostgreSQL 18 descartável do próprio job →
   exige a mesma impressão digital + regras de consistência → troca a época → apaga tudo
 ```
 
@@ -117,7 +115,7 @@ Toda a configuração vem de variáveis de ambiente; não existe arquivo de conf
 | `BACKUP_ORIGEM_HOST/PORTA/NOME/USUARIO/SENHA/SSL` | banco de produção | porta 5432, ssl `require` |
 | `BACKUP_TESTE_*` (mesmos sufixos) | servidor descartável do teste de restauração (NOME = banco de manutenção, ex.: `postgres`) | ssl `disable` |
 | `BACKUP_DESTINO_*` (mesmos sufixos) | banco **vazio** da restauração de verdade | ssl `require` |
-| `BACKUP_PG_BIN` | pasta do pg_dump/pg_restore 17 | do PATH |
+| `BACKUP_PG_BIN` | pasta do pg_dump/pg_restore 18 | do PATH |
 | `BACKUP_PG_PREFIXO` | prefixo de comando, separado por `\|` (ex.: `bash\|pg-docker.sh`) | — |
 | `BACKUP_RCLONE_EXECUTAVEL`, `BACKUP_RCLONE_CONFIG` | rclone e arquivo de configuração opcional | `rclone` |
 | `BACKUP_REMOTO`, `BACKUP_REMOTO_PASTA` | remote e pasta | `drive_backup`, `BACKUPS/gestao-frota` |
@@ -182,7 +180,7 @@ Camada extra, que **não substitui** o backup: o Neon também restaura o banco p
 
 ## 7. Rodando no seu computador (sem o GitHub)
 
-Útil para `listar`, para baixar um backup ou para restaurar sem o Actions. É preciso Java 21, o rclone com o remote `drive_backup` (§2.2) e o pg_dump 17. Sem o pg_dump instalado, com o Docker, use `BACKUP_PG_PREFIXO="C:/Program Files/Git/usr/bin/bash.exe|<repo>/backend/src/test/resources/backup/pg-docker.sh"`.
+Útil para `listar`, para baixar um backup ou para restaurar sem o Actions. É preciso Java 21, o rclone com o remote `drive_backup` (§2.2) e o pg_dump 18. Sem o pg_dump instalado, com o Docker, use `BACKUP_PG_PREFIXO="C:/Program Files/Git/usr/bin/bash.exe|<repo>/backend/src/test/resources/backup/pg-docker.sh"`.
 
 ```
 set BACKUP_CHAVE_ARQUIVO=C:\caminho\chave-backup.txt

@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * pg_dump e pg_restore (versão 17, a mesma do Neon) mais o JDBC para conferências.
+ * pg_dump e pg_restore (versão 18, a mesma do Neon) mais o JDBC para conferências.
  *
  * <p>Consistência: a ferramenta abre uma transação REPEATABLE READ, exporta o instantâneo dela
  * ({@code pg_export_snapshot}) e o pg_dump lê exatamente esse instantâneo ({@code --snapshot}). A impressão digital

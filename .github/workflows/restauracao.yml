@@ -1,7 +1,7 @@
 # Restauração (Fase 8, docs/BACKUP.md §5 e §6).
 #
 # * Todo dia 1º (e quando disparado sem "confirmar"): TESTE de restauração. Baixa o backup mais recente do Google
-#   Drive, decifra, restaura num PostgreSQL 17 descartável criado só para este job, confere tabelas, linhas, totais
+#   Drive, decifra, restaura num PostgreSQL 18 descartável criado só para este job, confere tabelas, linhas, totais
 #   das viagens e regras de consistência, e apaga tudo. A produção não é tocada. O resultado vai para a faixa do
 #   gestor (um teste que falha avisa, mesmo com os backups em dia).
 # * Restauração DE VERDADE: disparo manual com "confirmar" = nome do banco de destino, que precisa existir VAZIO no
@@ -36,7 +36,7 @@ jobs:
     services:
       # Servidor descartável do teste: existe só durante este job.
       postgres:
-        image: postgres:17-alpine
+        image: postgres:18-alpine
         env:
           POSTGRES_PASSWORD: teste-descartavel
         ports:
@@ -67,7 +67,7 @@ jobs:
           java-version: '21'
           cache: maven
 
-      - name: Instalar pg_restore 17 e rclone
+      - name: Instalar pg_restore 18 e rclone
         if: steps.config.outputs.ok == 'true'
         run: bash .github/scripts/instalar-ferramentas-backup.sh
 
@@ -94,7 +94,7 @@ jobs:
           BACKUP_DESTINO_NOME: ${{ secrets.BACKUP_DESTINO_NOME }}
           BACKUP_DESTINO_USUARIO: ${{ secrets.BACKUP_DESTINO_USUARIO }}
           BACKUP_DESTINO_SENHA: ${{ secrets.BACKUP_DESTINO_SENHA }}
-          BACKUP_PG_BIN: /usr/lib/postgresql/17/bin
+          BACKUP_PG_BIN: /usr/lib/postgresql/18/bin
           BACKUP_TRABALHO_DIRETORIO: ${{ runner.temp }}/backup
           RCLONE_CONFIG_DRIVE_BACKUP_TYPE: drive
           RCLONE_CONFIG_DRIVE_BACKUP_SCOPE: drive.file

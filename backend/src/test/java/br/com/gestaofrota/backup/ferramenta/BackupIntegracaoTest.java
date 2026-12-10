@@ -40,14 +40,14 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
- * Fase 8: o backup de ponta a ponta, com PostgreSQL REAL, pg_dump/pg_restore 17 de verdade e o rclone de verdade.
+ * Fase 8: o backup de ponta a ponta, com PostgreSQL REAL, pg_dump/pg_restore 18 de verdade e o rclone de verdade.
  * O "Google Drive" é um remote do tipo local do rclone (uma pasta): o mesmo programa, os mesmos comandos, sem conta.
  *
  * <p>Ferramentas (variáveis de ambiente):
  * <ul>
  *   <li>BACKUP_TESTE_RCLONE: caminho do rclone;</li>
- *   <li>BACKUP_TESTE_PG_BIN (pasta do pg_dump 17) ou BACKUP_TESTE_PG_PREFIXO (ex.: "bash|pg-docker.sh", que roda
- *       o pg_dump 17 num contêiner);</li>
+ *   <li>BACKUP_TESTE_PG_BIN (pasta do pg_dump 18) ou BACKUP_TESTE_PG_PREFIXO (ex.: "bash|pg-docker.sh", que roda
+ *       o pg_dump 18 num contêiner);</li>
  *   <li>BACKUP_TESTE_OBRIGATORIO=true no CI: sem as ferramentas, o teste FALHA em vez de ser pulado.</li>
  * </ul>
  */
@@ -79,9 +79,9 @@ class BackupIntegracaoTest {
         boolean temPg = (pgBin != null && !pgBin.isBlank()) || (pgPrefixo != null && !pgPrefixo.isBlank());
         if (rclone == null || !temPg) {
             if ("true".equals(System.getenv("BACKUP_TESTE_OBRIGATORIO"))) {
-                fail("rclone e pg_dump 17 são obrigatórios neste ambiente (BACKUP_TESTE_RCLONE e BACKUP_TESTE_PG_*).");
+                fail("rclone e pg_dump 18 são obrigatórios neste ambiente (BACKUP_TESTE_RCLONE e BACKUP_TESTE_PG_*).");
             }
-            assumeTrue(false, "rclone ou pg_dump 17 indisponível: defina BACKUP_TESTE_RCLONE e BACKUP_TESTE_PG_*");
+            assumeTrue(false, "rclone ou pg_dump 18 indisponível: defina BACKUP_TESTE_RCLONE e BACKUP_TESTE_PG_*");
         }
         c = new Cenario(mvc, jdbc);
         api = c.api;

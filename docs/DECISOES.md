@@ -377,3 +377,10 @@ Aprovada pelo dono em 09/12/2026 (A–D do plano da 10.8b).
 - **D) Cópia:** comando `copiar-anexos` da ferramenta de backup, num passo próprio do workflow, depois do banco. Copia para `Anexos/` no Drive B só os arquivos que faltam, cifrados com a mesma chave e o mesmo formato do backup (`Cripto`), conferidos por decifragem local e pelo MD5 do Drive, e nunca apaga nada lá. A recuperação é `baixar-anexos`, que decifra tudo para uma pasta. **Religar os arquivos a um Drive novo, atualizando os IDs no banco, não é automático.**
 - **Sem migração, sem biblioteca nova, sem serviço pago.**
 
+
+### D-059 — PostgreSQL 18 no backup, na restauração e nos testes
+Aprovada pelo dono em 09/12/2026, depois da primeira execução real do backup.
+- **O que aconteceu:** o projeto supunha um Neon com PostgreSQL 17, mas o banco de produção é **18**. Na primeira execução real, a ferramenta de backup recusou o `pg_dump` 17 na conferência inicial ("pg_dump 17 é mais antigo que o servidor 18"), sem gravar nada. A cópia dos anexos, que não usa o `pg_dump`, funcionou.
+- **Decisão:** o cliente do PostgreSQL usado no backup e na restauração passa a ser o 18 (`postgresql-client-18`), e o banco descartável do teste de restauração usa `postgres:18-alpine`. Os testes de integração (Testcontainers) e os testes do backup no CI também passam para o 18, para testar a mesma versão de produção.
+- **Fora desta decisão:** o banco local do `docker-compose.yml` continua no 17. Trocá-lo exige apagar o volume local, porque os arquivos de dados do 17 não abrem no 18. Isso não afeta a produção.
+- **Lição:** conferir a versão do serviço de produção em vez de supor. A trava da própria ferramenta pegou o erro antes de existir um backup inválido.

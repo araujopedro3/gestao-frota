@@ -20,7 +20,7 @@ Para instalar no celular: [docs/INSTALACAO.md](docs/INSTALACAO.md).
 |---|---|
 | Back-end | Java 21, Spring Boot 4.2 ([D-003](docs/DECISOES.md)), Spring Security, Spring Data JPA/Hibernate, Flyway, Bean Validation |
 | Front-end | React 19, TypeScript, Vite, Tailwind, PWA (Service Worker próprio + IndexedDB com Dexie) |
-| Banco | PostgreSQL 17 (Neon no plano gratuito) |
+| Banco | PostgreSQL 18 (Neon no plano gratuito) |
 | Testes | JUnit 5, Mockito, Testcontainers (PostgreSQL real), Vitest |
 | Hospedagem | Render (Docker, plano gratuito, Virginia) + Neon (us-east-1) — confirmado na Fase 1 |
 
