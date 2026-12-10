@@ -18,6 +18,10 @@ do passo 2 como Secrets do GitHub.
    - nome do app: "Gestão de Frota";
    - e-mail de suporte: o da conta A;
    - escopo: `.../auth/drive.file`. É um escopo "não sensível": não exige verificação do Google.
+   - **Branding** (exigido para publicar): domínio autorizado `gestao-frota-j3n1.onrender.com` (o `onrender.com`
+     sozinho é recusado: é compartilhado), página inicial `https://gestao-frota-j3n1.onrender.com` e política de
+     privacidade `https://gestao-frota-j3n1.onrender.com/privacidade.html`. **Sem logotipo:** com logo, o Google
+     exige verificação.
 4. Na mesma tela, **publique o app ("Em produção")**. Em modo de teste, o acesso **expira em 7 dias** e os anexos
    param de funcionar.
 5. **Credenciais → Criar credenciais → ID do cliente OAuth:**

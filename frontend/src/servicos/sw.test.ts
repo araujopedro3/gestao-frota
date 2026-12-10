@@ -18,7 +18,9 @@ function carregar(janelas: { focus: () => Promise<unknown>; navigate?: (u: strin
     registration: { showNotification: vi.fn(async () => undefined) },
   }
   const codigo = fonteDoSw.replace('__VERSAO__', 'teste').replace('__ARQUIVOS__', '[]')
-  new Function('self', 'caches', codigo)(self, {})
+  // Sem rede e sem nada guardado: a navegação não sai deste teste.
+  new Function('self', 'caches', 'fetch', codigo)(self, { match: async () => undefined },
+    async () => { throw new Error('sem rede no teste') })
   const disparar = async (tipo: string, dados: Record<string, unknown>) => {
     const esperas: Promise<unknown>[] = []
     ouvintes.get(tipo)?.({ ...dados, waitUntil: (p: Promise<unknown>) => esperas.push(p) })
@@ -72,5 +74,16 @@ describe('service worker: notificações (10.7)', () => {
     expect(self.clients.openWindow).toHaveBeenLastCalledWith(`${ORIGEM}/`)
     await disparar('notificationclick', notificacao('https://golpe.exemplo/entrar'))
     expect(self.clients.openWindow).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('service worker: navegação', () => {
+  it('a política de privacidade vem sempre da rede, nunca vira a tela do aplicativo', async () => {
+    const { disparar } = carregar()
+    const respondeu = vi.fn()
+    await disparar('fetch', { request: { method: 'GET', mode: 'navigate', url: `${ORIGEM}/privacidade.html` }, respondWith: respondeu })
+    expect(respondeu).not.toHaveBeenCalled()
+    await disparar('fetch', { request: { method: 'GET', mode: 'navigate', url: `${ORIGEM}/viagens/v1` }, respondWith: respondeu })
+    expect(respondeu).toHaveBeenCalledTimes(1)
   })
 })

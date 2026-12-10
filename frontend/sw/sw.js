@@ -32,6 +32,10 @@ self.addEventListener('fetch', (evento) => {
   const url = new URL(pedido.url)
   if (pedido.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return
 
+  // Páginas estáticas públicas (ex.: política de privacidade, exigida pelo Google): sempre da rede. Se o servidor
+  // demorasse, a regra abaixo abriria o aplicativo no lugar da página.
+  if (url.pathname === '/privacidade.html' || url.pathname === '/privacidade.css') return
+
   if (pedido.mode === 'navigate') {
     // Rede primeiro, mas por pouco tempo: o servidor gratuito pode estar dormindo, e o motorista não pode ficar
     // olhando para uma tela branca. Sem resposta em 3 s (ou sem internet), abre a cópia guardada.

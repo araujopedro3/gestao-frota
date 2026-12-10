@@ -1,0 +1,22 @@
+/* Página pública da política de privacidade (fora do React; a CSP proíbe estilo embutido). Cores do tema claro. */
+@font-face { font-family: "Inter"; font-weight: 400; font-display: swap; src: url("/fontes/Inter-Regular.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 600; font-display: swap; src: url("/fontes/Inter-SemiBold.woff2") format("woff2"); }
+@font-face { font-family: "Sora"; font-weight: 600 700; font-display: swap; src: url("/fontes/Sora-SemiBold.woff2") format("woff2"); }
+
+* { box-sizing: border-box; }
+body { margin: 0; background: #eef1f7; color: #141b2d; font: 400 1rem/1.6 "Inter", system-ui, "Segoe UI", Roboto, sans-serif; }
+header { background: #0f1626; color: #fff; padding: 1rem 1.25rem; }
+header p { margin: 0; max-width: 46rem; margin-inline: auto; }
+.marca { font: 600 1.15rem/1.3 "Sora", "Inter", system-ui, sans-serif; }
+.sub { color: rgb(255 255 255 / 0.65); font-size: 0.9rem; }
+main { max-width: 46rem; margin: 1.5rem auto 3rem; padding: 1.5rem 1.25rem; background: #fff; border-radius: 1.25rem; }
+h1, h2 { font-family: "Sora", "Inter", system-ui, sans-serif; font-weight: 600; line-height: 1.25; }
+h1 { font-size: 1.75rem; margin: 0 0 0.25rem; }
+h2 { font-size: 1.2rem; margin: 1.75rem 0 0.5rem; }
+.data { color: #5b6478; margin-top: 0; }
+ul { padding-left: 1.25rem; }
+li { margin-bottom: 0.4rem; }
+code { background: #eef1f7; padding: 0.1rem 0.35rem; border-radius: 0.4rem; font-size: 0.9em; }
+a { color: #2f5fd0; font-weight: 600; }
+.voltar { margin-top: 2rem; }
+@media (max-width: 48rem) { main { margin: 0; border-radius: 0; } }

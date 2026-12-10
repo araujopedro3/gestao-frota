@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Política de privacidade · Gestão de Frota</title>
+  <link rel="icon" href="/icone.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/privacidade.css">
+</head>
+<body>
+  <header>
+    <p class="marca">Gestão de Frota</p>
+    <p class="sub">Política de privacidade</p>
+  </header>
+  <main>
+    <h1>Política de privacidade</h1>
+    <p class="data">Atualizada em 09/12/2026.</p>
+
+    <p>O Gestão de Frota é um sistema de uso interno de uma transportadora, para o gestor e os motoristas
+      registrarem viagens, despesas e recebimentos. Não é vendido nem aberto ao público: só entra quem tem conta
+      aprovada pelo gestor.</p>
+
+    <h2>Quais dados o sistema guarda</h2>
+    <ul>
+      <li><strong>Conta:</strong> nome, e-mail e senha (guardada só como um resumo embaralhado, o hash bcrypt: nem o sistema consegue lê-la).</li>
+      <li><strong>Operação da frota:</strong> viagens, caminhões, quilometragem, despesas, recebimentos e o histórico
+        de quem registrou ou alterou cada coisa.</li>
+      <li><strong>Comprovantes:</strong> fotos e PDFs anexados às despesas e aos recebimentos.</li>
+      <li><strong>Aparelho:</strong> um identificador do celular ou computador, para a sessão e para avisos (notificações),
+        quando a pessoa os ativa.</li>
+    </ul>
+
+    <h2>Para que são usados</h2>
+    <p>Só para a gestão da frota: controle das viagens, dos custos e do resultado da empresa. Os dados não são
+      vendidos, não são usados para publicidade e não são compartilhados com terceiros para outros fins.</p>
+
+    <h2>Onde ficam</h2>
+    <ul>
+      <li>O sistema e o banco de dados ficam em serviços de hospedagem contratados para isso.</li>
+      <li>As fotos e os PDFs dos comprovantes ficam no Google Drive da empresa, numa pasta que só o próprio sistema
+        acessa. O sistema usa uma permissão limitada do Google (<code>drive.file</code>): ele enxerga apenas os
+        arquivos que ele mesmo criou, e nada mais do Drive.</li>
+      <li>Há uma cópia de segurança diária, cifrada, num Drive separado.</li>
+      <li>Para funcionar sem internet, o aplicativo guarda no próprio aparelho os dados da pessoa que entrou. Quando o gestor
+        sai da conta e não há nada esperando envio, os dados da frota são apagados daquele aparelho.</li>
+    </ul>
+
+    <h2>Quem vê o quê</h2>
+    <p>O motorista vê as viagens dele e as despesas dessas viagens; não vê fretes, recebimentos nem o lucro. O
+      gestor vê a frota inteira. Essa separação é feita no servidor.</p>
+
+    <h2>Por quanto tempo</h2>
+    <p>Viagens, despesas, recebimentos e anexos não são apagados: são registros da empresa. Um lançamento errado é
+      cancelado ou estornado com motivo, e fica no histórico. Contas de pessoas que saíram da empresa podem ser
+      desativadas pelo gestor.</p>
+
+    <h2>Cookies</h2>
+    <p>O sistema usa apenas o cookie necessário para manter a pessoa conectada. Não há cookies de publicidade nem
+      de rastreamento.</p>
+
+    <h2>Contato</h2>
+    <p>Para tirar dúvidas, pedir a correção de um dado ou saber o que está guardado sobre você, fale com o gestor da
+      frota responsável pelo seu cadastro.</p>
+
+    <p class="voltar"><a href="/">Abrir o Gestão de Frota</a></p>
+  </main>
+</body>
+</html>
