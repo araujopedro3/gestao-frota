@@ -52,8 +52,10 @@ interface Pagina {
  * Sobe quando uma correção exige que os aparelhos baixem tudo de novo. 10.5.1: abas que dividiam o cookie podiam
  * gravar os dados de uma pessoa no banco de outra (viagens no formato errado, caminhões faltando). Na primeira
  * rodada, os dados vindos do servidor são apagados e baixados de novo; a fila fica.
+ * 09/12/2026: as viagens ganharam {@code encerradaEm} (ordem das listas). O motorista não apaga o aparelho
+ * ao sair (D-043), e viagem que não muda não volta pelo cursor: sem a recarga, as antigas ficariam sem o campo.
  */
-const RECARGA = '10.5.1'
+const RECARGA = '2026-12-09-encerradaEm'
 
 export interface Relatorio {
   enviadas: number

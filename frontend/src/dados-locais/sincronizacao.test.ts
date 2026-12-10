@@ -175,6 +175,22 @@ describe('ciclo de sincronização', () => {
     expect(cursores[1]).toBe('c1')
   })
 
+  it('aparelho que já fez a recarga 10.5.1 baixa tudo de novo uma vez, para receber o encerradaEm (09/12/2026)', async () => {
+    const banco = novoBanco()
+    // Motorista não apaga o aparelho ao sair (D-043): as viagens antigas ficariam para sempre sem o campo novo.
+    await banco.viagens.put({ id: 'antiga', status: 'CONCLUIDA' } as never)
+    await banco.meta.put({ chave: 'cursor', valor: 'cursor-antigo' })
+    await banco.meta.put({ chave: 'papel', valor: 'MOTORISTA' })
+    await banco.meta.put({ chave: 'recarga', valor: '10.5.1' })
+    const { chamar, cursores } = servidor({ paginas: [{ cursor: 'c1', temMais: false, alteracoes: [{ entidade: 'VIAGEM',
+      id: 'antiga', tipo: 'ATUALIZADA', dados: { id: 'antiga', status: 'CONCLUIDA', encerradaEm: '2026-12-10T01:20:00Z' } }] }] })
+    await sincronizar(banco, chamar, 'MOTORISTA')
+    expect(cursores[0]).toBeNull()
+    expect((await banco.viagens.get('antiga'))?.encerradaEm).toBe('2026-12-10T01:20:00Z')
+    await sincronizar(banco, chamar, 'MOTORISTA')
+    expect(cursores[1]).toBe('c1')
+  })
+
   it('aparelho afetado SEM internet: a recarga espera, nada é apagado', async () => {
     const banco = novoBanco()
     await banco.viagens.put({ id: 'minha', status: 'EM_ANDAMENTO' } as never)
