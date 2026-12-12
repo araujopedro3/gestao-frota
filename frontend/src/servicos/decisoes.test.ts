@@ -13,6 +13,8 @@ describe('valores na tela de decisões', () => {
   it('converte o valor digitado para o formato da API', () => {
     expect(valorParaApi('valorFrete', '12.500,5')).toBe('12500.50')
     expect(valorParaApi('kmFinal', '100.760')).toBe('100760')
+    expect(valorParaApi('kmFinal', '256836,5')).toBe('256836')
+    expect(valorParaApi('kmInicial', '256836.5')).toBe('256836')
     expect(valorParaApi('litros', '70,125')).toBe('70.125')
     expect(valorParaApi('valor', '1,234')).toBeNull()
     expect(valorParaApi('observacoes', '  Carga frágil ')).toBe('Carga frágil')

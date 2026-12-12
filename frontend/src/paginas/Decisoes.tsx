@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { FormMotivo } from '../componentes/Lancamentos.tsx'
-import { Aviso, Botao, Campo, CampoNumero, Texto } from '../componentes/ui.tsx'
+import { Aviso, Botao, Campo, CampoKm, CampoNumero, Texto } from '../componentes/ui.tsx'
 import { useExecucao } from '../componentes/useExecucao.ts'
 import { api } from '../servicos/api.ts'
 import {
@@ -128,7 +128,9 @@ function CartaoConflito({ conflito: c, aoResolver }: { conflito: Conflito; aoRes
 
       {escolha && (
         <form className="mt-3 flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); enviar() }}>
-          {escolha === 'VALOR_MANUAL' && (tipo.tipo === 'numero'
+          {escolha === 'VALOR_MANUAL' && (c.campo === 'kmInicial' || c.campo === 'kmFinal'
+            ? <CampoKm rotulo={campo} value={manual} onChange={(e) => setManual(e.target.value)} required />
+            : tipo.tipo === 'numero'
             ? <CampoNumero rotulo={tipo.moeda ? `${campo} (R$)` : campo} casas={tipo.casas} value={manual}
                 onChange={(e) => setManual(e.target.value)} required />
             : tipo.tipo === 'data'

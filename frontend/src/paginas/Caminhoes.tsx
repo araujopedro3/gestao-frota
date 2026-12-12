@@ -1,11 +1,11 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { SeloPendente } from '../componentes/Lancamentos.tsx'
 import { Placa } from '../componentes/Placa.tsx'
-import { Aviso, Avisos, Botao, Campo, CampoNumero } from '../componentes/ui.tsx'
+import { Aviso, Avisos, Botao, Campo, CampoKm, CampoNumero } from '../componentes/ui.tsx'
 import { useEnviar, useFrota } from '../dados-locais/useFrota.ts'
 import { caminhoesComFila, camposAlterados, type CaminhaoLocal } from '../dados-locais/visaoGestor.ts'
 import { api } from '../servicos/api.ts'
-import { formatarDataHora, formatarDecimal } from '../servicos/formato.ts'
+import { formatarDataHora, formatarDecimal, lerKm } from '../servicos/formato.ts'
 import { TEXTO_AVISO, paraDecimalDaApi, type LeituraKm } from '../servicos/operacao.ts'
 
 /**
@@ -155,7 +155,7 @@ function FormCaminhao({ caminhao, aoTerminar }: {
         aoTerminar(true, Object.keys(campos).length ? await enviar({ tipo: 'ALTERAR_CAMINHAO', caminhaoId: caminhao.id, campos }) : [])
       } else {
         aoTerminar(true, await enviar({ tipo: 'CRIAR_CAMINHAO', caminhaoId: crypto.randomUUID(), placa, modelo,
-          ano: ano.trim(), capacidadeKg, kmAtual: km ? Number(km.replace(/\D/g, '')) : null }))
+          ano: ano.trim(), capacidadeKg, kmAtual: lerKm(km) }))
       }
     } catch (e) {
       setErro(e instanceof Error ? e.message : 'Não foi possível salvar.')
@@ -175,7 +175,7 @@ function FormCaminhao({ caminhao, aoTerminar }: {
         <CampoNumero rotulo="Capacidade (kg)" casas={0} value={capacidade}
           onChange={(e) => setCapacidade(e.target.value)} required />
         {!caminhao && (
-          <CampoNumero rotulo="KM atual do painel" casas={0} opcional value={km} onChange={(e) => setKm(e.target.value)}
+          <CampoKm rotulo="KM atual do painel" opcional value={km} onChange={(e) => setKm(e.target.value)}
             ajuda="Serve de referência para conferir o KM da primeira viagem." />
         )}
       </div>

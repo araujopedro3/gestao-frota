@@ -6,11 +6,11 @@ import { FormDespesa, ListaDespesas, SeloPendente } from '../componentes/Lancame
 import { DetalhesNaFicha } from '../componentes/DetalhesDaViagem.tsx'
 import { LembreteDeFinalizacao } from '../componentes/LembreteDeFinalizacao.tsx'
 import { Placa } from '../componentes/Placa.tsx'
-import { Aviso, Avisos, Botao, CLASSE_BOTAO_LINK, Campo, CampoNumero, Dado, Texto } from '../componentes/ui.tsx'
+import { Aviso, Avisos, Botao, CLASSE_BOTAO_LINK, Campo, CampoKm, Dado, Texto } from '../componentes/ui.tsx'
 import { useExecucao } from '../componentes/useExecucao.ts'
 import { useLocal, useSincronizacao, type ResultadoRegistro } from '../dados-locais/contexto.ts'
 import { despesasComFila, historicoComFila, viagemComFila, type DespesaLocal, type ViagemLocal } from '../dados-locais/visao.ts'
-import { formatarData, formatarDataHora, formatarDecimal, formatarMoeda, referenciaKm } from '../servicos/formato.ts'
+import { formatarData, formatarDataHora, formatarDecimal, formatarMoeda, lerKm, referenciaKm } from '../servicos/formato.ts'
 import { consumoDaViagem, somar } from '../servicos/financas.ts'
 import {
   COR_STATUS, NOME_EVENTO, NOME_STATUS, TEXTO_AVISO, hojeIso, type ViagemMotorista,
@@ -196,7 +196,7 @@ function Transicao({ viagem: v, kmBase, despesas, aoConcluir, aoLancarDespesa }:
   return (
     <form className="flex flex-col gap-4 border-l-8 border-faixa bg-superficie p-4" onSubmit={(e) => {
       e.preventDefault()
-      const numero = Number(km.replace(/\D/g, ''))
+      const numero = lerKm(km)
       void executar(async () => {
         if (!numero) throw new Error('Informe o KM do painel.')
         if (data > hojeIso()) throw new Error('A data não pode ser depois de hoje.')
@@ -210,7 +210,7 @@ function Transicao({ viagem: v, kmBase, despesas, aoConcluir, aoLancarDespesa }:
     }}>
       <h2 className="text-2xl font-semibold">{iniciar ? 'Começar a viagem' : 'Cheguei ao destino'}</h2>
       <div className="grid gap-4 sm:grid-cols-2">
-        <CampoNumero rotulo={iniciar ? 'KM do painel agora' : 'KM do painel na chegada'} casas={0}
+        <CampoKm rotulo={iniciar ? 'KM do painel agora' : 'KM do painel na chegada'}
           value={km} onChange={(e) => setKm(e.target.value)} required
           placeholder={referenciaKm(iniciar ? kmBase : v.kmInicial)}
           ajuda={iniciar

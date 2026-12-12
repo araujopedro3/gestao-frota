@@ -92,6 +92,20 @@ describe('viagem do motorista', () => {
     expect(campo.value).toBe('100.050')
   })
 
+  it('KM com a casa decimal do painel (vírgula ou ponto) grava só a parte inteira, e não 10 vezes mais', async () => {
+    const chamar: Chamada = async () => { throw new ApiErro(0, 'SEM_CONEXAO', 'Sem conexão') }
+    const banco = await montar(chamar)
+    const campo = await screen.findByLabelText('KM do painel agora') as HTMLInputElement
+    expect(campo.inputMode).toBe('decimal')
+    fireEvent.change(campo, { target: { value: '100050.5' } })
+    expect(campo.value).toBe('100.050,5')
+    expect(screen.getByText(/Vai ficar registrado 100\.050 km/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Iniciar viagem' }))
+    await waitFor(async () => expect(await banco.fila.count()).toBe(1))
+    const [inicio] = await banco.fila.toArray()
+    expect(inicio).toMatchObject({ tipo: 'INICIAR_VIAGEM', dados: { kmInicial: 100050 } })
+  })
+
   it('KM de chegada menor que o da saída é barrado no aparelho', async () => {
     const chamar: Chamada = async () => { throw new ApiErro(0, 'SEM_CONEXAO', 'Sem conexão') }
     const banco = await montar(chamar)

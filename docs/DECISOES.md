@@ -396,3 +396,10 @@ Pedida pelo dono em 09/12/2026, antes do uso real.
 - **Desfazer:** snapshot do Neon `antes-limpeza-testes-2026-12-09`, tirado antes da limpeza. Os backups anteriores também têm os dados.
 - **Aparelhos:** exclusão não passa pelo cursor da sincronização. A marca `RECARGA` em `sincronizacao.ts` subiu para `2026-12-09-limpeza-testes`: cada aparelho baixa tudo de novo uma vez (a fila local fica). Trocar a época da sincronização foi descartado, porque faria os aparelhos reenviarem as operações confirmadas.
 - **Fica para o dono:** as 3 fotos continuam no Drive da conta A (o servidor não apaga arquivos lá) e na cópia cifrada do Drive B.
+
+### D-061 — KM com a casa decimal do hodômetro
+Pedida pelo dono em 12/12/2026, depois de uma viagem real gravada com o KM 10 vezes maior.
+- **O erro:** o campo de KM descartava vírgula e ponto e juntava os algarismos: "256836,5" virava 2.568.365 km. No iPhone, o teclado numérico do campo nem tinha separador, então o décimo do painel entrava como mais um algarismo.
+- **Decisão:** o campo de KM (`CampoKm`) aceita vírgula ou ponto. O último separador é decimal se tiver no máximo 1 algarismo depois dele; com 3, é separador de milhar ("257.502"). A casa decimal aparece na tela, mas **só a parte inteira é gravada** (`lerKm`), e a ajuda do campo diz qual KM vai ficar registrado. O teclado passa a ser o decimal.
+- **Descartado:** guardar o décimo (`NUMERIC(10,1)`), que exigiria migração e mudanças no servidor e na sincronização. Consequência: os KM rodados podem diferir em 1 km da conta feita com os décimos.
+- **Sem mudança no servidor.** Um KM digitado sem separador ("2568365") continua sendo aceito; o alerta K1 é a proteção.

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  formatarData, formatarDataHora, formatarDecimal, formatarDigitado, formatarMoeda, posicaoDepois, significativosAntes,
+  formatarData, formatarDataHora, formatarDecimal, formatarDigitado, formatarKmDigitado, formatarMoeda, kmComDecimal, lerKm,
+  posicaoDepois, significativosAntes, significativosAntesKm,
 } from './formato.ts'
 import { paraDecimalDaApi } from './operacao.ts'
 
@@ -62,5 +63,49 @@ describe('formatarDigitado (enquanto a pessoa digita)', () => {
     // Cursor logo depois do primeiro "1" de "10.005".
     expect(posicaoDepois('10.005', 1)).toBe(1)
     expect(posicaoDepois('10.005', 3)).toBe(4)
+  })
+})
+
+describe('KM do hodômetro: aceita vírgula e ponto, e a casa decimal é descartada', () => {
+  it('o 0,5 do painel não vira mais um dígito do KM (o erro dos "milhares")', () => {
+    // Antes: "256836,5" virava 2.568.365 km (10 vezes mais).
+    for (const t of ['256836,5', '256836.5', '256.836,5', '256,836.5', '256.836.5']) {
+      expect(formatarKmDigitado(t)).toBe('256.836,5')
+      expect(lerKm(t)).toBe(256836)
+      expect(kmComDecimal(t)).toBe(true)
+    }
+  })
+  it('sem casa decimal, o ponto e a vírgula com 3 dígitos depois são separador de milhar', () => {
+    expect(formatarKmDigitado('257502')).toBe('257.502')
+    expect(lerKm('257.502')).toBe(257502)
+    expect(lerKm('257,502')).toBe(257502)
+    expect(kmComDecimal('257.502')).toBe(false)
+  })
+  it('enquanto digita: o separador recém-digitado fica esperando a casa decimal', () => {
+    expect(formatarKmDigitado('256836.')).toBe('256.836,')
+    expect(formatarKmDigitado('256836,')).toBe('256.836,')
+    // Quem digita o ponto de milhar à mão: "256." parece decimal, mas vira milhar quando chegam mais dígitos.
+    expect(formatarKmDigitado('256.')).toBe('256,')
+    expect(formatarKmDigitado('256,83')).toBe('25.683')
+    expect(formatarKmDigitado('256,836')).toBe('256.836')
+    // Só um dígito decimal: o hodômetro marca décimos.
+    expect(formatarKmDigitado('256.836,55')).toBe('25.683.655')
+  })
+  it('o texto já formatado continua sendo lido igual (o campo reformata a cada tecla)', () => {
+    expect(formatarKmDigitado(formatarKmDigitado('256836,5'))).toBe('256.836,5')
+    expect(formatarKmDigitado(formatarKmDigitado('1000'))).toBe('1.000')
+  })
+  it('vazio e zeros à esquerda', () => {
+    expect(lerKm('')).toBeNull()
+    expect(formatarKmDigitado('')).toBe('')
+    expect(formatarKmDigitado('007')).toBe('7')
+    expect(lerKm(',5')).toBe(0)
+  })
+  it('o cursor conta o separador decimal mesmo quando ele foi digitado como ponto', () => {
+    // "256836.5" com o cursor no fim → "256.836,5": 8 caracteres significativos (7 dígitos + vírgula).
+    expect(significativosAntesKm('256836.5', 8)).toBe(8)
+    expect(posicaoDepois('256.836,5', 8)).toBe(9)
+    // Ponto de milhar não conta.
+    expect(significativosAntesKm('256.836', 7)).toBe(6)
   })
 })

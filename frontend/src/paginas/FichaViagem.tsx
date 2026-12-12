@@ -10,7 +10,7 @@ import { CamposDeDetalhes, DetalhesNaFicha } from '../componentes/DetalhesDaViag
 import { detalhesIniciais, detalhesParaApi, type FormDetalhes } from '../servicos/detalhesViagem.ts'
 import { Placa } from '../componentes/Placa.tsx'
 import { CampoCidade } from '../componentes/CampoCidade.tsx'
-import { Aviso, Avisos, Botao, CLASSE_BOTAO_LINK, Campo, CampoNumero, Dado, Selecao, Texto } from '../componentes/ui.tsx'
+import { Aviso, Avisos, Botao, CLASSE_BOTAO_LINK, Campo, CampoKm, CampoNumero, Dado, Selecao, Texto } from '../componentes/ui.tsx'
 import { useExecucao } from '../componentes/useExecucao.ts'
 import { useLocal, useSincronizacao } from '../dados-locais/contexto.ts'
 import { useEnviar, useFrota } from '../dados-locais/useFrota.ts'
@@ -20,7 +20,7 @@ import {
 } from '../dados-locais/visaoGestor.ts'
 import { consumoDaViagem, indicadores, somar } from '../servicos/financas.ts'
 import {
-  formatarData, formatarDataHora, formatarDecimal, formatarDigitado, formatarMoeda, referenciaKm,
+  formatarData, formatarDataHora, formatarDecimal, formatarDigitado, formatarMoeda, lerKm, referenciaKm,
 } from '../servicos/formato.ts'
 import {
   COR_STATUS, NOME_EVENTO, NOME_FORMA, NOME_STATUS, TEXTO_AVISO, hojeIso, paraDecimalDaApi,
@@ -258,7 +258,8 @@ function FormTransicao({ viagem, tipo, despesas, aoConcluir, aoFechar }: {
     <form className="flex flex-col gap-4 bg-superficie p-4" onSubmit={(e) => {
       e.preventDefault()
       void executar(async () => {
-        const numero = Number(km.replace(/\D/g, ''))
+        const numero = lerKm(km)
+        if (numero === null) throw new Error('Informe o KM do painel.')
         if (data > hojeIso()) throw new Error('A data não pode ser depois de hoje.')
         aoConcluir(await enviar(tipo === 'iniciar'
           ? { tipo: 'INICIAR_VIAGEM', viagemId: viagem.id, km: numero, data, justificativa }
@@ -267,7 +268,7 @@ function FormTransicao({ viagem, tipo, despesas, aoConcluir, aoFechar }: {
     }}>
       <h3 className="text-xl font-semibold">{tipo === 'iniciar' ? 'Iniciar' : 'Finalizar'} em nome de {viagem.motorista.nome}</h3>
       <div className="grid gap-4 sm:grid-cols-2">
-        <CampoNumero rotulo={tipo === 'iniciar' ? 'KM na saída' : 'KM na chegada'} casas={0} value={km}
+        <CampoKm rotulo={tipo === 'iniciar' ? 'KM na saída' : 'KM na chegada'} value={km}
           onChange={(e) => setKm(e.target.value)} required
           placeholder={referenciaKm(tipo === 'iniciar' ? viagem.caminhao.ultimaKm : viagem.kmInicial)}
           ajuda={tipo === 'iniciar' && viagem.caminhao.ultimaKm != null ? 'Em cinza, o último KM registrado deste caminhão.' : undefined} />
@@ -298,7 +299,7 @@ function FormCorrigirKm({ viagem, aoConcluir, aoFechar }: { viagem: ViagemGestor
   const [justificativa, setJustificativa] = useState('')
   const { erro, ocupado, executar } = useExecucao()
   const enviar = useEnviar()
-  const numero = (t: string) => (t ? String(Number(t.replace(/\D/g, ''))) : null)
+  const numero = (t: string) => { const k = lerKm(t); return k === null ? null : String(k) }
   return (
     <form className="flex flex-col gap-4 bg-superficie p-4" onSubmit={(e) => {
       e.preventDefault()
@@ -312,9 +313,9 @@ function FormCorrigirKm({ viagem, aoConcluir, aoFechar }: { viagem: ViagemGestor
     }}>
       <h3 className="text-xl font-semibold">Corrigir KM</h3>
       <div className="grid gap-4 sm:grid-cols-2">
-        <CampoNumero rotulo="KM inicial" casas={0} value={inicial} onChange={(e) => setInicial(e.target.value)} />
+        <CampoKm rotulo="KM inicial" value={inicial} onChange={(e) => setInicial(e.target.value)} />
         {viagem.kmFinal !== null && (
-          <CampoNumero rotulo="KM final" casas={0} value={final} onChange={(e) => setFinal(e.target.value)} />
+          <CampoKm rotulo="KM final" value={final} onChange={(e) => setFinal(e.target.value)} />
         )}
       </div>
       <Texto rotulo="Justificativa" value={justificativa} required minLength={5}

@@ -1,4 +1,4 @@
-import { formatarData, formatarDecimal, formatarMoeda } from './formato.ts'
+import { formatarData, formatarDecimal, formatarMoeda, lerKm } from './formato.ts'
 import { NOME_CATEGORIA, paraDecimalDaApi, type Categoria } from './operacao.ts'
 
 /** Conflito aberto (API.md §7): base, valor do servidor quando surgiu, valor atual e proposta. */
@@ -82,6 +82,8 @@ export function exibirValor(campo: string, valor: string | null): string {
 export function valorParaApi(campo: string, digitado: string): string | null {
   const t = tipoDoCampo(campo)
   if (digitado.trim() === '') return ''
+  // KM aceita a casa decimal do hodômetro e grava só a parte inteira ("256.836,5" → "256836").
+  if (campo === 'kmInicial' || campo === 'kmFinal') return String(lerKm(digitado) ?? '')
   if (t.tipo === 'numero') return paraDecimalDaApi(digitado, t.casas)
   return digitado.trim()
 }

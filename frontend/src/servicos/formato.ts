@@ -77,6 +77,47 @@ export function posicaoDepois(formatado: string, n: number): number {
   return formatado.length
 }
 
+/**
+ * Onde está a vírgula decimal do KM digitado, ou -1. O hodômetro marca décimos ("256.836,5"), e o teclado do
+ * celular pode ter só ponto ou só vírgula. Regra: o ÚLTIMO separador ("," ou ".") é decimal se tiver no máximo
+ * 1 dígito depois dele; com 2 ou mais, todos os separadores são de milhar ("257.502", "257,502").
+ */
+function separadorDecimalDoKm(t: string): number {
+  const ultimo = Math.max(t.lastIndexOf(','), t.lastIndexOf('.'))
+  return ultimo >= 0 && t.length - ultimo - 1 <= 1 ? ultimo : -1
+}
+
+/**
+ * Formata o KM ENQUANTO a pessoa digita: "256836.5", "256836,5" e "256,836.5" viram "256.836,5". A casa decimal
+ * aparece na tela para a pessoa ver que foi entendida, mas não é gravada (ver lerKm).
+ */
+export function formatarKmDigitado(texto: string): string {
+  const t = texto.replace(/[^\d.,]/g, '')
+  const sep = separadorDecimalDoKm(t)
+  const inteiro = (sep >= 0 ? t.slice(0, sep) : t).replace(/\D/g, '').replace(/^0+(?=\d)/, '')
+  const agrupado = inteiro.replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+  return sep >= 0 ? `${agrupado || '0'},${t.slice(sep + 1)}` : agrupado
+}
+
+/** KM digitado → número inteiro de quilômetros; a casa decimal é descartada ("256.836,5" → 256836). Vazio: null. */
+export function lerKm(texto: string): number | null {
+  const inteiro = formatarKmDigitado(texto).split(',')[0].replace(/\./g, '')
+  return inteiro === '' ? null : Number(inteiro)
+}
+
+/** Se o KM digitado tem casa decimal (para avisar que ela não vai ser gravada). */
+export function kmComDecimal(texto: string): boolean {
+  return formatarKmDigitado(texto).includes(',')
+}
+
+/** Como significativosAntes, mas o separador decimal do KM conta mesmo se foi digitado como ponto. */
+export function significativosAntesKm(texto: string, posicao: number): number {
+  const t = texto.replace(/[^\d.,]/g, '')
+  const sep = separadorDecimalDoKm(t)
+  const antes = texto.slice(0, posicao).replace(/[^\d.,]/g, '')
+  return antes.replace(/\D/g, '').length + (sep >= 0 && sep < antes.length ? 1 : 0)
+}
+
 /** Texto em cinza dentro do campo de KM: o último KM conhecido, só como base para a pessoa conferir. */
 export function referenciaKm(km: number | null | undefined): string | undefined {
   return km == null ? undefined : formatarDigitado(String(km), 0)

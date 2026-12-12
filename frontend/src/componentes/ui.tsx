@@ -1,6 +1,8 @@
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react'
 import { useId, useLayoutEffect, useRef } from 'react'
-import { formatarDigitado, posicaoDepois, significativosAntes } from '../servicos/formato.ts'
+import {
+  formatarDigitado, formatarKmDigitado, kmComDecimal, lerKm, posicaoDepois, significativosAntes, significativosAntesKm,
+} from '../servicos/formato.ts'
 
 /**
  * Botões com 48 px de altura: dá para acertar com o dedo grosso, de luva, com o caminhão parado no acostamento.
@@ -83,6 +85,41 @@ export function CampoNumero({ casas, value, onChange, ...props }:
         }
         cursor.current = { el, n: significativosAntes(bruto, pos) }
         onChange({ target: { value: formatarDigitado(bruto, casas) } })
+      }} />
+  )
+}
+
+/**
+ * Campo do KM do hodômetro. Aceita vírgula ou ponto antes da casa decimal ("256836,5", "256836.5",
+ * "256.836,5") e mostra "256.836,5". Só a parte inteira é gravada (lerKm); quando há casa decimal, a ajuda diz
+ * qual KM vai ficar registrado, para ninguém ser surpreendido.
+ */
+export function CampoKm({ value, onChange, ajuda, ...props }:
+  Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'value' | 'inputMode'> & {
+    rotulo: string; erro?: string; ajuda?: string; opcional?: boolean; value: string
+    onChange: (e: { target: { value: string } }) => void
+  }) {
+  const cursor = useRef<{ el: HTMLInputElement; n: number } | null>(null)
+  useLayoutEffect(() => {
+    const c = cursor.current
+    if (c && document.activeElement === c.el) {
+      const p = posicaoDepois(c.el.value, c.n)
+      c.el.setSelectionRange(p, p)
+    }
+    cursor.current = null
+  }, [value])
+  const km = lerKm(value)
+  const aviso = kmComDecimal(value) && km !== null
+    ? `Vai ficar registrado ${formatarDigitado(String(km), 0)} km (a casa decimal não é gravada).`
+    : undefined
+  return (
+    <Campo {...props} value={value} inputMode="decimal" autoComplete="off"
+      ajuda={[ajuda, aviso].filter(Boolean).join(' ') || undefined}
+      onChange={(e) => {
+        const el = e.target
+        const pos = el.selectionStart ?? el.value.length
+        cursor.current = { el, n: significativosAntesKm(el.value, pos) }
+        onChange({ target: { value: formatarKmDigitado(el.value) } })
       }} />
   )
 }
